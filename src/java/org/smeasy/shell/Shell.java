@@ -45,6 +45,14 @@ import java.util.Map;
  */
 public final class Shell
 {
+	/** Connector argument in the syntax of the actions */
+	static final String CONN = "[<conn>]";
+
+	/** Meaning of the connector argument, printed with the help of the actions that take one */
+	public static final String CONN_HELP = "  <conn>              connector (or -conn <conn>): a name shown by \"list\"; on the command line also a\n"
+			+ "                      connector file, demo = conf/demo.properties, or a path. Left out: the default\n"
+			+ "                      connector (the one named \"default\", else the only one known)";
+
 	private final Map<String, ShellAction> actions = new LinkedHashMap<>();
 
 	/**
@@ -119,7 +127,9 @@ public final class Shell
 	}
 
 	/**
-	 * Run an action. <code>-help</code> prints the help of the action instead.
+	 * Run an action. <code>-help</code> prints the help of the action instead. The connector of an action whose syntax
+	 * starts with <code>[&lt;conn&gt;]</code> is the first argument, or <code>-conn</code>, or the default connector
+	 * ({@link ShellContext#defaultConnector()}) when both are left out: <code>info</code> = <code>info default</code>.
 	 *
 	 * @param context context
 	 * @param name    action name
@@ -132,10 +142,60 @@ public final class Shell
 		ShellAction action = action(name);
 		if (options.flag("help"))
 		{
-			context.out().println(action.usage());
+			context.out().println(help(action));
 			return ShellResult.NONE;
 		}
 
-		return action.run(options, context);
+		return action.run(withConnector(name, action, options, context), context);
+	}
+
+	/**
+	 * Put the connector first among the positional arguments of an action whose syntax starts with
+	 * <code>[&lt;conn&gt;]</code>, when it is not already there: the value of <code>-conn</code>, else the default
+	 * connector. <code>read -conn pdi incident 42</code> = <code>read pdi incident 42</code>; <code>search
+	 * incident</code> = <code>search default incident</code>. A mistyped connector name in first position still fails.
+	 */
+	private static ShellOptions withConnector(String name, ShellAction action, ShellOptions options, ShellContext context)
+	{
+		String[] syntax = action.usage().split("\n", 2)[0].trim().split("\\s+");
+		if (syntax.length < 2 || !syntax[0].equals(name) || !syntax[1].equals(CONN)) return options;
+
+		int required = 1;
+		while (required + 1 < syntax.length && syntax[required + 1].startsWith("<")) required++;
+
+		List<String> arguments = options.arguments();
+		if (arguments.size() >= required) return options;
+		if (!arguments.isEmpty() && isConnector(context, arguments.get(0))) return options;
+
+		String connector = options.has("conn") ? options.get("conn") : context.defaultConnector();
+		return connector != null ? options.insertArgument(0, connector) : options;
+	}
+
+	private static boolean isConnector(ShellContext context, String name)
+	{
+		try
+		{
+			return context.connector(name) != null;
+		}
+		catch (ShellException e)
+		{
+			return false;
+		}
+	}
+
+	/**
+	 * Get the help of an action: its usage, with the meaning of <code>&lt;conn&gt;</code> under the syntax line when it
+	 * takes one.
+	 *
+	 * @param action action
+	 * @return help text
+	 */
+	public static String help(ShellAction action)
+	{
+		String[] usage = action.usage().split("\n", 2);
+		boolean conn = usage[0].contains(CONN) || usage[0].contains("-conn");
+
+		if (!conn) return action.usage();
+		return usage[0] + "\n" + CONN_HELP + (usage.length > 1 ? "\n" + usage[1] : "");
 	}
 }

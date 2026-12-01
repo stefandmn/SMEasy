@@ -46,11 +46,12 @@ public final class InfoAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "info <conn> [-details]\n"
+		return "info [<conn>] [-details]\n"
 				+ "  Prints product, version, build, database and database version; -details also prints every value read\n"
 				+ "  (ServiceNow: system properties and, with basic authentication and the admin role, xmlstats.do;\n"
 				+ "  AR System: server information).\n"
-				+ "Example: info demo -details";
+				+ "Examples: info -details                  (default connector)\n"
+				+ "          info pdi -details              (connector pdi, same as: info -conn pdi -details)";
 	}
 
 	@Override

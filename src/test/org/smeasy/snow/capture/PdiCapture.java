@@ -28,7 +28,7 @@ import org.smeasy.core.http.Json;
 import org.smeasy.core.http.auth.AuthProviders;
 import org.smeasy.core.http.auth.BasicAuthProvider;
 import org.smeasy.snow.ServiceNowConnector;
-import org.smeasy.snow.internal.ServiceNowErrorMapper;
+import org.smeasy.snow.impl.ServiceNowErrorMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

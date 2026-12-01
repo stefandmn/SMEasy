@@ -42,15 +42,15 @@ import org.smeasy.core.http.HttpResult;
 import org.smeasy.core.http.Json;
 import org.smeasy.core.http.auth.AuthProviders;
 import org.smeasy.core.spi.TokenStore;
-import org.smeasy.snow.internal.ServiceNowAttachments;
-import org.smeasy.snow.internal.ServiceNowConditionalUpdate;
-import org.smeasy.snow.internal.ServiceNowErrorMapper;
-import org.smeasy.snow.internal.ServiceNowItemTypeLoader;
-import org.smeasy.snow.internal.ServiceNowQueryTranslator;
-import org.smeasy.snow.internal.ServiceNowRecords;
-import org.smeasy.snow.internal.ServiceNowServerInfo;
-import org.smeasy.snow.internal.ServiceNowSettings;
-import org.smeasy.snow.internal.ServiceNowValues;
+import org.smeasy.snow.impl.ServiceNowAttachments;
+import org.smeasy.snow.impl.ServiceNowConditionalUpdate;
+import org.smeasy.snow.impl.ServiceNowErrorMapper;
+import org.smeasy.snow.impl.ServiceNowItemTypeLoader;
+import org.smeasy.snow.impl.ServiceNowQueryTranslator;
+import org.smeasy.snow.impl.ServiceNowRecords;
+import org.smeasy.snow.impl.ServiceNowServerInfo;
+import org.smeasy.snow.impl.ServiceNowSettings;
+import org.smeasy.snow.impl.ServiceNowValues;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -155,6 +155,7 @@ public final class ServiceNowConnector extends HttpConnector
 	public SMEasy.ServerInfo info()
 	{
 		checkOpen();
+
 		return ServiceNowServerInfo.read(transport(), config());
 	}
 
@@ -162,6 +163,7 @@ public final class ServiceNowConnector extends HttpConnector
 	public CoreItem newItem(String name)
 	{
 		checkOpen();
+
 		ServiceNowItemTypeLoader.TableInfo info = describeInfo(name);
 
 		if (!info.webServiceAccess() || (settings.strictTables() && info.configuration()))
@@ -171,6 +173,7 @@ public final class ServiceNowConnector extends HttpConnector
 		}
 
 		CoreItem item = CoreItem.of(name);
+
 		for (AttributeDefinition definition : info.type().attributes())
 		{
 			if (!ServiceNowRecords.SYSTEM_FIELDS.contains(definition.name()))
@@ -186,6 +189,7 @@ public final class ServiceNowConnector extends HttpConnector
 	public ItemType describe(String name)
 	{
 		checkOpen();
+
 		return describeInfo(name).type();
 	}
 
@@ -193,6 +197,7 @@ public final class ServiceNowConnector extends HttpConnector
 	public CoreItem read(ItemQuery select, String id)
 	{
 		checkOpen();
+
 		String name = checkName(select.getName());
 		KeyConfig.Keys keys = keys(name, select.isWithKeys());
 		HttpCall call = read(transport().call("GET", "/api/now/table/" + name + "/" + checkId(id)), name,
@@ -202,7 +207,8 @@ public final class ServiceNowConnector extends HttpConnector
 		{
 			JsonNode record = transport().execute(call).json().path("result");
 			CoreItem item = ServiceNowRecords.toItem(name, record, cachedType(name));
-			if (keys != null) item.setKeys(keys.display(), keys.linked());
+
+            if (keys != null) item.setKeys(keys.display(), keys.linked());
 			if (select.isWithAttachments()) loadAttachments(name, Collections.singletonList(item));
 
 			return item;
@@ -224,6 +230,7 @@ public final class ServiceNowConnector extends HttpConnector
 	public Stream<CoreItem> stream(ItemQuery query)
 	{
 		checkOpen();
+
 		String encoded = encoded(query);
 		ItemQuery first = query.copy().offset(0).limit(config().pageSize());
 
@@ -258,7 +265,9 @@ public final class ServiceNowConnector extends HttpConnector
 	public long count(ItemQuery query)
 	{
 		checkOpen();
+
 		String criteria = query.getNativeQuery();
+
 		if (criteria == null)
 		{
 			checkAttributes(query);
@@ -289,11 +298,11 @@ public final class ServiceNowConnector extends HttpConnector
 			if (attribute.getValue() != null || attribute.isModified()) values.add(attribute);
 		}
 
-		HttpResult result = transport().execute(write(transport().call("POST", "/api/now/table/" + name), values)
-				.context("create", name).build());
+		HttpResult result = transport().execute(write(transport().call("POST", "/api/now/table/" + name), values).context("create", name).build());
 
 		ServiceNowRecords.load(item, result.json().path("result"), cachedType(name));
 		loadKeys(item, name);
+
 		return writeAttachments(item, "create", added, new ArrayList<AttachmentAttribute>());
 	}
 
@@ -301,15 +310,17 @@ public final class ServiceNowConnector extends HttpConnector
 	public CoreItem update(CoreItem item)
 	{
 		checkOpen();
+
 		String name = checkName(item.getName());
+
 		if (item.getId() == null) throw new IllegalStateException("Cannot update item '" + name + "' without id");
-		List<AttachmentAttribute> added = pending(item, true);
+
+        List<AttachmentAttribute> added = pending(item, true);
 		List<AttachmentAttribute> removed = pending(item, false);
 
 		if (!item.getModifiedAttributes().isEmpty())
 		{
-			HttpResult result = transport().execute(write(transport().call("PATCH", "/api/now/table/" + name + "/" + checkId(item.getId())),
-					item.getModifiedAttributes()).context("update", name).build());
+			HttpResult result = transport().execute(write(transport().call("PATCH", "/api/now/table/" + name + "/" + checkId(item.getId())), item.getModifiedAttributes()).context("update", name).build());
 
 			ServiceNowRecords.load(item, result.json().path("result"), cachedType(name));
 			loadKeys(item, name);
@@ -322,6 +333,7 @@ public final class ServiceNowConnector extends HttpConnector
 	public CoreItem merge(CoreItem item, String... keyAttributes)
 	{
 		checkOpen();
+
 		if (keyAttributes.length == 0) throw new IllegalArgumentException("Merge requires at least one key attribute");
 
 		List<Criteria> keys = new ArrayList<>();
@@ -331,8 +343,7 @@ public final class ServiceNowConnector extends HttpConnector
 		List<CoreItem> found = search(query.select()).items();
 
 		if (found.isEmpty()) return create(item);
-		if (found.size() > 1) throw new ConflictException("More than one record matches the merge keys " + List.of(keyAttributes),
-				details("merge", item.getName()).build());
+		if (found.size() > 1) throw new ConflictException("More than one record matches the merge keys " + List.of(keyAttributes), details("merge", item.getName()).build());
 
 		CoreItem existing = found.get(0);
 		item.setSystemFields(existing.getId(), existing.getCreatedOn(), existing.getCreatedBy(), existing.getModifiedOn(),
@@ -345,20 +356,24 @@ public final class ServiceNowConnector extends HttpConnector
 	public CoreItem updateIf(CoreItem item, Criteria condition)
 	{
 		checkOpen();
+
 		if (item.getId() == null) throw new IllegalStateException("Cannot update item '" + item.getName() + "' without id");
-		return conditional.updateIf(item, condition);
+
+        return conditional.updateIf(item, condition);
 	}
 
 	@Override
 	public void delete(String name, String id)
 	{
 		checkOpen();
+
 		transport().execute(transport().call("DELETE", "/api/now/table/" + checkName(name) + "/" + checkId(id)).context("delete", name).build());
 	}
 
 	private ServiceNowItemTypeLoader.TableInfo describeInfo(String name)
 	{
 		ServiceNowItemTypeLoader.TableInfo info = cache.get(checkName(name));
+
 		if (info == null)
 		{
 			info = loader.loadInfo(name);
@@ -371,20 +386,24 @@ public final class ServiceNowConnector extends HttpConnector
 	private String encoded(ItemQuery query)
 	{
 		String nativeQuery = query.getNativeQuery();
+
 		if (nativeQuery == null)
 		{
 			checkAttributes(query);
 			return translator.translate(query.getCriteria(), query.getSorts());
 		}
+
 		if (query.getSorts().isEmpty()) return translator.withTieBreaker(nativeQuery);
 
 		String sorts = translator.translate(null, query.getSorts());
+
 		return nativeQuery.trim().isEmpty() ? sorts : nativeQuery + "^" + sorts;
 	}
 
 	private ItemPage<CoreItem> page(ItemQuery query, String encodedQuery)
 	{
 		String name = checkName(query.getName());
+
 		if (query.getLimit() > config().maxPageSize())
 		{
 			throw new IllegalArgumentException("Limit " + query.getLimit() + " exceeds the maximum page size " + config().maxPageSize());
@@ -409,10 +428,12 @@ public final class ServiceNowConnector extends HttpConnector
 			if (keys != null) item.setKeys(keys.display(), keys.linked());
 			items.add(item);
 		}
+
 		if (query.isWithAttachments()) loadAttachments(name, items);
 
 		Long total = query.isWithTotal() ? result.header("X-Total-Count").map(Long::parseLong).orElse(null) : null;
-		return new ItemPage<>(items, query, total);
+
+        return new ItemPage<>(items, query, total);
 	}
 
 	/**
@@ -424,13 +445,15 @@ public final class ServiceNowConnector extends HttpConnector
 		if (!wanted && !keyConfig.configured()) return null;
 
 		ServiceNowItemTypeLoader.TableInfo info = describeInfo(name);
-		return keyConfig.resolve(info.type(), info.displayField(), null);
+
+        return keyConfig.resolve(info.type(), info.displayField(), null);
 	}
 
 	private void loadKeys(CoreItem item, String name)
 	{
 		KeyConfig.Keys keys = keys(name, false);
-		if (keys != null) item.setKeys(keys.display(), keys.linked());
+
+        if (keys != null) item.setKeys(keys.display(), keys.linked());
 	}
 
 	private HttpCall.Builder read(HttpCall.Builder call, String name, List<String> attributes, boolean displayValues, KeyConfig.Keys keys)
@@ -444,8 +467,7 @@ public final class ServiceNowConnector extends HttpConnector
 			call.query("sysparm_fields", String.join(",", fields));
 		}
 
-		return call.query("sysparm_display_value", displayValues ? "all" : "false")
-				.query("sysparm_exclude_reference_link", true);
+		return call.query("sysparm_display_value", displayValues ? "all" : "false").query("sysparm_exclude_reference_link", true);
 	}
 
 	private HttpCall.Builder write(HttpCall.Builder call, List<Attribute> values)
@@ -456,9 +478,7 @@ public final class ServiceNowConnector extends HttpConnector
 			body.put(ServiceNowQueryTranslator.field(attribute.getName()), ServiceNowValues.encode(attribute.getValue()));
 		}
 
-		return call.body(HttpBody.ofJsonValue(body))
-				.query("sysparm_display_value", "false")
-				.query("sysparm_exclude_reference_link", true);
+		return call.body(HttpBody.ofJsonValue(body)).query("sysparm_display_value", "false").query("sysparm_exclude_reference_link", true);
 	}
 
 	private void checkMandatory(CoreItem item)
@@ -554,6 +574,7 @@ public final class ServiceNowConnector extends HttpConnector
 		if (type == null) return;
 
 		List<String> attributes = new ArrayList<>();
+
 		if (query.getCriteria() != null) collect(query.getCriteria(), attributes);
 		for (ItemQuery.Sort sort : query.getSorts()) attributes.add(sort.attribute());
 

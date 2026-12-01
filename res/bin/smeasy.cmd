@@ -9,5 +9,5 @@ setlocal
 set "HOME_DIR=%~dp0.."
 if defined JAVA_HOME (set "JAVA=%JAVA_HOME%\bin\java") else (set "JAVA=java")
 
-"%JAVA%" -Dorg.slf4j.simpleLogger.defaultLogLevel=warn %SMEASY_OPTS% -cp "%HOME_DIR%\libs\*;%HOME_DIR%\libs\optional\*;%HOME_DIR%\libs\remedy\*" org.smeasy.shell.SMEasyShell %*
+"%JAVA%" -Dorg.slf4j.simpleLogger.defaultLogLevel=warn "-Dsmeasy.home=%HOME_DIR%" %SMEASY_OPTS% -cp "%HOME_DIR%\libs\*;%HOME_DIR%\libs\optional\*;%HOME_DIR%\libs\remedy\*" org.smeasy.shell.SMEasyShell %*
 endlocal

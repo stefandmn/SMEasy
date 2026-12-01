@@ -136,6 +136,19 @@ public final class ShellOptions
 	}
 
 	/**
+	 * Insert a positional argument.
+	 *
+	 * @param index position, from 0 to the number of arguments
+	 * @param value argument
+	 * @return these options
+	 */
+	public ShellOptions insertArgument(int index, String value)
+	{
+		arguments.add(index, value);
+		return this;
+	}
+
+	/**
 	 * Set the value of a key, replacing its values.
 	 *
 	 * @param key   key

@@ -45,13 +45,14 @@ public final class SearchAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "search <conn> <item> [-q <query> | -Q attr=value ...] [-select a,b] [-sort a,-b] [-limit 20] [-offset 0] [-total]\n"
+		return "search [<conn>] <item> [-q <query> | -Q attr=value ...] [-select a,b] [-sort a,-b] [-limit 20] [-offset 0] [-total]\n"
 				+ ActionUtility.QUERY_HELP
 				+ "  -select <a,b>       columns (default: id and display key)\n"
 				+ "  -sort <a,-b>        sort, '-' for descending (the id is always the last sort)\n"
 				+ "  -limit, -offset     page (default limit 20)\n"
 				+ "  -total              print the total number of matches\n"
-				+ "Example: search pdi incident -Q active=true -select number,short_description -sort -sys_created_on";
+				+ "Examples: search incident -Q active=true   (default connector)\n"
+				+ "          search pdi incident -Q active=true -select number,short_description -sort -sys_created_on";
 	}
 
 	@Override

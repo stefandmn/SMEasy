@@ -55,13 +55,14 @@ public final class ExportAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "export <conn> <item> -file <file> [-q <query> | -Q attr=value ...] [-select a,b] [-sort a,-b] [-limit n]\n"
+		return "export [<conn>] <item> -file <file> [-q <query> | -Q attr=value ...] [-select a,b] [-sort a,-b] [-limit n]\n"
 				+ "  -file <file>        output; type from the extension or -type csv|tsv|txt|json|xlsx\n"
 				+ ActionUtility.QUERY_HELP
 				+ "  -select <a,b>       columns after $id (default: all attributes except attachments)\n"
 				+ "  -sort <a,-b>        sort; -limit <n> maximum number of items (default: all)\n"
 				+ "  -separator <c>      separator of text files\n"
-				+ "Example: export pdi incident -file open.xlsx -Q active=true -select number,short_description,priority";
+				+ "Examples: export incident -file open.csv -Q active=true   (default connector)\n"
+				+ "          export pdi incident -file open.xlsx -Q active=true -select number,short_description,priority";
 	}
 
 	@Override

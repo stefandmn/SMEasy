@@ -1,0 +1,184 @@
+package org.smeasy.helix.impl;
+
+/*
+ * Copyright (c) 2026-2027 SMEasy Runtime
+ *
+ * This library, SMEasy Runtime and API for ServiceNow and BMC Helix,
+ * is free software ("Licensed Software"); you can redistribute it and/or modify it under the
+ * terms of the GNU Lesser General Public License as published by the Free Software Foundation;
+ * either version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * including but not limited to, the implied warranty of MERCHANTABILITY, NONINFRINGEMENT,
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+ */
+
+import org.smeasy.core.api.exception.NotSupportedException;
+import org.smeasy.core.api.model.Currency;
+import org.smeasy.core.api.query.Criteria;
+import org.smeasy.core.api.query.ItemQuery;
+import org.smeasy.core.api.query.SysAttr;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Translates criteria into an AR qualification (<code>q</code> parameter) and sorts into the <code>sort</code>
+ * parameter of the AR REST API.
+ * <ul>
+ * 	<li>fields are referenced by name in single quotes (<code>'Short Description'</code>); core attributes
+ * 	(<code>$id</code>, <code>$createdOn</code>, ...) map to the core fields of the form;</li>
+ * 	<li>text in double quotes, an inner double quote doubled; numbers as they are; date/time values as epoch
+ * 	seconds; <code>null</code> and emptiness as <code>$NULL$</code>;</li>
+ * 	<li><code>LIKE</code> uses <code>%</code>; <code>%</code>, <code>_</code> and <code>[</code> in the text are
+ * 	wildcards for AR and cannot be escaped;</li>
+ * 	<li>sorts are <code>Field Name.asc</code> / <code>.desc</code>, comma separated, always ending with the entry id.</li>
+ * </ul>
+ * To verify on a server: date literals as epoch seconds, dates and times of day as ISO text, doubled quotes.
+ */
+public final class HelixQualification
+{
+	private HelixQualification()
+	{
+        //nothing hto be done here
+	}
+
+	/**
+	 * Translate criteria.
+	 *
+	 * @param criteria criteria, <code>null</code> for none
+	 * @param form     form description
+	 * @return qualification, <code>null</code> when there are no criteria
+	 * @throws NotSupportedException if a criterion cannot be expressed
+	 */
+	public static String criteria(Criteria criteria, HelixFormLoader.FormInfo form)
+	{
+		return criteria != null ? condition(criteria, form) : null;
+	}
+
+	/**
+	 * Translate sorts, ending with the entry id as tie-breaker.
+	 *
+	 * @param sorts sorts
+	 * @param form  form description
+	 * @return sort parameter
+	 */
+	public static String sort(List<ItemQuery.Sort> sorts, HelixFormLoader.FormInfo form)
+	{
+		String id = form.field(HelixFormLoader.REQUEST_ID);
+		List<String> parts = new ArrayList<>();
+		boolean hasId = false;
+
+		for (ItemQuery.Sort sort : sorts)
+		{
+			String field = field(sort.attribute(), form);
+			hasId |= field.equals(id);
+			parts.add(field + (sort.descending() ? ".desc" : ".asc"));
+		}
+		if (!hasId) parts.add(id + ".asc");
+
+		return String.join(",", parts);
+	}
+
+	/**
+	 * Get the field name of an attribute.
+	 *
+	 * @param attribute attribute name or core attribute
+	 * @param form      form description
+	 * @return field name
+	 */
+	public static String field(String attribute, HelixFormLoader.FormInfo form)
+	{
+		SysAttr core = SysAttr.fromAttribute(attribute);
+		if (core == null) return attribute;
+
+		switch (core)
+		{
+			case ID:
+				return form.field(HelixFormLoader.REQUEST_ID);
+			case CREATED_ON:
+				return form.field(HelixFormLoader.CREATE_DATE);
+			case CREATED_BY:
+				return form.field(HelixFormLoader.SUBMITTER);
+			case MODIFIED_ON:
+				return form.field(HelixFormLoader.MODIFIED_DATE);
+			case MODIFIED_BY:
+				return form.field(HelixFormLoader.LAST_MODIFIED_BY);
+			default:
+				throw new NotSupportedException("Attribute '" + attribute + "' has no equivalent on AR forms");
+		}
+	}
+
+	private static String condition(Criteria criteria, HelixFormLoader.FormInfo form)
+	{
+		Criteria.Operator operator = criteria.getOperator();
+		switch (operator)
+		{
+			case AND:
+			case OR:
+				List<String> parts = new ArrayList<>();
+				for (Criteria child : criteria.getChildren()) parts.add("(" + condition(child, form) + ")");
+				return String.join(operator == Criteria.Operator.AND ? " AND " : " OR ", parts);
+			case NOT:
+				return "NOT (" + condition(criteria.getChildren().get(0), form) + ")";
+			default:
+				break;
+		}
+
+		String field = "'" + field(criteria.getAttribute(), form).replace("'", "''") + "'";
+		List<Object> values = criteria.getValues();
+
+		switch (operator)
+		{
+			case EQ:
+				return field + " = " + literal(values.get(0));
+			case NE:
+				return field + " != " + literal(values.get(0));
+			case GT:
+				return field + " > " + literal(values.get(0));
+			case GE:
+				return field + " >= " + literal(values.get(0));
+			case LT:
+				return field + " < " + literal(values.get(0));
+			case LE:
+				return field + " <= " + literal(values.get(0));
+			case BETWEEN:
+				return "(" + field + " >= " + literal(values.get(0)) + " AND " + field + " <= " + literal(values.get(1)) + ")";
+			case IN:
+				List<String> alternatives = new ArrayList<>();
+				for (Object value : values) alternatives.add(field + " = " + literal(value));
+				return values.size() == 1 ? alternatives.get(0) : "(" + String.join(" OR ", alternatives) + ")";
+			case LIKE:
+				return field + " LIKE " + text("%" + values.get(0) + "%");
+			case STARTS_WITH:
+				return field + " LIKE " + text(values.get(0) + "%");
+			case EMPTY:
+				return field + " = $NULL$";
+			case NOT_EMPTY:
+				return field + " != $NULL$";
+			default:
+				throw new NotSupportedException("Criteria cannot be expressed as an AR qualification: " + criteria);
+		}
+	}
+
+	private static String literal(Object value)
+	{
+		if (value == null) return "$NULL$";
+		if (value instanceof Integer || value instanceof Long || value instanceof BigDecimal) return value.toString();
+		if (value instanceof Number) return new BigDecimal(value.toString()).toPlainString();
+		if (value instanceof Boolean) return ((Boolean) value) ? "1" : "0";
+		if (value instanceof Instant) return String.valueOf(((Instant) value).getEpochSecond());
+		if (value instanceof LocalDate || value instanceof LocalTime) return text(value.toString());
+		if (value instanceof Currency) return ((Currency) value).amount().toPlainString();
+		return text(String.valueOf(value));
+	}
+
+	private static String text(String value)
+	{
+		return "\"" + value.replace("\"", "\"\"") + "\"";
+	}
+}

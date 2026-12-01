@@ -160,7 +160,7 @@ class OsgiBundlesTest
 
 		String exports = bundles.get("org.smeasy.snow").getHeaders().get(Constants.EXPORT_PACKAGE);
 		assertTrue(exports.startsWith("org.smeasy.snow;"));
-		assertFalse(exports.contains("internal"));
+		assertFalse(exports.contains(".impl"));
 		assertNull(bundles.get("org.smeasy.osgi").getHeaders().get(Constants.EXPORT_PACKAGE));
 	}
 

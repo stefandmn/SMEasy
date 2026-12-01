@@ -21,6 +21,9 @@
 	<!-- Load core properties and attributes -->
 	<property file="${basedir}/core.properties"/>
 
+	<!-- Local build settings of this machine (optional, not in git): chrome.path = browser printing the PDF manuals -->
+	<property file="${basedir}/build.properties"/>
+
 	<!-- Java release used for compilation (can be overwritten in core.properties) -->
 	<property name="compiler.release" value="17"/>
     <!-- version given to the wrapped AR Java API bundle in the Karaf feature smeasy-remedy -->
@@ -41,49 +44,93 @@
 	<!-- Define libraries folder (runtime libraries in libs, build tools in libs/tools and the others)
 	AR Java API of BMC (arapi*.jar and the log4j 1.2 jar it needs), needed only by smeasy-remedy -->
 	<property name="libs.dir" value="${basedir}/libs"/>
-	<property name="tools.libs.dir" value="${libs.dir}/tools"/>
-    <property name="osgi.libs.dir" value="${libs.dir}/osgi"/>
-    <property name="remedy.libs.dir" value="${libs.dir}/remedy"/>
+	<property name="libs.tools.dir" value="${libs.dir}/tools"/>
+    <property name="libs.osgi.dir" value="${libs.dir}/osgi"/>
+    <property name="libs.remedy.dir" value="${libs.dir}/remedy"/>
     <!-- optional libraries of smeasy-shell (JEXL, Apache POI, slf4j-simple), distributed in libs/optional -->
-    <property name="optional.libs.dir" value="${libs.dir}/optional"/>
+    <property name="libs.optional.dir" value="${libs.dir}/optional"/>
 
 	<!-- Define resources folder -->
 	<property name="res.dir" value="${basedir}/res"/>
+	<!-- folder of the configuration files in the distribution (SMEasyShell.CONF) -->
 
 	<!-- Define distribution folder (static and generated files) -->
 	<property name="dist.dir" value="${build.dir}/dist/${project.name}"/>
-	<property name="dist.doc.dir" value="${dist.dir}/doc"/>
+    <property name="dist.bin.dir" value="${dist.dir}/bin"/>
+    <property name="dist.cfg.dir" value="${dist.dir}/conf"/>
+	<property name="dist.doc.dir" value="${dist.dir}/docs"/>
 	<property name="dist.libs.dir" value="${dist.dir}/libs"/>
 
+    <!-- Define deployment folder (static and generated files) -->
+    <property name="deploy.dir" value="${deployment.path}"/>
+    <property name="deploy.bin.dir" value="${deploy.dir}/bin"/>
+    <property name="deploy.cfg.dir" value="${deploy.dir}/conf"/>
+    <property name="deploy.doc.dir" value="${deploy.dir}/docs"/>
+    <property name="deploy.libs.dir" value="${deploy.dir}/libs"/>
+
+    <property name="kar.dir" value="${build.temp.dir}/kar"/>
+    <property name="kar.repository.dir" value="${kar.dir}/repository"/>
+    <property name="cli.dir" value="${build.temp.dir}/cli"/>
+    <property name="pdf.dir" value="${build.temp.dir}/pdf"/>
+
+    <!-- PDF manuals (5.2.Docs-Man): commonmark and Mermaid of libs/tools, and the browser printing the PDFs:
+         -Dchrome=<path>, else chrome.path of build.properties, else Chrome / Chromium in its usual place -->
+    <path id="pdf.classpath">
+        <fileset dir="${libs.tools.dir}" includes="commonmark-*.jar"/>
+    </path>
+    <pathconvert property="pdf.mermaid">
+        <fileset dir="${libs.tools.dir}" includes="mermaid-*.min.js"/>
+    </pathconvert>
+    <condition property="chrome" value="${chrome.path}">
+        <and>
+            <isset property="chrome.path"/>
+            <available file="${chrome.path}"/>
+        </and>
+    </condition>
+    <condition property="chrome" value="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome">
+        <available file="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"/>
+    </condition>
+    <condition property="chrome" value="C:/Program Files/Google/Chrome/Application/chrome.exe">
+        <available file="C:/Program Files/Google/Chrome/Application/chrome.exe"/>
+    </condition>
+    <condition property="chrome" value="/usr/bin/google-chrome">
+        <available file="/usr/bin/google-chrome"/>
+    </condition>
+    <condition property="chrome" value="/usr/bin/chromium">
+        <available file="/usr/bin/chromium"/>
+    </condition>
+    <condition property="chrome" value="/usr/bin/chromium-browser">
+        <available file="/usr/bin/chromium-browser"/>
+    </condition>
 
 	<!-- Configure ANT environment for new commands -->
 	<taskdef resource="net/sf/antcontrib/antcontrib.properties">
 		<classpath>
-			<fileset dir="${tools.libs.dir}" includes="ant-contrib.jar"/>
+			<fileset dir="${libs.tools.dir}" includes="ant-contrib.jar"/>
 		</classpath>
 	</taskdef>
 
     <!-- Compute the OSGi headers (Import-Package with version ranges) of the module jars -->
     <taskdef classname="aQute.bnd.ant.BndTask" name="bnd">
         <classpath>
-            <fileset dir="${tools.libs.dir}" includes="biz.aQute.bnd-*.jar"/>
+            <fileset dir="${libs.tools.dir}" includes="biz.aQute.bnd-*.jar"/>
         </classpath>
     </taskdef>
     
     <!-- Check Remedy dependencies -->
 	<pathconvert property="has.remedy.api" setonempty="false">
-		<fileset dir="${remedy.libs.dir}" includes="arapi*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
+		<fileset dir="${libs.remedy.dir}" includes="arapi*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
 	</pathconvert>
 	<path id="classpath.remedy">
-		<fileset dir="${remedy.libs.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
+		<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
 	</path>
 
     
 	<!-- Runtime libraries needed to compile the sources -->
 	<path id="classpath.bin">
 		<fileset dir="${libs.dir}" includes="*.jar"/>
-		<fileset dir="${osgi.libs.dir}" includes="*.jar"/>
-		<fileset dir="${optional.libs.dir}" includes="*.jar" excludes="slf4j-simple-*.jar"/>
+		<fileset dir="${libs.osgi.dir}" includes="*.jar"/>
+		<fileset dir="${libs.optional.dir}" includes="*.jar" excludes="slf4j-simple-*.jar"/>
 		<path refid="classpath.remedy"/>
 	</path>
 
@@ -92,11 +139,11 @@
 	    framework jar (embedded framework of OsgiBundlesTest), not from osgi.core, so that both are not mixed -->
 	<path id="classpath.test">
 		<fileset dir="${libs.dir}" includes="*.jar"/>
-		<fileset dir="${osgi.libs.dir}" includes="org.osgi.service.cm-*.jar"/>
-		<fileset dir="${optional.libs.dir}" includes="*.jar" excludes="slf4j-simple-*.jar"/>
+		<fileset dir="${libs.osgi.dir}" includes="org.osgi.service.cm-*.jar"/>
+		<fileset dir="${libs.optional.dir}" includes="*.jar" excludes="slf4j-simple-*.jar"/>
 		<pathelement location="${build.classes.dir}"/>
-		<fileset dir="${tools.libs.dir}" includes="junit-platform-console-standalone-*.jar"/>
-		<fileset dir="${tools.libs.dir}" includes="org.apache.felix.framework-*.jar"/>
+		<fileset dir="${libs.tools.dir}" includes="junit-platform-console-standalone-*.jar"/>
+		<fileset dir="${libs.tools.dir}" includes="org.apache.felix.framework-*.jar"/>
 		<path refid="classpath.remedy"/>
 	</path>
 
@@ -104,12 +151,12 @@
 	<!-- Availability of test sources and test engine -->
 	<available file="${src.test.dir}" type="dir" property="has.tests"/>
 	<pathconvert property="junit.jar" setonempty="false">
-		<fileset dir="${tools.libs.dir}" includes="junit-platform-console-standalone-*.jar"/>
+		<fileset dir="${libs.tools.dir}" includes="junit-platform-console-standalone-*.jar"/>
 	</pathconvert>
 
 
 	<!-- Builds one library jar from a set of packages of the compiled classes, as an OSGi bundle.
-	Each module of the library is a group of packages (see docs/ARCHITECTURE.md, "Modules").
+	Each module of the library is a group of packages (see doc/SOLUTION.md, "Modules").
 	ServiceLoader registrations are declared per jar (nested "services"), never in src/java/META-INF,
 	so that a jar never lists providers it does not contain. The plain jar is built in the temp directory,
 	then bnd adds the OSGi headers: Bundle-SymbolicName = automatic name, exported packages ("exports",
@@ -130,7 +177,6 @@
 				</fileset>
 				<services/>
 			</jar>
-
 			<echo file="${build.temp.dir}/bundles/@{module}.bnd">-includeresource: @${build.temp.dir}/bundles/@{module}.jar
 -exportcontents: @{exports}
 -noextraheaders: true
@@ -149,9 +195,7 @@ Product-Vendor: ${project.vendor}
 Product-Years: ${project.years}
 @{instructions}
 </echo>
-
-			<bnd files="${build.temp.dir}/bundles/@{module}.bnd" output="${dist.libs.dir}/@{module}.jar"
-				 eclipse="false" failok="false" exceptions="true">
+			<bnd files="${build.temp.dir}/bundles/@{module}.bnd" output="${dist.libs.dir}/@{module}.jar" eclipse="false" failok="false" exceptions="true">
 				<classpath>
 					<pathelement location="${build.temp.dir}/bundles/@{module}.jar"/>
 					<fileset dir="${dist.libs.dir}" includes="${project.name}-*.jar"/>
@@ -162,6 +206,51 @@ Product-Years: ${project.years}
 	</macrodef>
 
 
+    <!--
+      docs/<NAME>.pdf of the distribution for doc/INSTALL.md, doc/SHELL.md and doc/SOLUTION.md: each Markdown file turned into HTML
+      (commonmark, build tool res/tools/MarkdownPage.java, Mermaid diagrams drawn by libs/tools/mermaid-*.min.js) and
+      printed to PDF by a headless Chrome / Chromium: found in its usual place, or given with -Dchrome=<path>. Without
+      it the PDFs are skipped with a warning. Used by 5.Doc.
+      TODO: to become platform independent. Browser printing the PDFs: -Dchrome=<path>, else chrome.path of build.properties,
+      else Chrome / Chromium in its usual place
+    -->
+    <macrodef name="doc-pdf">
+        <attribute name="name"/>
+        <attribute name="title"/>
+        <sequential>
+            <java classname="org.smeasy.tools.MarkdownPage" fork="true" failonerror="true">
+                <classpath>
+                    <path refid="pdf.classpath"/>
+                    <pathelement location="${pdf.dir}/classes"/>
+                </classpath>
+                <arg file="${basedir}/doc/@{name}.md"/>
+                <arg file="${pdf.dir}/@{name}.html"/>
+                <arg value="${project.fullname}: @{title}"/>
+                <arg file="${pdf.mermaid}"/>
+            </java>
+
+            <makeurl file="${pdf.dir}/@{name}.html" property="pdf.url.@{name}"/>
+
+            <!-- Chrome may end with a non-zero code after printing (virtual time budget): the PDF itself is checked -->
+            <delete file="${dist.doc.dir}/@{name}.pdf"/>
+            <exec executable="${chrome}" failonerror="false" resultproperty="pdf.exit.@{name}" output="${pdf.dir}/chrome-@{name}.log">
+                <arg value="--headless"/>
+                <arg value="--disable-gpu"/>
+                <arg value="--no-pdf-header-footer"/>
+                <arg value="--virtual-time-budget=20000"/>
+                <arg value="--print-to-pdf=${dist.doc.dir}/@{name}.pdf"/>
+                <arg value="${pdf.url.@{name}}"/>
+            </exec>
+            <fail message="${dist.doc.dir}/@{name}.pdf not created by ${chrome} (exit code ${pdf.exit.@{name}}, see ${pdf.dir}/chrome-@{name}.log)">
+                <condition>
+                    <not>
+                        <available file="${dist.doc.dir}/@{name}.pdf"/>
+                    </not>
+                </condition>
+            </fail>
+        </sequential>
+    </macrodef>
+
 	<!-- Cleans up the compiled classes and the distribution files. -->
 	<target name="0.Clean" description="Cleans up the compiled classes and the distribution files">
 		<delete dir="${build.classes.dir}"/>
@@ -169,18 +258,20 @@ Product-Years: ${project.years}
 		<delete dir="${build.reports.dir}"/>
 		<delete dir="${build.temp.dir}"/>
 		<delete dir="${dist.dir}"/>
+        <delete file="${build.dir}/${project.name}-${project.version}.zip"/>
 	</target>
 
 
 	<!-- Initializes the build. -->
-	<target name="1.Init" description="Initialize environment for tasks executed on this module">
+	<target name="1.0.Init" description="Initialize environment for tasks executed on this module">
 		<tstamp/>
 
 		<delete dir="${build.temp.dir}"/>
 		<mkdir dir="${build.temp.dir}"/>
 		<mkdir dir="${build.classes.dir}"/>
 		<mkdir dir="${dist.dir}"/>
-		<mkdir dir="${dist.doc.dir}"/>
+        <mkdir dir="${dist.cfg.dir}"/>
+        <mkdir dir="${dist.doc.dir}"/>
 		<mkdir dir="${dist.libs.dir}"/>
 
 		<echo message="---------- ${project.name} - ${project.fullname}, version ${project.version} ----------"/>
@@ -194,11 +285,10 @@ Product-Years: ${project.years}
 
 
 	<!-- Compiles all sources at once (each jar target takes its packages from the compiled classes). -->
-	<target name="2.0.Compile" depends="1.Init" description="Compile the library sources">
+	<target name="2.0.Compile" depends="1.0.Init" description="Compile the library sources">
 		<javac classpathref="classpath.bin" srcdir="${src.java.dir}" destdir="${build.classes.dir}"
 			   release="${compiler.release}" encoding="UTF-8" includeantruntime="false"
 			   debug="${compiler.debug}" deprecation="${compiler.deprecation}" optimize="${compiler.optimize}">
-			<exclude name="org/smeasy/remedy/**" unless="has.remedy.api"/>
 			<compilerarg value="-Xlint:all"/>
 			<!-- the AR Java API jar names a log4j jar in its Class-Path that is not needed to compile -->
 			<compilerarg value="-Xlint:-path"/>
@@ -218,8 +308,7 @@ Product-Years: ${project.years}
 
 	<!-- smeasy-core: public API, SPI, HTTP transport (retry, TLS, authentication providers) and JSON (Jackson) -->
 	<target name="2.1.Core-JAR" depends="2.0.Compile" description="Build smeasy-core.jar">
-		<module-jar module="${project.name}-core" automatic-name="org.smeasy.core"
-					exports="org.smeasy.core.*;version=${project.version}">
+		<module-jar module="${project.name}-core" automatic-name="org.smeasy.core" exports="org.smeasy.core.*;version=${project.version}">
 			<packages>
 				<include name="org/smeasy/core/**"/>
 			</packages>
@@ -228,26 +317,24 @@ Product-Years: ${project.years}
 
 	<!-- smeasy-snow: ServiceNow adapter; the provider is registered per jar (ServiceLoader) -->
 	<target name="2.2.Snow-JAR" depends="2.1.Core-JAR" description="Build smeasy-snow.jar">
-		<module-jar module="${project.name}-snow" automatic-name="org.smeasy.snow"
-					exports="org.smeasy.snow;version=${project.version}">
+		<module-jar module="${project.name}-snow" automatic-name="org.smeasy.snow" exports="org.smeasy.snow;version=${project.version}">
 			<packages>
 				<include name="org/smeasy/snow/**"/>
 			</packages>
 			<services>
-				<service type="org.smeasy.core.spi.ConnectorProvider" provider="org.smeasy.snow.internal.ServiceNowConnectorProvider"/>
+				<service type="org.smeasy.core.spi.ConnectorProvider" provider="org.smeasy.snow.impl.ServiceNowConnectorProvider"/>
 			</services>
 		</module-jar>
 	</target>
 
 	<!-- smeasy-helix: BMC Helix / AR System adapter over the AR REST API -->
 	<target name="2.3.Helix-JAR" depends="2.1.Core-JAR" description="Build smeasy-helix.jar">
-		<module-jar module="${project.name}-helix" automatic-name="org.smeasy.helix"
-					exports="org.smeasy.helix;version=${project.version}">
+		<module-jar module="${project.name}-helix" automatic-name="org.smeasy.helix" exports="org.smeasy.helix;version=${project.version}">
 			<packages>
 				<include name="org/smeasy/helix/**"/>
 			</packages>
 			<services>
-				<service type="org.smeasy.core.spi.ConnectorProvider" provider="org.smeasy.helix.internal.HelixConnectorProvider"/>
+				<service type="org.smeasy.core.spi.ConnectorProvider" provider="org.smeasy.helix.impl.HelixConnectorProvider"/>
 			</services>
 		</module-jar>
 	</target>
@@ -257,26 +344,24 @@ Product-Years: ${project.years}
 		<if>
 			<isset property="has.remedy.api"/>
 			<then>
-				<module-jar module="${project.name}-remedy" automatic-name="org.smeasy.remedy"
-							exports="org.smeasy.remedy;version=${project.version}">
+				<module-jar module="${project.name}-remedy" automatic-name="org.smeasy.remedy" exports="org.smeasy.remedy;version=${project.version}">
 					<packages>
 						<include name="org/smeasy/remedy/**"/>
 					</packages>
 					<services>
-						<service type="org.smeasy.core.spi.ConnectorProvider" provider="org.smeasy.remedy.internal.RemedyConnectorProvider"/>
+						<service type="org.smeasy.core.spi.ConnectorProvider" provider="org.smeasy.remedy.impl.RemedyConnectorProvider"/>
 					</services>
 				</module-jar>
 			</then>
 			<else>
-				<echo message="smeasy-remedy skipped: no arapi*.jar in ${remedy.libs.dir} (set -Dremedy.api.dir)"/>
+				<echo message="smeasy-remedy skipped: no arapi*.jar in ${libs.remedy.dir} (set -Dremedy.api.dir)"/>
 			</else>
 		</if>
 	</target>
 
 	<!-- smeasy-osgi: activator finding the adapters (extender) and one ManagedServiceFactory per connector type -->
 	<target name="2.5.OSGi-JAR" depends="2.1.Core-JAR" description="Build smeasy-osgi.jar">
-		<module-jar module="${project.name}-osgi" automatic-name="org.smeasy.osgi" exports=""
-					instructions="Bundle-Activator: org.smeasy.osgi.SMEasyActivator">
+		<module-jar module="${project.name}-osgi" automatic-name="org.smeasy.osgi" exports="" instructions="Bundle-Activator: org.smeasy.osgi.SMEasyActivator">
 			<packages>
 				<include name="org/smeasy/osgi/**"/>
 			</packages>
@@ -290,8 +375,7 @@ Product-Years: ${project.years}
 	  ~ the bundle also resolves without Karaf, JEXL or POI)
 	  -->
 	<target name="2.6.Shell-JAR" depends="2.1.Core-JAR" description="Build smeasy-shell.jar">
-		<module-jar module="${project.name}-shell" automatic-name="org.smeasy.shell"
-					exports="org.smeasy.shell;version=${project.version}"
+		<module-jar module="${project.name}-shell" automatic-name="org.smeasy.shell" exports="org.smeasy.shell;version=${project.version}"
 					instructions="Bundle-Activator: org.smeasy.shell.providers.KarafShellActivator&#10;Main-Class: org.smeasy.shell.SMEasyShell&#10;Import-Package: org.apache.karaf.shell.api.console;resolution:=optional,org.apache.commons.jexl3.*;resolution:=optional,org.apache.poi.*;resolution:=optional,*">
 			<packages>
 				<include name="org/smeasy/shell/**"/>
@@ -300,37 +384,84 @@ Product-Years: ${project.years}
 	</target>
 
 
-	<target name="2.Bin" depends="2.1.Core-JAR, 2.2.Snow-JAR, 2.3.Helix-JAR, 2.4.Remedy-JAR, 2.5.OSGi-JAR, 2.6.Shell-JAR" description="Compile library and build all module jars"/>
+	<target name="3.0.Bin" depends="2.1.Core-JAR, 2.2.Snow-JAR, 2.3.Helix-JAR, 2.4.Remedy-JAR, 2.5.OSGi-JAR, 2.6.Shell-JAR" description="Compile library and build all module jars"/>
+
+	<!-- smeasy-cli.jar: concatenate one services file of all jars (path cli.jars) into the jar being built -->
+	<macrodef name="cli-service">
+		<attribute name="name"/>
+		<sequential>
+			<concat destfile="${cli.dir}/classes/META-INF/services/@{name}" fixlastline="yes">
+				<restrict>
+					<archives>
+						<zips>
+							<path refid="cli.jars"/>
+						</zips>
+					</archives>
+					<name name="META-INF/services/@{name}"/>
+				</restrict>
+			</concat>
+		</sequential>
+	</macrodef>
 
 	<!--
 	  smeasy-cli.jar: the shell for the command line in one jar (java -jar smeasy-cli.jar <action> ...), with the
 	  SMEasy jars (without smeasy-osgi; the Karaf classes of the shell are never loaded) and all libraries of libs and libs/optional (JEXL,
 	  Apache POI, logging). Every jar is unpacked once (first class wins), signatures and module-info dropped, the
-	  META-INF/services files of all jars concatenated, license and notice files kept in META-INF/licenses/<jar>.
+	  META-INF/services files declared by several jars concatenated, license and notice files of all jars gathered in
+	  META-INF/THIRD-PARTY-LICENSES.txt. Plain Ant tasks, no loop.
 	  When libs/remedy holds the BMC jars (git-ignored, local only) they are included too, for testing purposes, with a
 	  notice in the manifest: such a jar must not be published. Without them the remedy adapter finds the BMC jars next
 	  to the jar (Class-Path remedy/arapi.jar remedy/log4j.jar).
 	  -->
-	<target name="2.7.Shell-CLI" depends="2.Bin" description="Build smeasy-cli.jar (command line shell in one jar, with all libraries)">
-		<property name="cli.dir" value="${build.temp.dir}/cli"/>
-		<delete dir="${cli.dir}"/>
+	<target name="3.1.Bin-CLI" depends="3.0.Bin" description="Build smeasy-cli.jar, bin/smeasy.exe and bin/smeasy.run (command line in one file)">
 		<mkdir dir="${cli.dir}/classes/META-INF/services"/>
 		<mkdir dir="${cli.dir}/services"/>
 
-		<foreach target="-cli-unpack" param="cli.jar" inheritall="true">
-			<path>
-				<fileset dir="${dist.libs.dir}" includes="${project.name}-core.jar,${project.name}-snow.jar,${project.name}-helix.jar,${project.name}-remedy.jar,${project.name}-shell.jar"/>
-				<fileset dir="${libs.dir}" includes="*.jar"/>
-				<fileset dir="${optional.libs.dir}" includes="*.jar"/>
-				<!-- BMC AR Java API, only when present in libs/remedy (git-ignored): for testing purposes, never redistributed -->
-				<fileset dir="${remedy.libs.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
-			</path>
-		</foreach>
-		<foreach target="-cli-service" param="cli.service" inheritall="true">
-			<path>
-				<fileset dir="${cli.dir}/services" includes="*/META-INF/services/*"/>
-			</path>
-		</foreach>
+		<path id="cli.jars">
+			<fileset dir="${dist.libs.dir}" includes="${project.name}-core.jar,${project.name}-snow.jar,${project.name}-helix.jar,${project.name}-remedy.jar,${project.name}-shell.jar"/>
+			<fileset dir="${libs.dir}" includes="*.jar"/>
+			<fileset dir="${libs.optional.dir}" includes="*.jar"/>
+			<!-- BMC AR Java API, only when present in libs/remedy (git-ignored): for testing purposes, never redistributed -->
+			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
+		</path>
+
+		<!-- all jars unpacked once: the first class wins; signatures, module-info and license files left out -->
+		<unzip dest="${cli.dir}/classes" overwrite="false">
+			<path refid="cli.jars"/>
+			<patternset>
+				<exclude name="META-INF/MANIFEST.MF"/>
+				<exclude name="META-INF/*.SF"/>
+				<exclude name="META-INF/*.DSA"/>
+				<exclude name="META-INF/*.RSA"/>
+				<exclude name="META-INF/*.EC"/>
+				<exclude name="**/module-info.class"/>
+				<exclude name="META-INF/LICENSE*"/>
+				<exclude name="META-INF/NOTICE*"/>
+				<exclude name="META-INF/DEPENDENCIES*"/>
+				<exclude name="META-INF/maven/**"/>
+			</patternset>
+		</unzip>
+
+		<!-- services declared by more than one jar: the files of all jars concatenated (the unzip kept only the first) -->
+		<cli-service name="org.smeasy.core.spi.ConnectorProvider"/>
+		<cli-service name="org.apache.poi.ss.usermodel.WorkbookProvider"/>
+		<cli-service name="org.apache.poi.extractor.ExtractorProvider"/>
+		<cli-service name="org.apache.poi.sl.draw.ImageRenderer"/>
+
+		<!-- license and notice files of all jars, one after the other -->
+		<concat destfile="${cli.dir}/classes/META-INF/THIRD-PARTY-LICENSES.txt" fixlastline="yes">
+			<restrict>
+				<archives>
+					<zips>
+						<path refid="cli.jars"/>
+					</zips>
+				</archives>
+				<or>
+					<name name="META-INF/LICENSE*"/>
+					<name name="META-INF/NOTICE*"/>
+				</or>
+			</restrict>
+		</concat>
 
 		<echo file="${cli.dir}/classes/simplelogger.properties">org.slf4j.simpleLogger.defaultLogLevel=warn${line.separator}</echo>
 		<copy todir="${cli.dir}/classes/META-INF">
@@ -360,16 +491,14 @@ Product-Years: ${project.years}
 				<echo level="warning" message="smeasy-cli.jar includes the proprietary BMC jars of libs/remedy (testing only): do not publish or redistribute it"/>
 			</then>
 		</if>
-	</target>
 
-	<!--
-	  ~ smeasy.exe: smeasy-cli.jar wrapped by Launch4j into a Windows console executable (not a service), built on any
-	  ~ OS (Launch4j binaries per OS in libs/tools/launch4j; on macOS arm64 they run under Rosetta). The exe looks for
-	  ~ Java 17+ in JAVA_HOME, then in a jre folder next to it, then on the path; arguments as for the jar.
-	  -->
-	<target name="2.8.Shell-EXE" depends="2.7.Shell-CLI" description="Build smeasy.exe (Windows console executable of the command line, with Launch4j)">
+		<!--
+		  bin/smeasy.exe: smeasy-cli.jar wrapped by Launch4j into a Windows console executable (not a service), built on
+		  any OS (Launch4j binaries per OS in libs/tools/launch4j; on macOS arm64 they run under Rosetta). It looks for
+		  Java 17+ in JAVA_HOME, then in a jre folder next to it or one level up, then on the path.
+		  -->
 		<property name="exe.dir" value="${build.temp.dir}/launch4j"/>
-		<property name="exe.tools.dir" value="${tools.libs.dir}/launch4j"/>
+		<property name="exe.tools.dir" value="${libs.tools.dir}/launch4j"/>
 		<condition property="exe.platform" value="win32">
 			<os family="windows"/>
 		</condition>
@@ -399,60 +528,37 @@ Product-Years: ${project.years}
 			</classpath>
 		</taskdef>
 
-		<!-- the launcher head inside the exe is MIT licensed: its notice goes with the exe -->
-		<copy file="${exe.dir}/head/LICENSE.txt" tofile="${dist.dir}/licenses/launch4j-head-LICENSE.txt"/>
-
+		<!-- the launcher head inside the exe is MIT licensed: its notice is in THIRD-PARTY.txt -->
+		<mkdir dir="${dist.dir}/bin"/>
 		<launch4j bindir="${exe.dir}/bin" tmpdir="${exe.dir}">
-			<config headerType="console" outfile="${dist.dir}/${project.name}.exe" jar="${dist.dir}/${project.name}-cli.jar"
+			<config headerType="console" outfile="${dist.dir}/bin/${project.name}.exe" jar="${dist.dir}/${project.name}-cli.jar"
 					dontWrapJar="false" errTitle="${project.fullname}" chdir="" priority="normal" stayAlive="false">
-				<jre path="%JAVA_HOME%;jre;%PATH%" minVersion="17" requires64Bit="true"/>
+				<jre path="%JAVA_HOME%;jre;../jre;%PATH%" minVersion="17" requires64Bit="true">
+					<opt>-Dsmeasy.home="%EXEDIR%\.."</opt>
+				</jre>
 				<versionInfo fileVersion="${project.version}.0" txtFileVersion="${project.version}" fileDescription="${project.fullname} command line"
 							 copyright="${project.years} ${project.fullname}, LGPL 2.1 or later" productVersion="${project.version}.0"
 							 txtProductVersion="${project.version}" productName="${project.fullname}" companyName="${project.fullname}"
 							 internalName="${project.name}" originalFilename="${project.name}.exe"/>
 			</config>
 		</launch4j>
-	</target>
 
-	<!-- smeasy-cli.jar: unpack one jar (classes, its services apart, its license files) -->
-	<target name="-cli-unpack">
-		<basename property="cli.name" file="${cli.jar}" suffix=".jar"/>
-		<unzip src="${cli.jar}" dest="${cli.dir}/classes" overwrite="false">
-			<patternset>
-				<exclude name="META-INF/MANIFEST.MF"/>
-				<exclude name="META-INF/*.SF"/>
-				<exclude name="META-INF/*.DSA"/>
-				<exclude name="META-INF/*.RSA"/>
-				<exclude name="META-INF/*.EC"/>
-				<exclude name="**/module-info.class"/>
-				<exclude name="META-INF/services/**"/>
-				<exclude name="META-INF/LICENSE*"/>
-				<exclude name="META-INF/NOTICE*"/>
-				<exclude name="META-INF/DEPENDENCIES*"/>
-				<exclude name="META-INF/maven/**"/>
-			</patternset>
-		</unzip>
-		<unzip src="${cli.jar}" dest="${cli.dir}/services/${cli.name}">
-			<patternset includes="META-INF/services/**"/>
-		</unzip>
-		<unzip src="${cli.jar}" dest="${cli.dir}/classes/META-INF/licenses/${cli.name}">
-			<patternset includes="META-INF/LICENSE*,META-INF/NOTICE*"/>
-			<flattenmapper/>
-		</unzip>
-	</target>
-
-	<!-- smeasy-cli.jar: append one services file of a jar to the merged file of the same name -->
-	<target name="-cli-service">
-		<basename property="cli.service.name" file="${cli.service}"/>
-		<concat destfile="${cli.dir}/classes/META-INF/services/${cli.service.name}" append="true" fixlastline="yes">
-			<path path="${cli.service}"/>
+		<!--
+		  bin/smeasy.run: the command line for Linux and macOS in one executable file, the shell script
+		  res/bin/smeasy.run.stub followed by smeasy-cli.jar (Java reads the jar after the script). Java 17+ from
+		  JAVA_HOME, a jre folder next to it or one level up, or the PATH.
+		  -->
+		<concat destfile="${dist.dir}/bin/${project.name}.run" binary="true">
+			<fileset file="${res.dir}/bin/${project.name}.run.stub"/>
+			<fileset file="${dist.dir}/${project.name}-cli.jar"/>
 		</concat>
+		<chmod file="${dist.dir}/bin/${project.name}.run" perm="755"/>
 	</target>
-	
-    
+
+
     <!-- Compile and runs the unit tests (JUnit 5 console launcher from libs/tools). -->
-	<target name="3.0.TestBuild" depends="2.Bin" if="has.tests" description="Compile and run unit tests">
-		<fail unless="junit.jar" message="JUnit console launcher not found: copy junit-platform-console-standalone-*.jar in ${tools.libs.dir}"/>
+	<target name="4.0.Test" depends="3.0.Bin" if="has.tests" description="Compile and run unit tests">
+		<fail unless="junit.jar" message="JUnit console launcher not found: copy junit-platform-console-standalone-*.jar in ${libs.tools.dir}"/>
 
 		<mkdir dir="${build.test.dir}"/>
 		<mkdir dir="${build.reports.dir}"/>
@@ -470,7 +576,7 @@ Product-Years: ${project.years}
 			<isset property="has.remedy.api"/>
 			<then>
 				<echo file="${build.test.dir}/META-INF/services/org.smeasy.core.spi.ConnectorProvider" append="true"
-					  message="org.smeasy.remedy.internal.RemedyConnectorProvider${line.separator}"/>
+					  message="org.smeasy.remedy.impl.RemedyConnectorProvider${line.separator}"/>
 			</then>
 		</if>
 
@@ -478,7 +584,7 @@ Product-Years: ${project.years}
 			<!-- bundles and libraries installed by OsgiBundlesTest in an embedded Felix framework -->
 			<sysproperty key="smeasy.bundles" file="${dist.libs.dir}"/>
 			<sysproperty key="smeasy.libs" file="${libs.dir}"/>
-			<sysproperty key="smeasy.tools" file="${tools.libs.dir}"/>
+			<sysproperty key="smeasy.tools" file="${libs.tools.dir}"/>
 			<!-- connector configuration templates checked by ConfigTemplatesTest -->
 			<sysproperty key="smeasy.templates" file="${res.dir}/config"/>
 			<arg value="execute"/>
@@ -499,7 +605,7 @@ Product-Years: ${project.years}
 	<!-- Captures real responses from a ServiceNow instance (not part of the build chain).
 	ant capture -Dcapture.config=~/.config/smeasy/pdi.properties [-Dcapture.write=true] Output
 	(instance data, keep it private): ${capture.output} -->
-	<target name="3.1.TestCapture" depends="3.0.TestBuild" description="Capture real ServiceNow responses (needs -Dcapture.config)">
+	<target name="4.1.Test-Capture" depends="4.0.Test" description="Capture real ServiceNow responses (needs -Dcapture.config)">
 		<fail unless="capture.config" message="Set -Dcapture.config=&lt;path to the connector properties file&gt;"/>
 		<property name="capture.output" value="${user.home}/.config/smeasy/capture"/>
 		<condition property="capture.mode" value="--write" else="--read-only">
@@ -520,7 +626,7 @@ Product-Years: ${project.years}
 	<!-- Runs the connector contract suite (org.smeasy.contract) on a live instance (not part of the build chain).
 	ant contract -Dcontract.config=$PATH/snow.properties. The suite creates records marked
 	"smeasy-contract-*" and deletes them at the end. -->
-	<target name="3.2.TestContract" depends="3.0.TestBuild" description="Run the connector contract tests on a live instance (needs -Dcontract.config)">
+	<target name="4.2.Test-Contract" depends="4.0.Test" description="Run the connector contract tests on a live instance (needs -Dcontract.config)">
 		<fail unless="contract.config" message="Set -Dcontract.config=&lt;path to the connector properties file&gt;"/>
 
 		<java jar="${junit.jar}" fork="true" failonerror="true">
@@ -542,12 +648,12 @@ Product-Years: ${project.years}
 
 
 	<!-- Create distribution -->
-	<target name="4.Dist" depends="3.0.TestBuild, 2.8.Shell-EXE" description="Create distribution">
-		<copy todir="${dist.libs.dir}">
-			<fileset dir="${libs.dir}">
-				<include name="*.jar"/>
-			</fileset>
-		</copy>
+	<target name="6.0.Dist" depends="3.1.Bin-CLI, 5.0.Docs" description="Create the distribution and its archive (zip)">
+        <mkdir dir="${dist.dir}"/>
+        <mkdir dir="${dist.bin.dir}"/>
+        <mkdir dir="${dist.cfg.dir}"/>
+        <mkdir dir="${dist.doc.dir}"/>
+        <mkdir dir="${dist.libs.dir}"/>
 
 		<copy todir="${dist.dir}">
 			<fileset dir="${basedir}">
@@ -558,17 +664,23 @@ Product-Years: ${project.years}
 			</fileset>
 		</copy>
 
+        <copy todir="${dist.libs.dir}">
+            <fileset dir="${libs.dir}">
+                <include name="*.jar"/>
+            </fileset>
+        </copy>
 		<!-- optional libraries (shell: JEXL, Apache POI, slf4j-simple for the command line) and launchers -->
 		<copy todir="${dist.libs.dir}/optional">
-			<fileset dir="${optional.libs.dir}" includes="*.jar"/>
+			<fileset dir="${libs.optional.dir}" includes="*.jar"/>
 		</copy>
+
 		<copy todir="${dist.dir}/bin">
-			<fileset dir="${res.dir}/bin"/>
+			<fileset dir="${res.dir}/bin" excludes="*.stub"/>
 		</copy>
 		<chmod file="${dist.dir}/bin/smeasy" perm="755"/>
 
 		<!-- configuration templates of the connectors (standalone properties file or Karaf etc/*.cfg) -->
-		<copy todir="${dist.dir}/config">
+		<copy todir="${dist.cfg.dir}">
 			<fileset dir="${res.dir}/config" includes="*.properties"/>
 		</copy>
 
@@ -580,14 +692,12 @@ Product-Years: ${project.years}
 			<regexpmapper from="^.*jackson-core-(.*)\.jar$" to="\1"/>
 		</pathconvert>
 		<pathconvert property="jexl.version">
-			<fileset dir="${optional.libs.dir}" includes="commons-jexl3-*.jar"/>
+			<fileset dir="${libs.optional.dir}" includes="commons-jexl3-*.jar"/>
 			<regexpmapper from="^.*commons-jexl3-(.*)\.jar$" to="\1"/>
 		</pathconvert>
-		<property name="kar.dir" value="${build.temp.dir}/kar"/>
-		<property name="kar.repository.dir" value="${kar.dir}/repository"/>
-		<delete dir="${kar.dir}"/>
 
-		<copy file="${res.dir}/karaf/features.xml" tofile="${dist.dir}/karaf/features.xml" overwrite="true">
+		<delete dir="${kar.dir}"/>
+		<copy file="${res.dir}/karaf/features.xml" tofile="${dist.cfg.dir}/karaf/features.xml" overwrite="true">
 			<filterset>
 				<filter token="VERSION" value="${project.version}"/>
 				<filter token="JACKSON_VERSION" value="${jackson.version}"/>
@@ -595,8 +705,7 @@ Product-Years: ${project.years}
 				<filter token="JEXL_VERSION" value="${jexl.version}"/>
 			</filterset>
 		</copy>
-		<copy file="${dist.dir}/karaf/features.xml"
-			  tofile="${kar.repository.dir}/org/smeasy/smeasy-features/${project.version}/smeasy-features-${project.version}-features.xml"/>
+		<copy file="${dist.cfg.dir}/karaf/features.xml" tofile="${kar.repository.dir}/org/smeasy/smeasy-features/${project.version}/smeasy-features-${project.version}-features.xml"/>
 		<copy todir="${kar.repository.dir}/org/smeasy">
 			<fileset dir="${dist.libs.dir}" includes="${project.name}-*.jar"/>
 			<regexpmapper from="^(smeasy-[a-z]+)\.jar$" to="\1/${project.version}/\1-${project.version}.jar"/>
@@ -606,30 +715,102 @@ Product-Years: ${project.years}
 			<regexpmapper from="^(jackson-[a-z]+)-(.*)\.jar$" to="\1/\2/\1-\2.jar"/>
 		</copy>
 		<copy todir="${kar.repository.dir}/org/apache/commons/commons-jexl3">
-			<fileset dir="${optional.libs.dir}" includes="commons-jexl3-*.jar"/>
+			<fileset dir="${libs.optional.dir}" includes="commons-jexl3-*.jar"/>
 			<regexpmapper from="^commons-jexl3-(.*)\.jar$" to="\1/commons-jexl3-\1.jar"/>
 		</copy>
-		<jar destfile="${dist.dir}/karaf/${project.name}-${project.version}.kar" basedir="${kar.dir}">
+		<jar destfile="${dist.cfg.dir}/karaf/${project.name}-${project.version}.kar" basedir="${kar.dir}">
 			<manifest>
 				<attribute name="Karaf-Feature-Start" value="false"/>
 			</manifest>
 		</jar>
+
+		<!-- the whole distribution in one archive, root folder smeasy-<version>/, launchers of bin/ kept executable -->
+		<zip destfile="${build.dir}/${project.name}-${project.version}.zip">
+			<zipfileset dir="${dist.dir}" prefix="${project.name}-${project.version}" excludes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run"/>
+			<zipfileset dir="${dist.dir}" prefix="${project.name}-${project.version}" includes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run" filemode="755"/>
+		</zip>
+		<echo message="Package: ${build.dir}/${project.name}-${project.version}.zip"/>
 	</target>
 
 
-	<!-- Generates the API documentation of the exported packages -->
-	<target name="5.Doc" depends="4.Dist" description="Generates API documentation">
-		<javadoc destdir="${dist.doc.dir}/api" classpathref="classpath.bin" source="${compiler.release}"
-				 encoding="UTF-8" charset="UTF-8" access="protected" failonerror="true"
-				 windowtitle="${project.fullname} ${project.version}" doctitle="${project.fullname} ${project.version} API"
-				 bottom="Copyright &#169; ${project.years} ${project.fullname}. Licensed under the GNU LGPL 2.1.">
-			<packageset dir="${src.java.dir}">
-				<include name="org/smeasy/core/**"/>
-				<include name="org/smeasy/*"/>
-				<exclude name="org/smeasy/*/internal/**"/>
-				<exclude name="org/smeasy/remedy/**" unless="has.remedy.api"/>
-			</packageset>
-		</javadoc>
+	<!-- Documentation of the distribution: javadoc in docs/api and the manuals as PDF in docs/ -->
+ 	<target name="5.0.Docs" depends="5.1.Docs-Javadoc, 5.2.Docs-Man" description="Generate the javadoc and PDF manuals"/>
+
+    <!-- Generates the API documentation of the exported packages -->
+    <target name="5.1.Docs-Javadoc" depends="2.0.Compile" description="Generate the javadoc">
+        <javadoc destdir="${dist.doc.dir}/api" classpathref="classpath.bin" source="${compiler.release}"
+                 encoding="UTF-8" charset="UTF-8" access="protected" failonerror="true"
+                 windowtitle="${project.fullname} ${project.version}" doctitle="${project.fullname} ${project.version} API"
+                 bottom="Copyright &#169; ${project.years} ${project.fullname}. Licensed under the GNU LGPL 2.1.">
+            <packageset dir="${src.java.dir}">
+                <include name="org/smeasy/core/**"/>
+                <include name="org/smeasy/*"/>
+                <exclude name="org/smeasy/*/impl/**"/>
+                <exclude name="org/smeasy/remedy/**" unless="has.remedy.api"/>
+            </packageset>
+        </javadoc>
+    </target>
+
+    <!-- Generates PDF Manuals from MD files -->
+    <target name="5.2.Docs-Man" description="Generate the PDF manuals (docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf)">
+        <if>
+            <isset property="chrome"/>
+            <then>
+                <delete dir="${pdf.dir}"/>
+                <mkdir dir="${pdf.dir}/classes"/>
+                <mkdir dir="${dist.doc.dir}"/>
+                <javac srcdir="${res.dir}/tools" destdir="${pdf.dir}/classes" classpathref="pdf.classpath" release="17" includeantruntime="false" encoding="UTF-8"/>
+                <doc-pdf name="INSTALL" title="Installation and Deployment"/>
+                <doc-pdf name="SHELL" title="Shell"/>
+                <doc-pdf name="SOLUTION" title="Solution Design"/>
+            </then>
+            <else>
+                <echo level="warning" message="docs/*.pdf skipped: no Chrome / Chromium found (set -Dchrome=&lt;path&gt;)"/>
+            </else>
+        </if>
+    </target>
+
+	<!--
+	  Local deployment of the command line in deployment.path (build.properties), for testing on this machine: only the
+	  builds run (jars, smeasy-cli.jar, bin/smeasy.exe, bin/smeasy.run), no tests, documentation, Karaf files or zip.
+	  Jars, launchers and texts are replaced; the files of conf/ are copied only when missing, so local connector files
+	  (default.properties, ...) are kept. The BMC jars of libs/remedy go to libs/remedy (local use only).
+	  -->
+	<target name="7.0.Deploy" depends="3.1.Bin-CLI" description="Deploy the command line locally in deployment.path (build.properties), builds only">
+		<fail unless="deployment.path" message="deployment.path is not set: add it to build.properties (deployment.path = ${user.home}/Programs/SMEasy)"/>
+
+		<!-- jars of a previous version are removed, so that the libs/* class path holds one version only -->
+		<delete quiet="true">
+			<fileset dir="${deploy.libs.dir}" includes="*.jar,optional/*.jar" erroronmissingdir="false"/>
+		</delete>
+		<copy todir="${deploy.libs.dir}">
+			<fileset dir="${dist.libs.dir}" includes="${project.name}-*.jar"/>
+			<fileset dir="${libs.dir}" includes="*.jar"/>
+		</copy>
+		<copy todir="${deploy.libs.dir}/optional">
+			<fileset dir="${libs.optional.dir}" includes="*.jar"/>
+		</copy>
+		<copy todir="${deploy.libs.dir}/remedy" failonerror="false">
+			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
+		</copy>
+
+		<copy todir="${deploy.dir}" overwrite="true">
+			<fileset dir="${dist.dir}" includes="${project.name}-cli.jar,bin/${project.name}.exe,bin/${project.name}.run"/>
+			<fileset dir="${basedir}" includes="LICENSE.txt,README.md,THIRD-PARTY.txt,changelog.txt"/>
+		</copy>
+		<copy todir="${deploy.bin.dir}" overwrite="true">
+			<fileset dir="${res.dir}/bin" excludes="*.stub"/>
+		</copy>
+		<chmod perm="755">
+			<fileset dir="${deploy.dir}/bin" includes="${project.name},${project.name}.exe,${project.name}.run"/>
+		</chmod>
+
+		<!-- configuration: templates refreshed, local files never overwritten -->
+		<copy todir="${deploy.cfg.dir}" overwrite="false">
+			<fileset dir="${res.dir}/config" includes="*.properties"/>
+		</copy>
+
+		<echo message="Deployed in ${deploy.dir}"/>
 	</target>
 
 </project>

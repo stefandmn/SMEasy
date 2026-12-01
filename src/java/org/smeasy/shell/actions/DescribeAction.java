@@ -44,9 +44,10 @@ public final class DescribeAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "describe <conn> <item>   (or -conn <conn> -item <item>)\n"
+		return "describe [<conn>] <item>\n"
 				+ "  Lists name, label, type, native type, size, mandatory, read-only and number of options of every attribute.\n"
-				+ "Example: describe pdi incident";
+				+ "Examples: describe incident              (default connector)\n"
+				+ "          describe pdi incident";
 	}
 
 	@Override

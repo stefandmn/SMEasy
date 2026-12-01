@@ -1,4 +1,4 @@
 org.smeasy.core.spi.TestConnectorProvider
-org.smeasy.snow.internal.ServiceNowConnectorProvider
-org.smeasy.helix.internal.HelixConnectorProvider
+org.smeasy.snow.impl.ServiceNowConnectorProvider
+org.smeasy.helix.impl.HelixConnectorProvider
 org.smeasy.shell.MemoryConnector$Provider

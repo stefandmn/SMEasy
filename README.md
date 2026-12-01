@@ -3,7 +3,7 @@
 SMEasy is a vendor-neutral Java library for Service Management platforms. One API (`Connector`, `CoreItem`,
 `ItemQuery`) works on **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. It runs standalone, in Spring or Camel applications, and inside Apache Karaf (OSGi). A shell runs data commands on any connector, from the Karaf console or from the command line.
 
-SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)**, a runtime and API for BMC Remedy AR System, and extends its ideas 
+SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)** - a runtime and API for BMC Remedy AR System, and extends its ideas 
 to the cloud Service Management platforms (ServiceNow and BMC Helix) with a vendor-neutral API, replacing 
 the builtin container with an OSGi model, but also keeping also the standalone and compact runtime, 
 to be able to run/initiate easy and in a simple manner tasks thats needs to be reflected to the operational
@@ -80,13 +80,14 @@ bin/smeasy import -file users.xlsx -header -call data -conn pdi -item sys_user -
 bin/smeasy export pdi incident -file open.csv -Q active=true
 ```
 
-The same commands run in Karaf as `smeasy:<action>`. See [`docs/SHELL.md`](docs/SHELL.md).
+The same commands run in Karaf as `smeasy:<action>`. See [`doc/SHELL.md`](doc/SHELL.md).
 
 The shell is also available as a single jar, with no class path to set up:
 
 ```sh
-java -jar smeasy-cli.jar -config ~/.config/smeasy info pdi
-smeasy.exe -config %USERPROFILE%\.config\smeasy info pdi      (Windows)
+java -jar smeasy-cli.jar -config pdi info pdi                    (conf/pdi.properties)
+bin/smeasy.run info pdi                                         (Linux, macOS; conf/default.properties)
+bin\smeasy.exe -config C:\smeasy\pdi.properties info pdi        (Windows)
 ```
 
 The jar holds the SMEasy jars and the libraries, including JEXL and Apache POI. The BMC AR Java API 
@@ -99,17 +100,19 @@ the jar as `remedy/arapi.jar` and `remedy/log4j.jar`.
 Apache Ant, from the project root:
 
 ```sh
-ant 0.Clean 5.Doc        # compile, jars, unit tests, distribution, javadoc → .out/dist/smeasy
-ant 2.Bin                # jars only (one target per jar: 2.1.Core-JAR ... 2.6.Shell-JAR)
-ant 2.7.Shell-CLI        # smeasy-cli.jar (one jar for the command line, with all libraries)
-ant 2.8.Shell-EXE        # smeasy.exe (Windows console executable of smeasy-cli.jar, Launch4j)
-ant 3.2.TestContract -Dcontract.config=<private connector file>   # contract suite on a live instance
+ant 0.Clean 6.0.Dist     # jars, command line, docs, distribution in .out/dist/smeasy + .out/smeasy-<version>.zip
+ant 3.0.Bin              # jars only (one target per jar: 2.1.Core-JAR ... 2.6.Shell-JAR)
+ant 3.1.Bin-CLI          # smeasy-cli.jar, bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
+ant 4.0.Test             # unit tests
+ant 4.2.Test-Contract -Dcontract.config=<private connector file>   # contract suite on a live instance
+ant 5.0.Docs             # javadoc (5.1.Docs-Javadoc) and docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf (5.2.Docs-Man)
+ant 7.0.Deploy           # local deployment of the command line in deployment.path (build.properties)
 ```
 
 Libraries:
 - `libs` holds the runtime libraries (Jackson, SLF4J API).
 - `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, slf4j-simple.
-- `libs/tools` holds the build tools: JUnit, bnd, Felix and Ant-Contrib.
+- `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, commonmark and Mermaid (PDF manuals).
 - `libs/remedy` receives the BMC AR Java API jars, which are not part of the project (see
   [`libs/remedy/README.txt`](libs/remedy/README.txt)). Without them, `smeasy-remedy` is skipped.
 
@@ -123,9 +126,11 @@ Libraries:
 
 ## Documentation
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): architecture and design, the API, the adapters, OSGi / Karaf, build
-- [`docs/INSTALL.md`](docs/INSTALL.md): installation, command line, deployment in Apache Karaf
-- [`docs/SHELL.md`](docs/SHELL.md): shell commands, job files and flows
+- [`doc/SOLUTION.md`](doc/SOLUTION.md): architecture and design, the API, the adapters, OSGi / Karaf, build
+- [`doc/INSTALL.md`](doc/INSTALL.md): installation, command line, deployment in Apache Karaf
+- [`doc/SHELL.md`](doc/SHELL.md): shell commands, job files and flows
+
+The distribution also has them as PDF in `docs/`.
 - [`changelog.txt`](changelog.txt)
 
 ## License

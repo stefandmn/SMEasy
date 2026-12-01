@@ -265,4 +265,92 @@ class ShellActionUtilityTest
 		assertEquals(2, SMEasyShell.run(Arrays.asList("-config", dir.toString(), "count", "notes", "incident"), new PrintStream(out, true), new PrintStream(err, true)));
 		assertTrue(err.toString(StandardCharsets.UTF_8).contains("Unknown connector 'notes'; known: [src]"));
 	}
+
+	@Test
+	void commandLineConfigFromTheHome() throws IOException
+	{
+		Path conf = Files.createDirectories(dir.resolve("home").resolve(SMEasyShell.CONF));
+		Files.writeString(conf.resolve(SMEasyShell.DEFAULT_CONFIG), "type = memory\nname = src\nurl = memory://src\n");
+		Files.writeString(conf.resolve("pdi.properties"), "type = memory\nname = dst\nurl = memory://dst\n");
+
+		String previous = System.getProperty("smeasy.home");
+		System.setProperty("smeasy.home", dir.resolve("home").toString());
+		try
+		{
+			assertEquals(conf, SMEasyShell.conf());
+			assertEquals(conf.resolve("pdi.properties"), SMEasyShell.config(conf, "pdi"));
+			assertEquals(conf.resolve("pdi.properties"), SMEasyShell.config(conf, "pdi.properties"));
+			assertEquals(dir.resolve("x.properties"), SMEasyShell.config(conf, dir.resolve("x.properties").toString()));
+
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			PrintStream print = new PrintStream(out, true);
+			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "src", "incident"), print, print), out::toString);
+			assertEquals(0, SMEasyShell.run(Arrays.asList("-config", "pdi", "count", "dst", "incident"), print, print), out::toString);
+			assertEquals(2, SMEasyShell.run(Arrays.asList("-config", "pdi", "count", "src", "incident"), print, print));
+		}
+		finally
+		{
+			if (previous == null) System.clearProperty("smeasy.home");
+			else System.setProperty("smeasy.home", previous);
+		}
+	}
+
+	@Test
+	void defaultConnectorWhenTheConnectorIsLeftOut() throws IOException
+	{
+		Files.writeString(dir.resolve("default.properties"), "type = memory\nname = src\nurl = memory://src\n");
+
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		PrintStream print = new PrintStream(out, true);
+		String config = dir.resolve("default.properties").toString();
+
+		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "count", "incident"), print, print), out::toString);
+		assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+
+		out.reset();
+		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "count", "src", "incident"), print, print), out::toString);
+		assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+
+		out.reset();
+		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "count", "-item", "incident"), print, print), out::toString);
+		assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+
+		assertEquals(2, SMEasyShell.run(Arrays.asList("-config", config, "count", "srx", "incident"), print, print));
+		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "info"), print, print), out::toString);
+	}
+
+	@Test
+	void connectorFileAsConnectorAndConfigAnywhere() throws IOException
+	{
+		Path conf = Files.createDirectories(dir.resolve("home2").resolve(SMEasyShell.CONF));
+		Files.writeString(conf.resolve("demo.properties"), "type = memory\nname = src\nurl = memory://src\n");
+
+		String previous = System.getProperty("smeasy.home");
+		System.setProperty("smeasy.home", dir.resolve("home2").toString());
+		try
+		{
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			PrintStream print = new PrintStream(out, true);
+
+			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "demo", "incident"), print, print), out::toString);
+			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+
+			out.reset();
+			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "incident", "-conn", "demo"), print, print), out::toString);
+			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+
+			out.reset();
+			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "src", "incident", "-config", "demo"), print, print), out::toString);
+			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+
+			out.reset();
+			assertEquals(0, SMEasyShell.run(Arrays.asList("count", conf.resolve("demo.properties").toString(), "incident"), print, print), out::toString);
+			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+		}
+		finally
+		{
+			if (previous == null) System.clearProperty("smeasy.home");
+			else System.setProperty("smeasy.home", previous);
+		}
+	}
 }

@@ -45,10 +45,11 @@ public final class ReadAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "read <conn> <item> <id> [-select a,b] [-attachments]\n"
+		return "read [<conn>] <item> <id> [-select a,b] [-attachments]\n"
 				+ "  -select <a,b>       attributes to read (default: all)\n"
 				+ "  -attachments        list the attachments too\n"
-				+ "Example: read pdi incident 9d385017c611228701d22104cc95c371 -select number,short_description";
+				+ "Examples: read incident 9d385017c611228701d22104cc95c371   (default connector)\n"
+				+ "          read pdi incident 9d385017c611228701d22104cc95c371 -select number,short_description";
 	}
 
 	@Override

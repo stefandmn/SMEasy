@@ -42,12 +42,12 @@ import org.smeasy.core.http.auth.AuthProviders;
 import org.smeasy.core.http.auth.BearerAuthProvider;
 import org.smeasy.core.http.auth.InMemoryTokenStore;
 import org.smeasy.core.spi.TokenStore;
-import org.smeasy.helix.internal.HelixEntries;
-import org.smeasy.helix.internal.HelixErrorMapper;
-import org.smeasy.helix.internal.HelixFormLoader;
-import org.smeasy.helix.internal.HelixJwtTokenProvider;
-import org.smeasy.helix.internal.HelixQualification;
-import org.smeasy.helix.internal.HelixSettings;
+import org.smeasy.helix.impl.HelixEntries;
+import org.smeasy.helix.impl.HelixErrorMapper;
+import org.smeasy.helix.impl.HelixFormLoader;
+import org.smeasy.helix.impl.HelixJwtTokenProvider;
+import org.smeasy.helix.impl.HelixQualification;
+import org.smeasy.helix.impl.HelixSettings;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -170,6 +170,7 @@ public final class HelixConnector extends HttpConnector
 		HelixFormLoader.FormInfo form = form(name);
 
 		CoreItem item = CoreItem.of(name);
+
 		for (AttributeDefinition definition : form.type().attributes())
 		{
 			if (!form.isSystem(definition.name()) && definition.type() != AttributeType.ATTACHMENT)
@@ -203,8 +204,10 @@ public final class HelixConnector extends HttpConnector
 
 			CoreItem item = CoreItem.of(name);
 			HelixEntries.load(item, entry, form, select.isWithAttachments() ? downloads : null);
-			if (keys != null) item.setKeys(keys.display(), keys.linked());
-			return item;
+
+            if (keys != null) item.setKeys(keys.display(), keys.linked());
+
+            return item;
 		}
 		catch (ItemNotFoundException e)
 		{
@@ -297,7 +300,8 @@ public final class HelixConnector extends HttpConnector
 		if (id == null) throw new ConflictException("Entry created, but the server returned no entry id", details("create", name).build());
 
 		for (AttachmentAttribute file : files.values()) item.dropAttachment(file.getName());
-		return reload(item, form, id, !files.isEmpty(), "create");
+
+        return reload(item, form, id, !files.isEmpty(), "create");
 	}
 
 	@Override
@@ -411,8 +415,7 @@ public final class HelixConnector extends HttpConnector
 	public void delete(String name, String id)
 	{
 		checkOpen();
-		transport().execute(transport().call("DELETE", entryPath(checkName(name), id)).header(REQUESTED_BY, XML_HTTP_REQUEST)
-				.context("delete", name).build());
+		transport().execute(transport().call("DELETE", entryPath(checkName(name), id)).header(REQUESTED_BY, XML_HTTP_REQUEST).context("delete", name).build());
 	}
 
 	/**

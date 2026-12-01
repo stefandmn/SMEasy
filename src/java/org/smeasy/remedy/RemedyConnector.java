@@ -43,12 +43,12 @@ import org.smeasy.core.api.query.SysAttr;
 import org.smeasy.core.api.schema.AttributeDefinition;
 import org.smeasy.core.api.schema.AttributeType;
 import org.smeasy.core.api.schema.ItemType;
-import org.smeasy.remedy.internal.RemedyErrors;
-import org.smeasy.remedy.internal.RemedyFormLoader;
-import org.smeasy.remedy.internal.RemedyQualification;
-import org.smeasy.remedy.internal.RemedySession;
-import org.smeasy.remedy.internal.RemedySettings;
-import org.smeasy.remedy.internal.RemedyValues;
+import org.smeasy.remedy.impl.RemedyErrors;
+import org.smeasy.remedy.impl.RemedyFormLoader;
+import org.smeasy.remedy.impl.RemedyQualification;
+import org.smeasy.remedy.impl.RemedySession;
+import org.smeasy.remedy.impl.RemedySettings;
+import org.smeasy.remedy.impl.RemedyValues;
 
 import java.net.URI;
 import java.time.Duration;
@@ -167,13 +167,17 @@ public final class RemedyConnector implements Connector
 
 		ARServerUser user = new ARServerUser();
 		user.setServer(url.getHost());
-		if (url.getPort() > 0) user.setPort(url.getPort());
-		user.setUser(config.auth().username());
+
+        if (url.getPort() > 0) user.setPort(url.getPort());
+
+        user.setUser(config.auth().username());
 		user.setPassword(config.auth().password());
-		if (settings.authString() != null) user.setAuthentication(settings.authString());
+
+        if (settings.authString() != null) user.setAuthentication(settings.authString());
 		if (settings.locale() != null) user.setLocale(settings.locale());
 		if (settings.timeZone() != null) user.setTimeZone(settings.timeZone());
-		user.setTimeoutNormal((int) Math.max(1, config.timeout().getSeconds()));
+
+        user.setTimeoutNormal((int) Math.max(1, config.timeout().getSeconds()));
 
 		return new RemedyConnector(config, new RemedySession.Server(user));
 	}
@@ -194,14 +198,17 @@ public final class RemedyConnector implements Connector
 	private static void check(ConnectorConfig config)
 	{
 		Objects.requireNonNull(config, "config");
+
 		if (!TYPE.equals(config.type()))
 		{
 			throw new ConnectorConfigException("Connector '" + config.name() + "' has type '" + config.type() + "', expected '" + TYPE + "'");
 		}
+
 		if (!SCHEME.equals(config.url().getScheme()) || config.url().getHost() == null)
 		{
 			throw new ConnectorConfigException("Connector '" + config.name() + "' needs a URL " + SCHEME + "://server[:port], not '" + config.url() + "'");
 		}
+
 		if (config.auth() == null || config.auth().type() != AuthConfig.Type.BASIC)
 		{
 			throw new ConnectorConfigException("Connector '" + config.name() + "' needs basic credentials (auth.type = basic) for the AR login");
@@ -261,7 +268,8 @@ public final class RemedyConnector implements Connector
 			CoreItem item = CoreItem.of(name);
 			RemedyValues.load(item, id, entry, form, select.isWithAttachments() ? this::blob : null);
 			if (keys != null) item.setKeys(keys.display(), keys.linked());
-			return item;
+
+            return item;
 		}
 		catch (ItemNotFoundException e)
 		{
@@ -356,7 +364,8 @@ public final class RemedyConnector implements Connector
 	{
 		checkOpen();
 		String name = checkName(item.getName());
-		if (item.getId() == null) throw new IllegalStateException("Cannot update item '" + name + "' without id");
+
+        if (item.getId() == null) throw new IllegalStateException("Cannot update item '" + name + "' without id");
 		String id = checkId(item.getId());
 		RemedyFormLoader.FormInfo form = form(name);
 
@@ -405,15 +414,15 @@ public final class RemedyConnector implements Connector
 		for (String key : keyAttributes) keys.add(Criteria.eq(key, item.get(key)));
 
 		List<CoreItem> found = search(ItemQuery.of(item.getName()).where(Criteria.and(keys.toArray(new Criteria[0]))).select().limit(2)).items();
-		if (found.isEmpty()) return create(item);
+
+        if (found.isEmpty()) return create(item);
 		if (found.size() > 1)
 		{
 			throw new ConflictException("More than one entry matches the merge keys " + List.of(keyAttributes), details("merge", item.getName()));
 		}
 
 		CoreItem existing = found.get(0);
-		item.setSystemFields(existing.getId(), existing.getCreatedOn(), existing.getCreatedBy(), existing.getModifiedOn(),
-				existing.getModifiedBy(), null, null);
+		item.setSystemFields(existing.getId(), existing.getCreatedOn(), existing.getCreatedBy(), existing.getModifiedOn(), existing.getModifiedBy(), null, null);
 
 		return update(item);
 	}
@@ -469,7 +478,8 @@ public final class RemedyConnector implements Connector
 		checkOpen();
 		String form = checkName(name);
 		String entry = checkId(id);
-		call("delete", form, true, () -> {
+		call("delete", form, true, () ->
+        {
 			session.delete(form, entry);
 			return null;
 		});
@@ -552,6 +562,7 @@ public final class RemedyConnector implements Connector
 					Thread.currentThread().interrupt();
 					throw failure;
 				}
+
 				backoff = Duration.ofMillis((long) (backoff.toMillis() * policy.multiplier()));
 			}
 		}
@@ -603,7 +614,8 @@ public final class RemedyConnector implements Connector
 
 		List<SortInfo> sorts = RemedyQualification.sort(query.getSorts(), form);
 		KeyConfig.Keys keys = keys(form, query.isWithKeys());
-		int[] fields = fieldIds(form, query.getAttributes(), keys, query.isWithAttachments());
+
+        int[] fields = fieldIds(form, query.getAttributes(), keys, query.isWithAttachments());
 		OutputInteger matches = withTotal ? new OutputInteger(0) : null;
 
 		List<Entry> entries = call("search", name, true, () -> session.list(name, qualification, query.getOffset(), query.getLimit(), sorts, fields, matches));
@@ -613,7 +625,8 @@ public final class RemedyConnector implements Connector
 		{
 			CoreItem item = CoreItem.of(name);
 			RemedyValues.load(item, id(entry), entry, form, query.isWithAttachments() ? this::blob : null);
-			if (keys != null) item.setKeys(keys.display(), keys.linked());
+
+            if (keys != null) item.setKeys(keys.display(), keys.linked());
 			items.add(item);
 		}
 
@@ -626,12 +639,15 @@ public final class RemedyConnector implements Connector
 
 		Set<Integer> fields = new LinkedHashSet<>();
 		for (int id : RemedyFormLoader.SYSTEM_IDS) fields.add(id);
-		if (keys != null)
+
+        if (keys != null)
 		{
 			for (String attribute : keys.attributes()) fields.add(form.id(attribute));
 		}
+
 		for (String attribute : attributes) fields.add(RemedyQualification.fieldId(attribute, form));
-		if (attachments) fields.addAll(form.attachmentFields());
+
+        if (attachments) fields.addAll(form.attachmentFields());
 
 		return fields.stream().mapToInt(Integer::intValue).toArray();
 	}
@@ -642,7 +658,8 @@ public final class RemedyConnector implements Connector
 		Entry entry = call(operation, name, true, () -> session.get(name, id, form.allIds(attachments)));
 		RemedyValues.load(item, id, entry, form, attachments ? this::blob : null);
 		KeyConfig.Keys keys = keys(form, false);
-		if (keys != null) item.setKeys(keys.display(), keys.linked());
+
+        if (keys != null) item.setKeys(keys.display(), keys.linked());
 
 		return item;
 	}

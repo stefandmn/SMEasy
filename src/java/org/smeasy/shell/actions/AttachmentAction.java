@@ -54,12 +54,13 @@ public final class AttachmentAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "attachment <conn> <item> <id> [-get <name> -file <path>] [-add <path>] [-remove <name>]\n"
+		return "attachment [<conn>] <item> <id> [-get <name> -file <path>] [-add <path>] [-remove <name>]\n"
 				+ "  (no option)         list the attachments\n"
 				+ "  -get <name>         download the attachment with this file name (or attribute name) to -file (default: same name)\n"
 				+ "  -add <path>         add a file\n"
 				+ "  -remove <name>      remove the attachment with this file name (or attribute name)\n"
-				+ "Example: attachment pdi incident 9d385017c611228701d22104cc95c371 -add ./report.pdf";
+				+ "Examples: attachment incident 9d385017c611228701d22104cc95c371   (default connector: list)\n"
+				+ "          attachment pdi incident 9d385017c611228701d22104cc95c371 -add ./report.pdf";
 	}
 
 	@Override

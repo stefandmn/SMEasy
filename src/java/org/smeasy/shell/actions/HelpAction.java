@@ -13,6 +13,7 @@ package org.smeasy.shell.actions;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.smeasy.shell.Shell;
 import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellOptions;
@@ -50,14 +51,17 @@ public final class HelpAction implements ShellAction
 	{
 		if (!options.arguments().isEmpty())
 		{
-			context.out().println(context.shell().action(options.arguments().get(0)).usage());
+			context.out().println(Shell.help(context.shell().action(options.arguments().get(0))));
 			return ShellResult.NONE;
 		}
 
 		List<List<String>> rows = new ArrayList<>();
 		for (ShellAction action : context.shell().actions()) rows.add(Arrays.asList(action.name(), action.description()));
 		ActionUtility.table(context.out(), Arrays.asList("Action", "Description"), rows);
-		context.out().println("Positional arguments come first; options are -key value. Templates: ${S.attr}, ${T.attr}, ${A}, ${= jexl}.");
+		context.out().println("Syntax: <action> [arguments] [-key value | -flag] ...; positional arguments come first.");
+		context.out().println("Connector: <conn> or -conn <conn>, a name shown by \"list\" (command line: also a file, demo =\n"
+				+ "  conf/demo.properties); left out, the default connector (named \"default\", else the only one known).");
+		context.out().println("Templates: ${S.attr}, ${T.attr}, ${A}, ${= jexl}. Help of one action: help <action> or <action> -help.");
 		return ShellResult.NONE;
 	}
 }

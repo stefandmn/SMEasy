@@ -53,7 +53,7 @@ public final class ProviderRegistry implements ConnectorRegistry, BundleTrackerC
 	/** Prefix of the factory PIDs (<code>org.smeasy.snow</code>, <code>org.smeasy.helix</code>, ...). */
 	public static final String PID_PREFIX = "org.smeasy.";
 
-	private static final Logger LOG = LoggerFactory.getLogger(ProviderRegistry.class);
+	private static final Logger log = LoggerFactory.getLogger(ProviderRegistry.class);
 	private static final String SERVICES = "META-INF/services/" + ConnectorProvider.class.getName();
 
 	private final BundleContext context;
@@ -70,8 +70,7 @@ public final class ProviderRegistry implements ConnectorRegistry, BundleTrackerC
 		private final ServiceRegistration<ConnectorProvider> provider;
 		private final ServiceRegistration<ManagedServiceFactory> managed;
 
-		private Contribution(String type, ConnectorFactory factory, ServiceRegistration<ConnectorProvider> provider,
-							 ServiceRegistration<ManagedServiceFactory> managed)
+		private Contribution(String type, ConnectorFactory factory, ServiceRegistration<ConnectorProvider> provider, ServiceRegistration<ManagedServiceFactory> managed)
 		{
 			this.type = type;
 			this.factory = factory;
@@ -139,7 +138,7 @@ public final class ProviderRegistry implements ConnectorRegistry, BundleTrackerC
 			}
 			catch (ReflectiveOperationException | ClassCastException | LinkageError e)
 			{
-				LOG.error("Bundle {}: cannot create connector provider {}", bundle.getSymbolicName(), className, e);
+				log.error("Bundle {}: cannot create connector provider {}", bundle.getSymbolicName(), className, e);
 			}
 		}
 
@@ -161,7 +160,7 @@ public final class ProviderRegistry implements ConnectorRegistry, BundleTrackerC
 			contribution.factory.close();
 			unregister(contribution.provider);
 			providers.remove(contribution.type);
-			LOG.info("Connector type '{}' removed (bundle {})", contribution.type, bundle.getSymbolicName());
+			log.info("Connector type '{}' removed (bundle {})", contribution.type, bundle.getSymbolicName());
 		}
 	}
 
@@ -172,7 +171,7 @@ public final class ProviderRegistry implements ConnectorRegistry, BundleTrackerC
 		{
 			if (providers.containsKey(type))
 			{
-				LOG.warn("Connector type '{}' is already provided; {} ignored", type, provider.getClass().getName());
+				log.warn("Connector type '{}' is already provided; {} ignored", type, provider.getClass().getName());
 				return null;
 			}
 			providers.put(type, provider);
@@ -188,7 +187,7 @@ public final class ProviderRegistry implements ConnectorRegistry, BundleTrackerC
 		factoryProperties.put("type", type);
 		ServiceRegistration<ManagedServiceFactory> managed = context.registerService(ManagedServiceFactory.class, factory, factoryProperties);
 
-		LOG.info("Connector type '{}' available, factory PID {}", type, PID_PREFIX + type);
+		log.info("Connector type '{}' available, factory PID {}", type, PID_PREFIX + type);
 		return new Contribution(type, factory, providerRegistration, managed);
 	}
 
@@ -207,7 +206,7 @@ public final class ProviderRegistry implements ConnectorRegistry, BundleTrackerC
 		}
 		catch (IOException e)
 		{
-			LOG.error("Bundle {}: cannot read {}", bundle.getSymbolicName(), SERVICES, e);
+			log.error("Bundle {}: cannot read {}", bundle.getSymbolicName(), SERVICES, e);
 		}
 
 		return names;

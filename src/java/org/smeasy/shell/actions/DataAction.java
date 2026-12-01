@@ -86,8 +86,8 @@ public final class DataAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "data -conn <conn> -item <item> -op create|update|delete|merge|migrate|validate [options]\n"
-				+ "data -conn <conn> -item <item> -call <action> [call.<option> ...]          (cursor)\n"
+		return "data [-conn <conn>] -item <item> -op create|update|delete|merge|migrate|validate [options]\n"
+				+ "data [-conn <conn>] -item <item> -call <action> [call.<option> ...]          (cursor)\n"
 				+ "Source records (variable S):\n"
 				+ "  -id <id>            one record\n"
 				+ ActionUtility.QUERY_HELP
@@ -161,7 +161,7 @@ public final class DataAction implements ShellAction
 		{
 			this.options = options;
 			this.context = context;
-			this.target = context.connector(context.text(options.required("conn")));
+			this.target = context.connector(options.has("conn") || context.defaultConnector() == null ? context.text(options.required("conn")) : context.defaultConnector());
 			this.item = context.text(options.required("item"));
 			this.source = options.has("source") ? context.connector(context.text(options.get("source"))) : target;
 			this.sourceItem = context.text(options.get("source.item", item));

@@ -64,7 +64,7 @@ import org.smeasy.core.api.query.SysAttr;
 import org.smeasy.core.api.schema.AttributeDefinition;
 import org.smeasy.core.api.schema.AttributeType;
 import org.smeasy.core.api.schema.ItemType;
-import org.smeasy.remedy.internal.RemedySession;
+import org.smeasy.remedy.impl.RemedySession;
 
 import java.io.InputStream;
 import java.math.BigDecimal;

@@ -1,79 +1,92 @@
 1.0.2
 =====
-18. smeasy.exe: Windows console executable of the command line (smeasy-cli.jar wrapped by Launch4j 3.50, built
-    on any OS by the target 2.8.Shell-EXE; Java 17+ from JAVA_HOME, a jre folder or the PATH)
-17. Documentation: docs/ARCHITECTURE.md (architecture and design), docs/INSTALL.md (installation, command line,
-    Karaf deployment); internal design notes moved out of the repository
+20. Shell connector, one way for every action: [<conn>] first or -conn anywhere; on the command
+    line <conn> may be a connector file (info demo = conf/demo.properties, or a path); left out,
+    the default connector (named "default", else the only one, e.g. conf/default.properties);
+    -config accepted anywhere on the line; help and samples have been updated
+19. Command line configuration update: without -config the shell reads conf/default.properties of the
+     distribution (else ~/.config/smeasy); -config <name> without path reads conf/<name>.properties;
+     the launchers pass -Dsmeasy.home
+18. bin/smeasy.run: the command line for Linux and macOS in one executable file (shell script +
+    smeasy-cli.jar), built by 3.1.Bin-CLI
+17. smeasy.exe: Windows console executable of the command line (smeasy-cli.jar wrapped by
+    Launch4j 3.50, built on any OS by 3.1.Bin-CLI; Java 17+ from JAVA_HOME, a jre folder or the PATH)
 16. Item keys: CoreItem.getDisplayKey() and getLinkedKeys() point to ordinary attributes, read with
     ItemQuery.withKeys() or keys.* settings; ServiceNow display field from the dictionary, AR linked keys instance
     (179) and record (379); displayKey no longer a system field, displaykey.<item> settings replaced
-15. smeasy-shell flow action: several actions in sequence from a job file (when, onerror, set), the results of
-    each step (count, first, items, ids, last, ...) available to the next ones as ${step.x}
+15. smeasy-shell flow action: several actions in sequence from a job file (when, onerror, set), the
+    results of each step (count, first, items, ids, last, ...) available to the next ones as ${step.x}
 14. API review: $version is no longer a system attribute; CoreAttr renamed SysAttr, Page renamed ItemPage;
     ServerInfo nested in SMEasy (SMEasy.ServerInfo)
-13. smeasy-cli.jar: the command line shell in one jar (java -jar smeasy-cli.jar ...), with JEXL and Apache POI;
-    remedy with the BMC jars next to it (remedy/arapi.jar, remedy/log4j.jar), or inside for local test builds that
-    have them in libs/remedy (never to publish); clear error when they are missing
+13. smeasy-cli.jar: the command line shell in one jar (java -jar smeasy-cli.jar ...), with JEXL and
+    Apache POI; remedy with the BMC jars next to it (remedy/arapi.jar, remedy/log4j.jar), or inside
+    for local test builds that have them in libs/remedy (never to publish); clear error when they
+    are missing
 12. smeasy-shell import from URLs and connector APIs (-file https://... or <conn>:/path?query, through the
-    connector authentication), JSON import (record array by -path, nested objects as dotted columns); package
-    org.smeasy.shell.sources (SourceFormat, Sources), command line class org.smeasy.shell.SMEasyShell
+    connector authentication), JSON import (record array by -path, nested objects as dotted columns);
+    package org.smeasy.shell.sources (SourceFormat, Sources),
+    command line class org.smeasy.shell.SMEasyShell
 11. smeasy-shell data formats: SourceFormat interface with a reader template (AbstractReader) and a registry
     (Sources: built-in formats, ServiceLoader providers, register), so that new formats can be added
 10. README.md; LICENSE.txt now holds the LGPL 2.1 text (the sources were always LGPL 2.1 or later);
     THIRD-PARTY.txt lists the distributed libraries and their licenses
-09. Connector.info() and ServerInfo: product, version, build and database of the instance (ServiceNow: system
-    properties and xmlstats.do through a UI session; AR System: server information; Helix: AR configuration form,
-    to verify); shell action info <conn> [-details]
-07. smeasy-helix: OAuth 2.0 with BMC Helix SSO besides the AR-JWT login: auth.type oauth_client_credentials or
-    oauth_password with token.url, token sent as "Authorization: Bearer", "X-Requested-By: XMLHttpRequest" on
-    writes; grant types of Helix SSO still to verify on an instance
-06. Distribution: bin/smeasy and bin/smeasy.cmd launchers, optional libraries in libs/optional (Apache Commons
-    JEXL 3.4.0, Apache POI 5.4.1 and its dependencies, slf4j-simple, log4j-to-slf4j bridge so that POI and JEXL
-    log through SLF4J), Karaf feature smeasy-shell (JEXL bundle in the kar; Excel not available in Karaf)
+09. Connector.info() and ServerInfo: product, version, build and database of the instance (ServiceNow:
+    system properties and xmlstats.do through a UI session; AR System: server information; Helix:
+    AR configuration form, to verify); shell action info <conn> [-details]
+07. smeasy-helix: OAuth 2.0 with BMC Helix SSO besides the AR-JWT login: auth.type oauth_client_credentials
+    or oauth_password with token.url, token sent as "Authorization: Bearer", "X-Requested-By:
+    XMLHttpRequest" on writes; grant types of Helix SSO still to verify on an instance
+06. bin/smeasy and bin/smeasy.cmd launchers, optional libraries in libs/optional (Apache Commons
+    JEXL 3.4.0, Apache POI 5.4.1 and its dependencies, slf4j-simple, log4j-to-slf4j bridge so that POI
+    and JEXL log through SLF4J), Karaf feature smeasy-shell (JEXL bundle in the kar; Excel not available
+    in Karaf)
 05. smeasy-shell job files: "run job.properties" with the action and its options (D.attr, Q.attr, call.*),
     command line options override the file
-04. smeasy-shell import and export: csv, tsv, txt, xml (read), json (write), xls/xlsx (Apache POI); import runs a
-    nested action per row with the columns as ${A}, ${1}, ${F.Name}
-03. smeasy-shell data action: create, update, delete, merge/migrate, validate; source records by id, criteria or
-    native query, read in chunks by ascending id; migration between two connectors (-source, -match, copy of
-    the writable values); cursor with nested actions (-call, call.* options); templates ${S.attr}, ${T.attr},
-    ${= jexl}; -when conditions and -transform scripts in JEXL with the lookup and count functions; -force,
-    -report, -dataout, -errorsout; verified on a ServiceNow PDI with marked records
-02. smeasy-shell explore actions: list, describe, read, search (table, sort, paging, total), count, attachment
-    (list, get, add, remove), help (also -help on every action)
-01. New module smeasy-shell: data commands on any connector, the same actions from the Karaf console (smeasy:*),
-    the command line without Karaf (connector files in ~/.config/smeasy) and job files; user manual docs/SHELL.md
+04. smeasy-shell import and export: csv, tsv, txt, xml (read), json (write), xls/xlsx (Apache POI);
+    import runs a nested action per row with the columns as ${A}, ${1}, ${F.Name}
+03. smeasy-shell data action: create, update, delete, merge/migrate, validate; source records by id,
+    criteria or native query, read in chunks by ascending id; migration between two connectors (-source,
+     -match, copy of the writable values); cursor with nested actions (-call, call.* options);
+     templates ${S.attr}, ${T.attr}, ${= jexl}; -when conditions and -transform scripts in JEXL with
+     the lookup and count functions; -force, -report, -dataout, -errorsout; verified on a ServiceNow PDI
+    with marked records
+02. smeasy-shell explore actions: list, describe, read, search (table, sort, paging, total), count,
+    attachment (list, get, add, remove), help (also -help on every action)
+01. New module smeasy-shell: data commands on any connector, the same actions from the Karaf console
+    (smeasy:*), the command line without Karaf (connector files in ~/.config/smeasy) and job files;
+    user manual doc/SHELL.md
 
 
 1.0.1
 =====
-14. Karaf delivery: features.xml (smeasy-core, smeasy-osgi, smeasy-snow, smeasy-helix, smeasy-remedy) and a kar
-    with the SMEasy and Jackson bundles, built in dist/smeasy/karaf; verified on Karaf 4.4.6
-13. Configuration templates of the three connectors in res/config (standalone properties file or Karaf
+13. Karaf delivery: features.xml (smeasy-core, smeasy-osgi, smeasy-snow, smeasy-helix, smeasy-remedy)
+    and a kar with the SMEasy and Jackson bundles, built in dist/smeasy/karaf; verified on Karaf 4.4.6
+12. Configuration templates of the three connectors in res/config (standalone properties file or Karaf
     etc/org.smeasy.<type>-<name>.cfg), copied into the distribution (config folder)
-12. Build: one target per jar (jar.core, jar.snow, jar.helix, jar.remedy, jar.osgi), 2.Bin builds them all;
+11. Build: one target per jar (jar.core, jar.snow, jar.helix, jar.remedy, jar.osgi), 2.Bin builds them all;
     removed the targets not needed by a library (6.Deploy, 7.Update, 8.Package), the OS profiles detection
     and the profile.*.properties files
-11. smeasy-remedy: Remedy / AR System adapter over the AR Java API (type remedy, url arsys://server:port), same
-    item model as smeasy-helix; built only when the BMC jars are in libs/remedy (never distributed)
-10. smeasy-osgi: BundleActivator finding the adapters (extender) and one ManagedServiceFactory per connector type
-    (PID org.smeasy.<type>); every module jar is an OSGi bundle (manifests generated by bnd)
-09. smeasy-helix: BMC Helix / AR System adapter over the AR REST API with AR-JWT authentication (type helix),
-    written from the public documentation, to verify on a server
-08. Connector contract test suite (org.smeasy.contract), run on live instances with "ant contract"; 21/21 on a
-    ServiceNow PDI
+10. smeasy-remedy: Remedy / AR System adapter over the AR Java API (type remedy, url arsys://server:port),
+    same item model as smeasy-helix; built only when the BMC jars are in libs/remedy (never distributed)
+09. smeasy-osgi: BundleActivator finding the adapters (extender) and one ManagedServiceFactory
+    per connector type (PID org.smeasy.<type>); every module jar is an OSGi bundle (manifests generated
+    by bnd)
+08. smeasy-helix: BMC Helix / AR System adapter over the AR Rest API with AR-JWT authentication
+    (type helix), written from the public documentation, to verify on a server
 07. AuthConfig as one record with a Type enum (basic, OAuth client credentials, OAuth password);
     ItemTypeNotSupportedException merged into NotSupportedException
 06. Simplification of the API to AREasy level: mutable fluent ItemQuery, Criteria with an Operator enum,
-    operations on CoreItem delegating to the Connector, Java 1.8 syntax
+    operations on CoreItem delegating to the Connector
 05. HttpConnector base class with invoke() for custom REST APIs of the platforms
-04. smeasy-snow: ServiceNow adapter over the Table and Attachment APIs (read, search, stream, count, create,
-    update, merge, updateIf, delete, describe, attachments), verified on a PDI
-03. HTTP transport on java.net.http: retry of safe calls, TLS, proxy, Basic and OAuth authentication, token store
-02. smeasy-core: vendor-neutral API (Connector, CoreItem, ItemQuery, Criteria, ItemType), SPI and exception
-    hierarchy, configuration from properties files, maps and OSGi dictionaries with secret references
-01. New library SMEasy (org.smeasy), successor of AREasy for Service Management platforms: Java 17, Ant build,
-    LGPL 2.1, dependencies limited to Jackson and the SLF4J API
+04. smeasy-snow: ServiceNow adapter over the Table and Attachment APIs (read, search, stream, count,
+    create, update, merge, updateIf, delete, describe, attachments), verified on a PDI
+03. HTTP transport on java.net.http: retry of safe calls, TLS, proxy, Basic and OAuth authentication,
+    token store
+02. smeasy-core: vendor-neutral API (Connector, CoreItem, ItemQuery, Criteria, ItemType),
+    SPI and exception hierarchy, configuration from properties files, maps and OSGi dictionaries
+    with secret references
+01. New library SMEasy (org.smeasy), successor of AREasy for Service Management platforms: Java 17,
+    Ant build, LGPL 2.1, dependencies limited to Jackson and the SLF4J API
 
 
 1.0

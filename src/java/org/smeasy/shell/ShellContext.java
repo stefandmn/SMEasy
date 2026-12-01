@@ -47,6 +47,9 @@ import java.util.function.Supplier;
 public final class ShellContext
 {
 	private final Shell shell;
+	/** Name of the default connector */
+	public static final String DEFAULT_CONNECTOR = "default";
+
 	private final Function<String, Connector> connectors;
 	private final Supplier<Collection<String>> names;
 	private final PrintStream out;
@@ -143,6 +146,20 @@ public final class ShellContext
         if (connector == null) throw new ShellException("Unknown connector '" + name + "'; known: " + connectorNames());
 
         return connector;
+	}
+
+	/**
+	 * Get the default connector: the connector named <code>default</code> (e.g. from
+	 * <code>conf/default.properties</code>), else the only known connector.
+	 *
+	 * @return connector name, <code>null</code> if there is none or several connectors without a default
+	 */
+	public String defaultConnector()
+	{
+		Collection<String> known = connectorNames();
+
+		if (known.contains(DEFAULT_CONNECTOR)) return DEFAULT_CONNECTOR;
+		return known.size() == 1 ? known.iterator().next() : null;
 	}
 
 	/**
