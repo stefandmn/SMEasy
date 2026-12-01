@@ -111,6 +111,11 @@ public final class SMEasyShell
 			ShellContext context = new ShellContext(shell, main::connect, main.files::keySet, out, Paths.get("").toAbsolutePath());
 			shell.run(context, tokens);
 			if (tokens.size() == 1 && tokens.get(0).equals("help")) out.println(HELP);
+			if (tokens.get(0).equals("list") && main.files.isEmpty())
+			{
+				out.println("No connector in " + folder + ": add a file <name>.properties with a \"type\" key (or fill in "
+						+ DEFAULT_CONFIG + "); templates in " + folder.resolve("templates"));
+			}
 			return 0;
 		}
 		catch (ShellException e)

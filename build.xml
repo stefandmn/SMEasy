@@ -736,6 +736,117 @@ Product-Years: ${project.years}
 		<echo message="Package: ${build.dir}/${project.name}-${project.version}.zip"/>
 	</target>
 
+	<!--
+	  GitHub release of the version of core.properties: builds the distribution (6.0.Dist), tags the current commit
+	  with the version (e.g. 1.0.3), pushes the tag and creates the release with smeasy-<version>.zip attached and the
+	  changelog section of the version as notes. Needs git and the GitHub CLI (gh, authenticated: gh auth login).
+	  Checks first: no uncommitted change to tracked files, tag and release not existing yet.
+	  -Drelease.dryrun=true prints the commands without running them.
+	  When the distribution holds the BMC jars of libs/remedy (smeasy-cli.jar, smeasy.exe, smeasy.run), the notes say
+	  so (testing purposes only).
+	  -->
+	<target name="6.1.Dist-GIT" depends="6.0.Dist" description="Tag the version of core.properties and publish the GitHub release with the zip">
+		<property name="release.tag" value="${project.version}"/>
+		<property name="release.zip" location="${build.dir}/${project.name}-${project.version}.zip"/>
+		<property name="release.notes" location="${build.temp.dir}/release-notes.md"/>
+
+		<!-- checks: GitHub CLI logged in, no uncommitted change to tracked files, tag not existing yet -->
+		<exec executable="gh" failifexecutionfails="false" resultproperty="gh.status" outputproperty="gh.out" errorproperty="gh.err">
+			<arg line="auth status"/>
+		</exec>
+		<condition property="release.problem.gh" value="GitHub CLI missing or not logged in: install it (brew install gh) and run gh auth login">
+			<not>
+				<equals arg1="${gh.status}" arg2="0"/>
+			</not>
+		</condition>
+		<exec executable="git" outputproperty="git.changes" failonerror="true">
+			<arg line="status --porcelain --untracked-files=no"/>
+		</exec>
+		<condition property="release.problem.changes" value="uncommitted changes, commit them first:${line.separator}${git.changes}">
+			<length string="${git.changes}" when="greater" length="0"/>
+		</condition>
+		<exec executable="git" outputproperty="git.tag.found" failonerror="true">
+			<arg line="tag --list ${release.tag}"/>
+		</exec>
+		<condition property="release.problem.tag" value="tag ${release.tag} exists already: raise project.version in core.properties">
+			<length string="${git.tag.found}" when="greater" length="0"/>
+		</condition>
+		<condition property="release.problem">
+			<or>
+				<isset property="release.problem.gh"/>
+				<isset property="release.problem.changes"/>
+				<isset property="release.problem.tag"/>
+			</or>
+		</condition>
+		<property name="release.problem.gh" value=""/>
+		<property name="release.problem.changes" value=""/>
+		<property name="release.problem.tag" value=""/>
+		<property name="release.problems" value="${release.problem.gh}${line.separator}${release.problem.changes}${line.separator}${release.problem.tag}"/>
+		<fail message="Release not possible:${line.separator}${release.problems}">
+			<condition>
+				<and>
+					<isset property="release.problem"/>
+					<not>
+						<istrue value="${release.dryrun}"/>
+					</not>
+				</and>
+			</condition>
+		</fail>
+		<if>
+			<isset property="release.problem"/>
+			<then>
+				<echo level="warning" message="Dry run; a real release would stop here:${line.separator}${release.problems}"/>
+			</then>
+		</if>
+
+		<!-- notes: the section of the version in changelog.txt, and the BMC notice when the jars are inside -->
+		<loadfile property="changelog" srcFile="${basedir}/changelog.txt" encoding="UTF-8"/>
+		<propertyregex property="release.changes" input="${changelog}" select="\1" defaultValue="See changelog.txt."
+					   regexp="(?s)^\Q${project.version}\E\s*\n=+\s*\n(.*?)(\n\s*\n[0-9]+\.[0-9]+\.[0-9]+\s*\n=|\z)"/>
+		<condition property="release.bmc" value="${line.separator}${line.separator}**Note:** smeasy-cli.jar, bin/smeasy.exe and bin/smeasy.run of this release include the BMC AR Java API for testing purposes only; it is proprietary BMC software, not covered by the SMEasy license." else="">
+			<isset property="has.remedy.api"/>
+		</condition>
+		<echo file="${release.notes}" encoding="UTF-8">${project.fullname} ${project.version}${line.separator}${line.separator}${release.changes}${release.bmc}${line.separator}</echo>
+
+		<if>
+			<istrue value="${release.dryrun}"/>
+			<then>
+				<echo message="Dry run, would run:"/>
+				<echo message="  git tag -a ${release.tag} -m &quot;${project.fullname} ${project.version}&quot;"/>
+				<echo message="  git push origin ${release.tag}"/>
+				<echo message="  gh release create ${release.tag} ${release.zip} --verify-tag --title &quot;${project.fullname} ${project.version}&quot; --notes-file ${release.notes}"/>
+				<loadfile property="release.preview" srcFile="${release.notes}"/>
+				<echo message="Notes:${line.separator}${release.preview}"/>
+			</then>
+			<else>
+				<exec executable="git" failonerror="true">
+					<arg value="tag"/>
+					<arg value="-a"/>
+					<arg value="${release.tag}"/>
+					<arg value="-m"/>
+					<arg value="${project.fullname} ${project.version}"/>
+				</exec>
+				<exec executable="git" failonerror="true">
+					<arg value="push"/>
+					<arg value="origin"/>
+					<arg value="${release.tag}"/>
+				</exec>
+				<exec executable="gh" failonerror="true">
+					<arg value="release"/>
+					<arg value="create"/>
+					<arg value="${release.tag}"/>
+					<arg file="${release.zip}"/>
+					<arg value="--verify-tag"/>
+					<arg value="--title"/>
+					<arg value="${project.fullname} ${project.version}"/>
+					<arg value="--notes-file"/>
+					<arg file="${release.notes}"/>
+				</exec>
+				<echo message="Release ${release.tag} published with ${release.zip}"/>
+			</else>
+		</if>
+	</target>
+
 
 	<!-- Documentation of the distribution: javadoc in docs/api and the manuals as PDF in docs/ -->
  	<target name="5.0.Docs" depends="5.1.Docs-Javadoc, 5.2.Docs-Man" description="Generate the javadoc and PDF manuals"/>

@@ -1,4 +1,5 @@
 # build output (build.dir)
 .out/
 .idea/
+build.properties
 
