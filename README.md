@@ -3,8 +3,11 @@
 SMEasy is a vendor-neutral Java library for Service Management platforms. One API (`Connector`, `CoreItem`,
 `ItemQuery`) works on **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. It runs standalone, in Spring or Camel applications, and inside Apache Karaf (OSGi). A shell runs data commands on any connector, from the Karaf console or from the command line.
 
-SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)**, a runtime and API for BMC Remedy AR System, and extends its ideas to the cloud
-Service Management platforms with a vendor-neutral API.
+SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)**, a runtime and API for BMC Remedy AR System, and extends its ideas 
+to the cloud Service Management platforms (ServiceNow and BMC Helix) with a vendor-neutral API, replacing 
+the builtin container with an OSGi model, but also keeping also the standalone and compact runtime, 
+to be able to run/initiate easy and in a simple manner tasks thats needs to be reflected to the operational
+data layer in target service management system.
 
 Version: 1.0.2 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
@@ -86,9 +89,10 @@ java -jar smeasy-cli.jar -config ~/.config/smeasy info pdi
 smeasy.exe -config %USERPROFILE%\.config\smeasy info pdi      (Windows)
 ```
 
-The jar holds the SMEasy jars and the libraries, including JEXL and Apache POI. The BMC AR Java API for `remedy` is
-included only in local builds that have it in `libs/remedy`, for testing purposes: such a jar must not be published,
-because the BMC jars are proprietary. Otherwise put them next to the jar as `remedy/arapi.jar` and `remedy/log4j.jar`.
+The jar holds the SMEasy jars and the libraries, including JEXL and Apache POI. The BMC AR Java API 
+for `remedy` is included only in local builds that have it in `libs/remedy`, for testing purposes: 
+such a jar must not be published, because the BMC jars are proprietary. Otherwise put them next to 
+the jar as `remedy/arapi.jar` and `remedy/log4j.jar`.
 
 ## Build
 
