@@ -1,0 +1,14 @@
+{
+  "status": 401,
+  "headers": {
+    "content-type": "application/json;charset=UTF-8",
+    "www-authenticate": "Basic realm=\"Service-now\""
+  },
+  "body": {
+    "error": {
+      "message": "User is not authenticated",
+      "detail": "Required to provide Auth information"
+    },
+    "status": "failure"
+  }
+}

@@ -1,0 +1,1307 @@
+{
+  "status": 200,
+  "headers": {
+    "x-total-count": "162",
+    "content-type": "application/json;charset=UTF-8"
+  },
+  "body": {
+    "result": [
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "Blocked internally",
+        "value": "1",
+        "element": "action_status"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "Blocked by customer",
+        "value": "2",
+        "element": "action_status"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "task",
+        "label": "Blocked internally and by customer",
+        "value": "3",
+        "element": "action_status"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "4",
+        "name": "task",
+        "label": "Needs attention",
+        "value": "4",
+        "element": "action_status"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "0",
+        "name": "task",
+        "label": "Not Yet Requested",
+        "value": "not requested",
+        "element": "approval"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "Requested",
+        "value": "requested",
+        "element": "approval"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "Approved",
+        "value": "approved",
+        "element": "approval"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "task",
+        "label": "Rejected",
+        "value": "rejected",
+        "element": "approval"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Access & Password",
+        "value": "access",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Cloud Services",
+        "value": "cloud_services",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Collaboration Tools",
+        "value": "collaboration_tools",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Database",
+        "value": "database",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Hardware",
+        "value": "hardware",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "6",
+        "name": "incident",
+        "label": "Inquiry",
+        "value": "inquiry",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "7",
+        "name": "incident",
+        "label": "Internal Applications",
+        "value": "internal_applications",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "8",
+        "name": "incident",
+        "label": "Network",
+        "value": "network",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "9",
+        "name": "incident",
+        "label": "Performance",
+        "value": "performance",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "10",
+        "name": "incident",
+        "label": "Security",
+        "value": "security",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "11",
+        "name": "incident",
+        "label": "Service Requests",
+        "value": "service_requests",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "12",
+        "name": "incident",
+        "label": "Software",
+        "value": "software",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "13",
+        "name": "incident",
+        "label": "Vendor/System Outage",
+        "value": "vendor_outage",
+        "element": "category"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "0",
+        "name": "incident",
+        "label": "Duplicate",
+        "value": "Duplicate",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Known error",
+        "value": "Known error",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Resolved – Fixed by Caller",
+        "value": "Resolved by caller",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Resolved – Fixed by Problem",
+        "value": "Resolved by problem",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Resolved – Fixed by Vendor",
+        "value": "Resolved – Fixed by Vendor",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Resolved – Fixed Without Action",
+        "value": "Resolved – Fixed Without Action",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "6",
+        "name": "incident",
+        "label": "Resolved – Permanent Fix Applied",
+        "value": "Resolved – Permanent Fix Applied",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "7",
+        "name": "incident",
+        "label": "Resolved – Workaround Applied",
+        "value": "Workaround provided",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "8",
+        "name": "incident",
+        "label": "Resolved – No response from caller",
+        "value": "Resolved - No response from caller",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "9",
+        "name": "incident",
+        "label": "Not Resolved – Not Reproducible",
+        "value": "Not Resolved – Not Reproducible",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "10",
+        "name": "incident",
+        "label": "Not Resolved – Problem Raised",
+        "value": "Not Resolved – Problem Raised",
+        "element": "close_code"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Phone",
+        "value": "phone",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Walk-in",
+        "value": "walk-in",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Self-service",
+        "value": "self-service",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Virtual Agent",
+        "value": "virtual_agent",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Email",
+        "value": "email",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "0",
+        "name": "incident",
+        "label": "Chat",
+        "value": "chat",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Email",
+        "value": "email",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Phone",
+        "value": "phone",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Self-service",
+        "value": "self-service",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Virtual Agent",
+        "value": "virtual_agent",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "6",
+        "name": "incident",
+        "label": "Walk-in",
+        "value": "walk-in",
+        "element": "contact_type"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "0",
+        "name": "task",
+        "label": "Normal",
+        "value": "0",
+        "element": "escalation"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "Moderate",
+        "value": "1",
+        "element": "escalation"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "High",
+        "value": "2",
+        "element": "escalation"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "task",
+        "label": "Overdue",
+        "value": "3",
+        "element": "escalation"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Awaiting Caller",
+        "value": "1",
+        "element": "hold_reason"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Awaiting Change",
+        "value": "5",
+        "element": "hold_reason"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Awaiting Problem",
+        "value": "3",
+        "element": "hold_reason"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Awaiting Vendor",
+        "value": "4",
+        "element": "hold_reason"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "1 - High",
+        "value": "1",
+        "element": "impact"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "2 - Medium",
+        "value": "2",
+        "element": "impact"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "task",
+        "label": "3 - Low",
+        "value": "3",
+        "element": "impact"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "New",
+        "value": "1",
+        "element": "incident_state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "In Progress",
+        "value": "2",
+        "element": "incident_state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "incident",
+        "label": "On Hold",
+        "value": "3",
+        "element": "incident_state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "6",
+        "name": "incident",
+        "label": "Resolved",
+        "value": "6",
+        "element": "incident_state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "7",
+        "name": "incident",
+        "label": "Closed",
+        "value": "7",
+        "element": "incident_state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "8",
+        "name": "incident",
+        "label": "Canceled",
+        "value": "8",
+        "element": "incident_state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Do Not Notify",
+        "value": "1",
+        "element": "notify"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Send Email",
+        "value": "2",
+        "element": "notify"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Telephone",
+        "value": "3",
+        "element": "notify"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "1 - Critical",
+        "value": "1",
+        "element": "priority"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "2 - High",
+        "value": "2",
+        "element": "priority"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "task",
+        "label": "3 - Moderate",
+        "value": "3",
+        "element": "priority"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "4",
+        "name": "task",
+        "label": "4 - Low",
+        "value": "4",
+        "element": "priority"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "5",
+        "name": "task",
+        "label": "5 - Planning",
+        "value": "5",
+        "element": "priority"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "Transfer with Resolution",
+        "value": "1",
+        "element": "route_reason"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "Transfer without Resolution",
+        "value": "2",
+        "element": "route_reason"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "1 - High",
+        "value": "1",
+        "element": "severity"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "2 - Medium",
+        "value": "2",
+        "element": "severity"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "incident",
+        "label": "3 - Low",
+        "value": "3",
+        "element": "severity"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Issue with networking",
+        "value": "Issue with networking",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Request for help",
+        "value": "Request for help",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Request for new or upgraded software",
+        "value": "Request for new or upgraded software",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Request for a new service",
+        "value": "Request for a new service",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Reset my password",
+        "value": "Reset my password",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Request for a Blackberry",
+        "value": "Request for a Blackberry",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Issue with email",
+        "value": "Issue with email",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "New employee hire",
+        "value": "New employee hire",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Request for new or upgraded hardware",
+        "value": "Request for new or upgraded hardware",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "",
+        "name": "task",
+        "label": "Issue with a web page",
+        "value": "Issue with a web page",
+        "element": "short_description"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "-5",
+        "name": "task",
+        "label": "Pending",
+        "value": "-5",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "incident",
+        "label": "New",
+        "value": "1",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "Open",
+        "value": "1",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "Work in Progress",
+        "value": "2",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "incident",
+        "label": "In Progress",
+        "value": "2",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "task",
+        "label": "Closed Complete",
+        "value": "3",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "incident",
+        "label": "On Hold",
+        "value": "3",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "4",
+        "name": "task",
+        "label": "Closed Incomplete",
+        "value": "4",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "5",
+        "name": "task",
+        "label": "Closed Skipped",
+        "value": "7",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "6",
+        "name": "incident",
+        "label": "Resolved",
+        "value": "6",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "7",
+        "name": "incident",
+        "label": "Closed",
+        "value": "7",
+        "element": "state"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "8",
+        "name": "incident",
+        "label": "Canceled",
+        "value": "8",
+        "element": "state"
+      },
+      {
+        "dependent_value": "software",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Application Error",
+        "value": "application_error",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "security",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Data Breach",
+        "value": "data_breach",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "collaboration_tools",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Calendar",
+        "value": "calendar",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "database",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Backup / Restore",
+        "value": "backup_restore",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "hardware",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Laptop / Desktop",
+        "value": "laptop_desktop",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "access",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Account Lockout",
+        "value": "account_lockout",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "internal_applications",
+        "sequence": "1",
+        "name": "incident",
+        "label": "ERP",
+        "value": "erp",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "vendor_outage",
+        "sequence": "1",
+        "name": "incident",
+        "label": "API Issue",
+        "value": "api_issue",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "inquiry",
+        "sequence": "1",
+        "name": "incident",
+        "label": "General Information",
+        "value": "general_information",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "cloud_services",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Cloud App Outage",
+        "value": "cloud_app_outage",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "service_requests",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Access Request",
+        "value": "access_request",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "performance",
+        "sequence": "1",
+        "name": "incident",
+        "label": "High Usage",
+        "value": "high_usage",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "1",
+        "name": "incident",
+        "label": "Bandwidth",
+        "value": "bandwidth",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Connectivity",
+        "value": "connectivity",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "performance",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Latency",
+        "value": "latency",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "security",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Malware",
+        "value": "malware",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "hardware",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Mobile Device",
+        "value": "mobile_device",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "internal_applications",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Finance",
+        "value": "finance",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "service_requests",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Equipment Request",
+        "value": "equipment_request",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "inquiry",
+        "sequence": "2",
+        "name": "incident",
+        "label": "How-To Question",
+        "value": "how_to",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "vendor_outage",
+        "sequence": "2",
+        "name": "incident",
+        "label": "External System Down",
+        "value": "external_system_down",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "database",
+        "sequence": "2",
+        "name": "incident",
+        "label": "DB Connection",
+        "value": "db_connection",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "software",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Installation",
+        "value": "installation",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "collaboration_tools",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Chat / Messaging",
+        "value": "chat_messaging",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "cloud_services",
+        "sequence": "2",
+        "name": "incident",
+        "label": "Cloud Authentication",
+        "value": "cloud_auth",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "access",
+        "sequence": "2",
+        "name": "incident",
+        "label": "MFA Issue",
+        "value": "mfa_issue",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "vendor_outage",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Provider Outage",
+        "value": "provider_outage",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "cloud_services",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Integration",
+        "value": "integration",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "collaboration_tools",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Email",
+        "value": "email",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "inquiry",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Usage Guidance",
+        "value": "usage_guidance",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "hardware",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Monitor",
+        "value": "monitor",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "performance",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Memory / CPU",
+        "value": "memory_cpu",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "service_requests",
+        "sequence": "3",
+        "name": "incident",
+        "label": "New User",
+        "value": "new_user",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "3",
+        "name": "incident",
+        "label": "DHCP",
+        "value": "dhcp",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "internal_applications",
+        "sequence": "3",
+        "name": "incident",
+        "label": "HR Systems",
+        "value": "hr_systems",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "access",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Password Reset",
+        "value": "password_reset",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "software",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Licensing",
+        "value": "licensing",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "security",
+        "sequence": "3",
+        "name": "incident",
+        "label": "Phishing",
+        "value": "phishing",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "database",
+        "sequence": "3",
+        "name": "incident",
+        "label": "DB Performance",
+        "value": "db_performance",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "access",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Profile Update",
+        "value": "profile_update",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "4",
+        "name": "incident",
+        "label": "DNS",
+        "value": "dns",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "software",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Patch / Update",
+        "value": "patch_update",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "cloud_services",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Storage Issue",
+        "value": "storage_issue",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "collaboration_tools",
+        "sequence": "4",
+        "name": "incident",
+        "label": "File Sharing",
+        "value": "file_sharing",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "database",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Query Issue",
+        "value": "query_issue",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "security",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Ransomware",
+        "value": "ransomware",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "internal_applications",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Internal Web/Portal",
+        "value": "internal_web_portal",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "performance",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Slow System",
+        "value": "slow_system",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "hardware",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Peripheral",
+        "value": "peripheral",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "service_requests",
+        "sequence": "4",
+        "name": "incident",
+        "label": "Software Request",
+        "value": "software_request",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Firewall",
+        "value": "firewall",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "collaboration_tools",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Video Conference",
+        "value": "video_conference",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "hardware",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Printer",
+        "value": "printer",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "software",
+        "sequence": "5",
+        "name": "incident",
+        "label": "SaaS Apps",
+        "value": "saas",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "security",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Unauthorized Access",
+        "value": "unauthorized_access",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "cloud_services",
+        "sequence": "5",
+        "name": "incident",
+        "label": "Sync Error",
+        "value": "sync_error",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "6",
+        "name": "incident",
+        "label": "IP Issues",
+        "value": "ip_issues",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "hardware",
+        "sequence": "6",
+        "name": "incident",
+        "label": "Storage",
+        "value": "storage",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "7",
+        "name": "incident",
+        "label": "VPN",
+        "value": "vpn",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "network",
+        "sequence": "8",
+        "name": "incident",
+        "label": "Wireless",
+        "value": "wireless",
+        "element": "subcategory"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "Proceed to Next Task",
+        "value": "proceed",
+        "element": "upon_approval"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "Wait for a User to Close this task",
+        "value": "do_nothing",
+        "element": "upon_approval"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "Cancel all future Tasks",
+        "value": "cancel",
+        "element": "upon_reject"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "Go to a previous Task",
+        "value": "goto",
+        "element": "upon_reject"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "1",
+        "name": "task",
+        "label": "1 - High",
+        "value": "1",
+        "element": "urgency"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "2",
+        "name": "task",
+        "label": "2 - Medium",
+        "value": "2",
+        "element": "urgency"
+      },
+      {
+        "dependent_value": "",
+        "sequence": "3",
+        "name": "task",
+        "label": "3 - Low",
+        "value": "3",
+        "element": "urgency"
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Anonymized extract of /xmlstats.do (ServiceNow Brazil PDI, 2026-12-01); host names and ids replaced -->
+<xmlstats created="Tue Dec 01 01:38:38 PST 2026" includes="cluster,instance,servlet,jvm,database">
+<cluster.status><node><system_id>app000001.example:node1</system_id><status>online</status><name>Generic.Primary</name></node></cluster.status>
+<instance><instance_id>00000000000000000000000000000001</instance_id><instance_name>example</instance_name><instance_type>prod</instance_type>
+<instance_current_version>glide-brazil-08-25-2026__patch2-10-22-2026_11-03-2026_2245.zip</instance_current_version></instance>
+<servlet.started>Mon Nov 23 09:31:27 PST 2026</servlet.started><servlet.info>Apache Tomcat/9.0.115</servlet.info>
+<system><glide.build.name>Brazil</glide.build.name><glide.build.date>11-03-2026_2245</glide.build.date>
+<glide.build.tag>glide-brazil-08-25-2026__patch2-10-22-2026</glide.build.tag><system.hostname>app000001.example.com</system.hostname>
+<system.java.version>21.0.13.1</system.java.version><system.memory.max>1820.0</system.memory.max><system.mysqld.version>10.4.20samurai11.1</system.mysqld.version>
+<system.os.arch>amd64</system.os.arch><system.os.name>Linux</system.os.name><system.os.version>4.18.0-553.186.1.el8_10.x86_64</system.os.version></system>
+<database><db.prefix>glide</db.prefix><db.name>example_1</db.name><db.url>jdbc:mysql://db000001.example.com:3660/</db.url><db.rdbms>mysql</db.rdbms>
+<db.product_name>MySQL</db.product_name><db.product_version>5.8.20-MariaDB-log</db.product_version><db.driver_name>MariaDB connector/J</db.driver_name>
+<db.driver_version>2.3.0</db.driver_version><db.user_name>example</db.user_name><build>5760fefd642</build><engine_version>10.4.20-MariaDB-log</engine_version></database>
+<jvm><jvm.version>21.0.13.1</jvm.version><jvm.time_friendly>7 days 16 hours 7 minutes</jvm.time_friendly><jvm.cpu.count>64.0</jvm.cpu.count></jvm>
+<other><build>second-occurrence-ignored</build></other>
+</xmlstats>

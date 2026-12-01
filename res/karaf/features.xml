@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+ Copyright (c) 2026-2027 SMEasy Runtime
+
+ This library, SMEasy Runtime and API for ServiceNow and BMC Helix,
+ is free software ("Licensed Software"); you can redistribute it and/or modify it under the
+ terms of the GNU Lesser General Public License as published by the Free Software Foundation;
+ either version 2.1 of the License, or (at your option) any later version.
+
+ This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ including but not limited to, the implied warranty of MERCHANTABILITY, NONINFRINGEMENT,
+ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+-->
+
+<!--
+  Karaf features of SMEasy (template; @...@ tokens are replaced by build.xml, target 4.Dist).
+  The SMEasy and Jackson bundles are delivered in smeasy-@VERSION@.kar (Maven layout, no Maven repository needed):
+    kar:install file:/path/to/smeasy-@VERSION@.kar      (or copy the kar into deploy/)
+    feature:install smeasy-snow                         (smeasy-helix, smeasy-remedy)
+  then one etc/org.smeasy.<type>-<name>.cfg per connector (templates in config/); each connector is registered as
+  an OSGi service org.smeasy.core.api.Connector with the properties name, type and smeasy.pid.
+  SLF4J and the log4j 1.2 API come from pax-logging, Config Admin from Karaf.
+-->
+<features name="smeasy-@VERSION@" xmlns="http://karaf.apache.org/xmlns/features/v1.6.0">
+
+	<!-- public API, SPI, HTTP transport; Jackson bundles -->
+	<feature name="smeasy-core" version="@VERSION@" description="SMEasy core API">
+		<bundle dependency="true">mvn:com.fasterxml.jackson.core/jackson-annotations/@JACKSON_VERSION@</bundle>
+		<bundle dependency="true">mvn:com.fasterxml.jackson.core/jackson-core/@JACKSON_VERSION@</bundle>
+		<bundle dependency="true">mvn:com.fasterxml.jackson.core/jackson-databind/@JACKSON_VERSION@</bundle>
+		<bundle>mvn:org.smeasy/smeasy-core/@VERSION@</bundle>
+	</feature>
+
+	<!-- connectors from Config Admin: one ManagedServiceFactory per connector type (PID org.smeasy.<type>) -->
+	<feature name="smeasy-osgi" version="@VERSION@" description="SMEasy connectors as OSGi services">
+		<feature version="@VERSION@">smeasy-core</feature>
+		<bundle>mvn:org.smeasy/smeasy-osgi/@VERSION@</bundle>
+	</feature>
+
+	<!-- ServiceNow: etc/org.smeasy.snow-<name>.cfg -->
+	<feature name="smeasy-snow" version="@VERSION@" description="SMEasy ServiceNow adapter">
+		<feature version="@VERSION@">smeasy-osgi</feature>
+		<bundle>mvn:org.smeasy/smeasy-snow/@VERSION@</bundle>
+	</feature>
+
+	<!-- BMC Helix / AR System over the AR REST API: etc/org.smeasy.helix-<name>.cfg -->
+	<feature name="smeasy-helix" version="@VERSION@" description="SMEasy BMC Helix adapter (AR REST API)">
+		<feature version="@VERSION@">smeasy-osgi</feature>
+		<bundle>mvn:org.smeasy/smeasy-helix/@VERSION@</bundle>
+	</feature>
+
+	<!--
+	  Remedy / AR System over the AR Java API: etc/org.smeasy.remedy-<name>.cfg.
+	  The AR Java API of BMC is not delivered with SMEasy: copy arapi*.jar into the Karaf system repository as
+	     system/com/bmc/arsys/arapi/@REMEDY_API_VERSION@/arapi-@REMEDY_API_VERSION@.jar
+	  it is wrapped as a bundle exporting com.bmc.arsys.api (log4j 1.2 API from pax-logging).
+	  -->
+	<feature name="smeasy-remedy" version="@VERSION@" description="SMEasy Remedy adapter (AR Java API, BMC jar provided)">
+		<feature version="@VERSION@">smeasy-osgi</feature>
+		<feature>wrap</feature>
+		<bundle dependency="true">wrap:mvn:com.bmc.arsys/arapi/@REMEDY_API_VERSION@$Bundle-SymbolicName=com.bmc.arsys.api&amp;Bundle-Version=@REMEDY_API_VERSION@&amp;Export-Package=com.bmc.arsys.*;version=@REMEDY_API_VERSION@&amp;Import-Package=*;resolution:=optional</bundle>
+		<bundle>mvn:org.smeasy/smeasy-remedy/@VERSION@</bundle>
+	</feature>
+
+	<!--
+	  Shell commands smeasy:list, describe, read, search, count, data, import, export, attachment, run, help on the
+	  Connector services; JEXL for expressions. Excel files (Apache POI) are not available in Karaf.
+	  Templates in single quotes, so that the Karaf console does not expand them: -D 'note=${S.number}'.
+	  -->
+	<feature name="smeasy-shell" version="@VERSION@" description="SMEasy shell commands (smeasy:*)">
+		<feature version="@VERSION@">smeasy-osgi</feature>
+		<bundle dependency="true">mvn:org.apache.commons/commons-jexl3/@JEXL_VERSION@</bundle>
+		<bundle>mvn:org.smeasy/smeasy-shell/@VERSION@</bundle>
+	</feature>
+
+</features>

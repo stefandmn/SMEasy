@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json;charset=UTF-8",
+    "x-total-count": "67",
+    "link": "<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id%2Ccaller_id%2Cassignment_group&sysparm_limit=1&sysparm_offset=0>;rel=\"first\",<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id%2Ccaller_id%2Cassignment_group&sysparm_limit=1&sysparm_offset=-1>;rel=\"prev\",<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id%2Ccaller_id%2Cassignment_group&sysparm_limit=1&sysparm_offset=1>;rel=\"next\",<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id%2Ccaller_id%2Cassignment_group&sysparm_limit=1&sysparm_offset=66>;rel=\"last\""
+  },
+  "body": {
+    "result": [
+      {
+        "sys_id": "5e000000000000000000000000000071",
+        "assignment_group": {
+          "link": "https://instance.service-now.com/api/now/table/sys_user_group/5e000000000000000000000000000072",
+          "value": "5e000000000000000000000000000072"
+        },
+        "caller_id": {
+          "link": "https://instance.service-now.com/api/now/table/sys_user/5e000000000000000000000000000073",
+          "value": "5e000000000000000000000000000073"
+        }
+      }
+    ]
+  }
+}

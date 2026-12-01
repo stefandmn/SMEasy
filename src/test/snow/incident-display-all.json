@@ -1,0 +1,87 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json;charset=UTF-8",
+    "x-total-count": "67",
+    "link": "<https://instance.service-now.com/api/now/table/incident?sysparm_query=ORDERBYDESCsys_created_on&sysparm_fields=sys_id%2Cnumber%2Csys_class_name%2Csys_created_on%2Csys_created_by%2Csys_updated_on%2Csys_updated_by%2Csys_mod_count%2Copened_at%2Cbusiness_duration%2Ccalendar_stc%2Ccomments%2Cwork_notes%2Cassignment_group%2Ccaller_id%2Cstate%2Cactive%2Cpriority&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=0>;rel=\"first\",<https://instance.service-now.com/api/now/table/incident?sysparm_query=ORDERBYDESCsys_created_on&sysparm_fields=sys_id%2Cnumber%2Csys_class_name%2Csys_created_on%2Csys_created_by%2Csys_updated_on%2Csys_updated_by%2Csys_mod_count%2Copened_at%2Cbusiness_duration%2Ccalendar_stc%2Ccomments%2Cwork_notes%2Cassignment_group%2Ccaller_id%2Cstate%2Cactive%2Cpriority&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=-1>;rel=\"prev\",<https://instance.service-now.com/api/now/table/incident?sysparm_query=ORDERBYDESCsys_created_on&sysparm_fields=sys_id%2Cnumber%2Csys_class_name%2Csys_created_on%2Csys_created_by%2Csys_updated_on%2Csys_updated_by%2Csys_mod_count%2Copened_at%2Cbusiness_duration%2Ccalendar_stc%2Ccomments%2Cwork_notes%2Cassignment_group%2Ccaller_id%2Cstate%2Cactive%2Cpriority&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=1>;rel=\"next\",<https://instance.service-now.com/api/now/table/incident?sysparm_query=ORDERBYDESCsys_created_on&sysparm_fields=sys_id%2Cnumber%2Csys_class_name%2Csys_created_on%2Csys_created_by%2Csys_updated_on%2Csys_updated_by%2Csys_mod_count%2Copened_at%2Cbusiness_duration%2Ccalendar_stc%2Ccomments%2Cwork_notes%2Cassignment_group%2Ccaller_id%2Cstate%2Cactive%2Cpriority&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=66>;rel=\"last\""
+  },
+  "body": {
+    "result": [
+      {
+        "calendar_stc": {
+          "display_value": "264,417",
+          "value": "264417"
+        },
+        "comments": {
+          "display_value": "2026-11-13 17:22:29 - System (Comments)\nIncident auto-closed after 5.0 business days in Resolved state with no caller response\n\n",
+          "value": ""
+        },
+        "assignment_group": {
+          "display_value": "",
+          "value": ""
+        },
+        "sys_mod_count": {
+          "display_value": "2",
+          "value": "2"
+        },
+        "active": {
+          "display_value": "false",
+          "value": "false"
+        },
+        "sys_updated_on": {
+          "display_value": "2026-11-13 17:22:29",
+          "value": "2026-11-13 16:22:29"
+        },
+        "priority": {
+          "display_value": "4 - Low",
+          "value": "4"
+        },
+        "sys_class_name": {
+          "display_value": "Incident",
+          "value": "incident"
+        },
+        "sys_id": {
+          "display_value": "5e00000000000000000000000000006f",
+          "value": "5e00000000000000000000000000006f"
+        },
+        "number": {
+          "display_value": "INC0000601",
+          "value": "INC0000601"
+        },
+        "opened_at": {
+          "display_value": "2026-10-30 10:42:59",
+          "value": "2026-10-30 09:42:59"
+        },
+        "sys_updated_by": {
+          "display_value": "system",
+          "value": "system"
+        },
+        "business_duration": {
+          "display_value": "1 Day",
+          "value": "1970-01-02 00:00:00"
+        },
+        "sys_created_on": {
+          "display_value": "2026-10-30 10:43:10",
+          "value": "2026-10-30 09:43:10"
+        },
+        "caller_id": {
+          "display_value": "Reference 0070",
+          "link": "https://instance.service-now.com/api/now/table/sys_user/5e000000000000000000000000000070",
+          "value": "5e000000000000000000000000000070"
+        },
+        "state": {
+          "display_value": "Closed",
+          "value": "7"
+        },
+        "work_notes": {
+          "display_value": "",
+          "value": ""
+        },
+        "sys_created_by": {
+          "display_value": "admin",
+          "value": "admin"
+        }
+      }
+    ]
+  }
+}

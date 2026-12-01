@@ -1,0 +1,22 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json;charset=UTF-8"
+  },
+  "body": {
+    "result": {
+      "sys_id": {
+        "display_value": "5e000000000000000000000000000078",
+        "value": "5e000000000000000000000000000078"
+      },
+      "comments": {
+        "display_value": "",
+        "value": ""
+      },
+      "work_notes": {
+        "display_value": "2026-11-29 22:42:58 - Person 1 (Work notes)\nSMEasy capture note\n\n",
+        "value": ""
+      }
+    }
+  }
+}

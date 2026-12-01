@@ -1,0 +1,18 @@
+{
+  "status": 200,
+  "headers": {
+    "x-total-count": "1",
+    "content-type": "application/json;charset=UTF-8"
+  },
+  "body": {
+    "result": [
+      {
+        "sys_id": "5e000000000000000000000000000002",
+        "name": "task",
+        "ws_access": "true",
+        "super_class.name": "",
+        "label": "Task"
+      }
+    ]
+  }
+}

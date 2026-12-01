@@ -1,0 +1,382 @@
+package org.smeasy.shell;
+
+/*
+ * Copyright (c) 2026-2027 SMEasy Runtime
+ *
+ * This library, SMEasy Runtime and API for ServiceNow and BMC Helix,
+ * is free software ("Licensed Software"); you can redistribute it and/or modify it under the
+ * terms of the GNU Lesser General Public License as published by the Free Software Foundation;
+ * either version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * including but not limited to, the implied warranty of MERCHANTABILITY, NONINFRINGEMENT,
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+ */
+
+import org.smeasy.core.api.Connector;
+import org.smeasy.core.api.model.Attribute;
+import org.smeasy.core.api.model.CoreItem;
+
+import java.io.PrintStream;
+import java.nio.file.Path;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * Execution context of the shell commands: the connectors (by name), the output, the working directory and the
+ * variables of the current record (<code>S</code>, <code>T</code>, <code>F</code>, ...). A nested action runs in a
+ * child context ({@link #with(String, Object)}) sharing everything but the variables.
+ * <p>
+ * Values of options are templates ({@link #value(String)}):
+ * <ul>
+ * 	<li><code>${S.attr}</code>, <code>${T.attr}</code>, <code>${F.attr}</code>: attribute of a record variable (names
+ * 	may contain spaces: <code>${S.Short Description}</code>); <code>${S.$id}</code> for the id;</li>
+ * 	<li><code>${A}</code>, <code>${1}</code>: column of the current file row, or a variable;</li>
+ * 	<li><code>${= expression}</code>: JEXL expression (needs the optional JEXL library);</li>
+ * 	<li><code>NULL</code> or an empty text: no value.</li>
+ * </ul>
+ * A template made of one placeholder only keeps the type of the value (e.g. a date); otherwise the parts are
+ * joined as text. An unknown placeholder gives an empty text.
+ */
+public final class ShellContext
+{
+	private final Shell shell;
+	private final Function<String, Connector> connectors;
+	private final Supplier<Collection<String>> names;
+	private final PrintStream out;
+	private final Path directory;
+	private final Map<String, Object> variables;
+	private final ShellContext root;
+	private ShellScripts scripts;
+
+	/**
+	 * Create a context.
+	 *
+	 * @param shell      shell running the actions
+	 * @param connectors gives a connector by name, <code>null</code> if unknown
+	 * @param names      gives the names of the known connectors
+	 * @param out        output
+	 * @param directory  directory of relative file names
+	 */
+	public ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, PrintStream out, Path directory)
+	{
+		this(shell, connectors, names, out, directory, new LinkedHashMap<String, Object>(), null);
+	}
+
+	private ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, PrintStream out, Path directory, Map<String, Object> variables, ShellContext root)
+	{
+		this.shell = shell;
+		this.connectors = connectors;
+		this.names = names;
+		this.out = out;
+		this.directory = directory;
+		this.variables = variables;
+		this.root = root;
+	}
+
+	/**
+	 * Get a child context with one more variable.
+	 *
+	 * @param name  variable name
+	 * @param value value
+	 * @return child context
+	 */
+	public ShellContext with(String name, Object value)
+	{
+		Map<String, Object> child = new LinkedHashMap<>(variables);
+		child.put(name, value);
+		return new ShellContext(shell, connectors, names, out, directory, child, root != null ? root : this);
+	}
+
+	/**
+	 * Get a child context with a record variable (<code>S</code>, <code>T</code>): the {@link #view(CoreItem)} of
+	 * the item.
+	 *
+	 * @param name variable name
+	 * @param item item, <code>null</code> for none
+	 * @return child context
+	 */
+	public ShellContext withRecord(String name, CoreItem item)
+	{
+		return with(name, view(item));
+	}
+
+	/**
+	 * Tell whether this context belongs to a nested action (it has a parent context).
+	 *
+	 * @return <code>true</code> for a nested action
+	 */
+	public boolean isNested()
+	{
+		return root != null;
+	}
+
+	/**
+	 * Get the shell running the actions (to run nested actions).
+	 *
+	 * @return shell
+	 */
+	public Shell shell()
+	{
+		return shell;
+	}
+
+	/**
+	 * Get a connector.
+	 *
+	 * @param name connector name
+	 * @return connector
+	 * @throws ShellException if there is no such connector
+	 */
+	public Connector connector(String name)
+	{
+		if (name == null) throw new ShellException("No connector given (option -conn)");
+
+        Connector connector = connectors.apply(name);
+
+        if (connector == null) throw new ShellException("Unknown connector '" + name + "'; known: " + connectorNames());
+
+        return connector;
+	}
+
+	/**
+	 * Get the names of the known connectors.
+	 *
+	 * @return names
+	 */
+	public Collection<String> connectorNames()
+	{
+		return names.get();
+	}
+
+	/**
+	 * Get the output.
+	 *
+	 * @return output
+	 */
+	public PrintStream out()
+	{
+		return out;
+	}
+
+	/**
+	 * Resolve a file name against the working directory.
+	 *
+	 * @param file file name
+	 * @return path
+	 */
+	public Path file(String file)
+	{
+		if (file.startsWith("~/")) file = System.getProperty("user.home") + file.substring(1);
+
+        return directory.resolve(file);
+	}
+
+	/**
+	 * Get the variables.
+	 *
+	 * @return variables
+	 */
+	public Map<String, Object> variables()
+	{
+		return Collections.unmodifiableMap(variables);
+	}
+
+	/**
+	 * Tell whether the command was interrupted (Ctrl-C in Karaf).
+	 *
+	 * @return <code>true</code> if interrupted
+	 */
+	public boolean interrupted()
+	{
+		return Thread.currentThread().isInterrupted();
+	}
+
+	/**
+	 * Get the script engine (JEXL), created on first use.
+	 *
+	 * @return script engine
+	 * @throws ShellException if JEXL is not on the class path
+	 */
+	public ShellScripts scripts()
+	{
+		ShellContext owner = root != null ? root : this;
+
+		if (owner.scripts == null)
+		{
+			try
+			{
+				owner.scripts = new ShellScripts(owner);
+			}
+			catch (NoClassDefFoundError e)
+			{
+				throw new ShellException("Expressions need Apache JEXL on the class path (libs/optional/commons-jexl3-*.jar)", e);
+			}
+		}
+
+		return owner.scripts;
+	}
+
+	/**
+	 * Evaluate a condition (JEXL) with the variables of this context.
+	 *
+	 * @param condition condition, <code>null</code> for none
+	 * @return <code>true</code> if there is no condition or it holds
+	 */
+	public boolean test(String condition)
+	{
+		if (condition == null || condition.trim().isEmpty()) return true;
+
+		return Boolean.TRUE.equals(scripts().evaluate(condition, variables));
+	}
+
+	/**
+	 * Resolve a template (see the class description).
+	 *
+	 * @param template template, may be <code>null</code>
+	 * @return value, <code>null</code> for no value
+	 */
+	public Object value(String template)
+	{
+		if (template == null || template.isEmpty() || template.equals("NULL")) return null;
+
+		int start = template.indexOf("${");
+		if (start < 0) return template;
+
+		int end = end(template, start);
+		if (start == 0 && end == template.length() - 1) return placeholder(template.substring(2, end));
+
+		StringBuilder text = new StringBuilder();
+		int position = 0;
+
+		while (start >= 0 && end > start)
+		{
+			text.append(template, position, start);
+			Object value = placeholder(template.substring(start + 2, end));
+			if (value != null) text.append(value);
+
+			position = end + 1;
+			start = template.indexOf("${", position);
+			end = start >= 0 ? end(template, start) : -1;
+		}
+
+		text.append(template.substring(position));
+
+		return text.length() == 0 ? null : text.toString();
+	}
+
+	/**
+	 * Resolve a template as text.
+	 *
+	 * @param template template
+	 * @return text, <code>null</code> for no value
+	 */
+	public String text(String template)
+	{
+		Object value = value(template);
+		return value != null ? String.valueOf(value) : null;
+	}
+
+	private static int end(String template, int start)
+	{
+		int depth = 0;
+
+        for (int i = start + 2; i < template.length(); i++)
+		{
+			char c = template.charAt(i);
+			if (c == '{') depth++;
+			else if (c == '}')
+			{
+				if (depth == 0) return i;
+				depth--;
+			}
+		}
+
+		throw new ShellException("Missing '}' in '" + template + "'");
+	}
+
+	private Object placeholder(String name)
+	{
+		String key = name.trim();
+		if (key.startsWith("=")) return scripts().evaluate(key.substring(1), variables);
+
+		if (variables.containsKey(key)) return variables.get(key);
+
+		int dot = key.indexOf('.');
+		if (dot > 0 && variables.containsKey(key.substring(0, dot))) return navigate(variables.get(key.substring(0, dot)), key.substring(dot + 1));
+
+		Object row = variables.get("F");
+		if (row instanceof Map && ((Map<?, ?>) row).containsKey(key)) return ((Map<?, ?>) row).get(key);
+
+		return null;
+	}
+
+	/**
+	 * Follow a dotted path in maps and lists: a map key may itself contain dots (<code>assigned_to.value</code>,
+	 * <code>Short Description</code>), a list is indexed by number (<code>items.0.number</code>).
+	 *
+	 * @param value start value
+	 * @param path  dotted path
+	 * @return value at the path, <code>null</code> if there is none
+	 */
+	static Object navigate(Object value, String path)
+	{
+		if (value instanceof Map)
+		{
+			Map<?, ?> map = (Map<?, ?>) value;
+			if (map.containsKey(path)) return map.get(path);
+
+			for (int dot = path.indexOf('.'); dot > 0; dot = path.indexOf('.', dot + 1))
+			{
+				if (map.containsKey(path.substring(0, dot))) return navigate(map.get(path.substring(0, dot)), path.substring(dot + 1));
+			}
+			return null;
+		}
+
+		if (value instanceof List)
+		{
+			List<?> list = (List<?>) value;
+			int dot = path.indexOf('.');
+			String head = dot > 0 ? path.substring(0, dot) : path;
+			if (head.isEmpty() || !head.chars().allMatch(Character::isDigit)) return null;
+
+			int index = Integer.parseInt(head);
+			if (index >= list.size()) return null;
+			return dot > 0 ? navigate(list.get(index), path.substring(dot + 1)) : list.get(index);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Get the variable view of an item: attribute values by name plus <code>$id</code>, <code>$createdOn</code>,
+	 * <code>$createdBy</code>, <code>$modifiedOn</code>, <code>$modifiedBy</code>, <code>$display</code> (display key),
+	 * <code>$linked</code> (linked keys by name) and
+	 * <code>id</code> (when no attribute has that name).
+	 *
+	 * @param item item, may be <code>null</code>
+	 * @return view, <code>null</code> for <code>null</code>
+	 */
+	public static Map<String, Object> view(CoreItem item)
+	{
+		if (item == null) return null;
+
+		Map<String, Object> view = new HashMap<>();
+		for (Attribute attribute : item.getAttributes()) view.put(attribute.getName(), attribute.getValue());
+		view.put("$id", item.getId());
+		view.put("$createdOn", item.getCreatedOn());
+		view.put("$createdBy", item.getCreatedBy());
+		view.put("$modifiedOn", item.getModifiedOn());
+		view.put("$modifiedBy", item.getModifiedBy());
+		view.put("$display", item.getDisplayKey());
+		view.put("$linked", item.getLinkedKeys());
+		view.putIfAbsent("id", item.getId());
+		return view;
+	}
+}

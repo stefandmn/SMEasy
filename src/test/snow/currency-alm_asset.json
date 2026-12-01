@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json;charset=UTF-8",
+    "x-total-count": "2817",
+    "link": "<https://instance.service-now.com/api/now/table/alm_asset?sysparm_fields=sys_id%2Ccost&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=0>;rel=\"first\",<https://instance.service-now.com/api/now/table/alm_asset?sysparm_fields=sys_id%2Ccost&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=-1>;rel=\"prev\",<https://instance.service-now.com/api/now/table/alm_asset?sysparm_fields=sys_id%2Ccost&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=1>;rel=\"next\",<https://instance.service-now.com/api/now/table/alm_asset?sysparm_fields=sys_id%2Ccost&sysparm_display_value=all&sysparm_limit=1&sysparm_offset=2816>;rel=\"last\""
+  },
+  "body": {
+    "result": [
+      {
+        "sys_id": {
+          "display_value": "5e000000000000000000000000000074",
+          "value": "5e000000000000000000000000000074"
+        },
+        "cost": {
+          "display_value": "$1,799.99",
+          "currency_display_value": "USD;1799.99",
+          "value": "1799.99"
+        }
+      }
+    ]
+  }
+}

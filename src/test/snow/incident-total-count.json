@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json;charset=UTF-8",
+    "x-total-count": "67",
+    "link": "<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id&sysparm_limit=1&sysparm_no_count=false&sysparm_offset=0>;rel=\"first\",<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id&sysparm_limit=1&sysparm_no_count=false&sysparm_offset=-1>;rel=\"prev\",<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id&sysparm_limit=1&sysparm_no_count=false&sysparm_offset=1>;rel=\"next\",<https://instance.service-now.com/api/now/table/incident?sysparm_fields=sys_id&sysparm_limit=1&sysparm_no_count=false&sysparm_offset=66>;rel=\"last\""
+  },
+  "body": {
+    "result": [
+      {
+        "sys_id": "5e000000000000000000000000000071"
+      }
+    ]
+  }
+}
