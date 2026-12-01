@@ -61,10 +61,14 @@ public final class ServiceNowServerInfo
 	private static final List<String> PROPERTIES = Arrays.asList("glide.war", "glide.installation.name", "glide.installation.production",
 			"glide.product.name", "glide.product.description");
 
-	/** Values taken from <code>xmlstats.do</code> (first occurrence of each element), in this order. */
+	/**
+	 * Values taken from <code>xmlstats.do</code> (first occurrence of each element), in this order. The instance writes
+	 * the page slowly (PDI, 2026-12-01: build and database values after ~16 s, the JVM section after ~60 s), so the
+	 * reading stops once these are found: no value of the JVM section.
+	 */
 	static final List<String> XMLSTATS = Arrays.asList("instance_name", "instance_type", "instance_current_version", "glide.build.name",
-			"glide.build.tag", "glide.build.date", "build", "servlet.info", "servlet.started", "jvm.time_friendly", "system.hostname",
-			"system.os.name", "system.os.version", "system.java.version", "jvm.cpu.count", "system.memory.max", "db.rdbms",
+			"glide.build.tag", "glide.build.date", "build", "servlet.info", "servlet.started", "system.hostname",
+			"system.os.name", "system.os.version", "system.java.version", "system.memory.max", "db.rdbms",
 			"db.product_name", "db.product_version", "engine_version", "db.name", "db.url", "db.driver_name", "db.driver_version");
 
 	private ServiceNowServerInfo()
@@ -200,6 +204,7 @@ public final class ServiceNowServerInfo
 	static Map<String, String> parse(InputStream in) throws IOException
 	{
 		Map<String, String> found = new HashMap<>();
+		long start = System.nanoTime();
 		try
 		{
 			XMLInputFactory factory = XMLInputFactory.newFactory();
@@ -225,6 +230,7 @@ public final class ServiceNowServerInfo
 				}
 			}
 			xml.close();
+			LOG.debug("xmlstats.do: {} of {} values, read in {} ms", found.size(), XMLSTATS.size(), (System.nanoTime() - start) / 1000000);
 		}
 		catch (XMLStreamException e)
 		{

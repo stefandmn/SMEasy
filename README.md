@@ -9,7 +9,7 @@ the builtin container with an OSGi model, but also keeping also the standalone a
 to be able to run/initiate easy and in a simple manner tasks thats needs to be reflected to the operational
 data layer in target service management system.
 
-Version: 1.0.2 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
+Version: 1.0.3 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
 ## Modules
 
@@ -57,27 +57,34 @@ A connector can also be read from a properties file (secrets as `${env:NAME}` / 
 Connector connector = SMEasy.connect(ConfigMapper.fromProperties(Path.of("demo-pdi.properties")));
 ```
 
-Configuration templates for the three connectors are in [`res/config`](res/config).
+Configuration templates for the three connectors are in [`res/config`](res/config) (`conf/` in the distribution).
 
 ## Karaf
 
 ```
-kar:install file:/path/to/smeasy-1.0.2.kar
-feature:install smeasy-snow smeasy-shell              (smeasy-helix, smeasy-remedy)
+kar:install file:/path/to/smeasy-1.0.3.kar
+feature:install smeasy-snow smeasy-shell  
 ```
+Additionally, you can include optional packages `smeasy-helix`, `smeasy-remedy`
 
-Then add one `etc/org.smeasy.<type>-<name>.cfg` per connector. Each connector is registered as an OSGi service
-`org.smeasy.core.api.Connector` with the property `name`. The features file is `res/karaf/features.xml`.
+Then add one `etc/org.smeasy.<type>-<name>.cfg` per connector. Each connector is registered as an 
+OSGi service `org.smeasy.core.api.Connector` with the property `name`. The kar and the features file are in
+`conf/karaf/` of the distribution (source: `res/karaf/features.xml`).
 
 ## Shell
 
+Every command takes its connector with `-config`: `-config pdi` is `conf/pdi.properties` of the distribution (the
+connector `pdi`), `-config /etc/smeasy/pdi.properties` a file elsewhere; without `-config`, `conf/default.properties`.
+After the action, arguments and options come in any order.
+
 ```sh
 bin/smeasy list
-bin/smeasy info pdi -details
-bin/smeasy search pdi incident -Q active=true -select number,short_description
-bin/smeasy data -conn pdi -item incident -op update -Q priority=5 -D urgency=3 -report
-bin/smeasy import -file users.xlsx -header -call data -conn pdi -item sys_user -op merge -match user_name -D 'user_name=${F.login}'
-bin/smeasy export pdi incident -file open.csv -Q active=true
+bin/smeasy info                                       # conf/default.properties
+bin/smeasy info -config pdi -details
+bin/smeasy search incident -config pdi -Q active=true -select number,short_description
+bin/smeasy data -config pdi -item incident -op update -Q priority=5 -D urgency=3 -report
+bin/smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.login}'
+bin/smeasy export incident -config pdi -file open.csv -Q active=true
 ```
 
 The same commands run in Karaf as `smeasy:<action>`. See [`doc/SHELL.md`](doc/SHELL.md).
@@ -85,10 +92,12 @@ The same commands run in Karaf as `smeasy:<action>`. See [`doc/SHELL.md`](doc/SH
 The shell is also available as a single jar, with no class path to set up:
 
 ```sh
-java -jar smeasy-cli.jar -config pdi info pdi                    (conf/pdi.properties)
-bin/smeasy.run info pdi                                         (Linux, macOS; conf/default.properties)
-bin\smeasy.exe -config C:\smeasy\pdi.properties info pdi        (Windows)
+java -jar smeasy-cli.jar info -config pdi                     # any OS; conf/pdi.properties
+bin/smeasy.run info                                           # Linux, macOS; conf/default.properties
+bin\smeasy.exe info -config C:\smeasy\pdi.properties          # Windows; a connector file given by path
 ```
+
+See [`doc/INSTALL.md`](doc/INSTALL.md), section 3, for the connector files.
 
 The jar holds the SMEasy jars and the libraries, including JEXL and Apache POI. The BMC AR Java API 
 for `remedy` is included only in local builds that have it in `libs/remedy`, for testing purposes: 
@@ -111,18 +120,14 @@ ant 7.0.Deploy           # local deployment of the command line in deployment.pa
 
 Libraries:
 - `libs` holds the runtime libraries (Jackson, SLF4J API).
+- `libs/osgi` holds the OSGi and Karaf APIs used to compile `smeasy-osgi` and the Karaf commands of `smeasy-shell`
+  (provided by Karaf at runtime, not distributed).
 - `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, slf4j-simple.
 - `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, commonmark and Mermaid (PDF manuals).
+- `build.properties` (optional, local, not in git): `chrome.path` (browser printing the PDF manuals) and
+  `deployment.path` (folder of `7.0.Deploy`).
 - `libs/remedy` receives the BMC AR Java API jars, which are not part of the project (see
   [`libs/remedy/README.txt`](libs/remedy/README.txt)). Without them, `smeasy-remedy` is skipped.
-
-## Status
-
-| Adapter | Verification |
-|---|---|
-| `snow` | verified on a ServiceNow developer instance (contract suite 21/21, shell writes, server information) |
-| `helix` | written from the public AR REST documentation; to verify on a server |
-| `remedy` | unit-tested against the AR Java API classes; to verify on a server |
 
 ## Documentation
 

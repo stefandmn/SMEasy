@@ -45,18 +45,18 @@ public final class ReadAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "read [<conn>] <item> <id> [-select a,b] [-attachments]\n"
+		return "read <item> <id> [-config <conn>] [-select a,b] [-attachments]\n"
 				+ "  -select <a,b>       attributes to read (default: all)\n"
 				+ "  -attachments        list the attachments too\n"
 				+ "Examples: read incident 9d385017c611228701d22104cc95c371   (default connector)\n"
-				+ "          read pdi incident 9d385017c611228701d22104cc95c371 -select number,short_description";
+				+ "          read incident 9d385017c611228701d22104cc95c371 -config pdi -select number,short_description";
 	}
 
 	@Override
 	public ShellResult run(ShellOptions options, ShellContext context)
 	{
-		String item = DescribeAction.required(options, context, 1, "item");
-		String id = DescribeAction.required(options, context, 2, "id");
+		String item = DescribeAction.required(options, context, 0, "item");
+		String id = DescribeAction.required(options, context, 1, "id");
 
 		ItemQuery select = ItemQuery.of(item);
 		List<String> attributes = options.getList("select");
@@ -64,7 +64,7 @@ public final class ReadAction implements ShellAction
 		if (options.flag("attachments")) select.withAttachments();
 		select.withKeys();
 
-		CoreItem found = context.connector(DescribeAction.required(options, context, 0, "conn")).read(select, id);
+		CoreItem found = ActionUtility.connector(options, context).read(select, id);
 		if (found == null)
 		{
 			context.out().println("No " + item + " with id " + id);

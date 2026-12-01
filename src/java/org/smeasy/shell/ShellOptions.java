@@ -16,6 +16,7 @@ package org.smeasy.shell;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,9 +24,12 @@ import java.util.Properties;
 import java.util.Set;
 
 /**
- * Options of a shell command: <code>-key value</code>, flags without value
- * (<code>-force</code>), repeated keys, positional arguments before the options.
+ * Options of a shell command: <code>-key value</code>, flags without value (<code>-force</code>), repeated keys and
+ * positional arguments, in any order after the action name.
  * <ul>
+ * 	<li>a flag ({@link #FLAGS}, also with a prefix: <code>-call.force</code>) takes no value, so the next token stays
+ * 	a positional argument (<code>search -total incident</code>); only <code>true</code> / <code>false</code> right
+ * 	after it are its value;</li>
  * 	<li><code>-D attr=value</code> and <code>-Q attr=value</code> (also with a prefix: <code>-call.D attr=value</code>)
  * 	are stored as the keys <code>D.attr</code> / <code>Q.attr</code>, so a job file writes
  * 	<code>D.short_description = text</code>;</li>
@@ -37,6 +41,10 @@ import java.util.Set;
  */
 public final class ShellOptions
 {
+	/** Options without value: the token after them is not taken as their value */
+	public static final Set<String> FLAGS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("attachments", "createifnotexist",
+			"details", "firstmatch", "force", "header", "help", "identifiedonly", "nocopy", "report", "total", "updateifexists")));
+
 	private final Map<String, List<String>> values = new LinkedHashMap<>();
 	private final List<String> arguments = new ArrayList<>();
 
@@ -73,8 +81,13 @@ public final class ShellOptions
 
 			String key = token.startsWith("--") ? token.substring(2) : token.substring(1);
 			String value = "true";
+			String next = i + 1 < tokens.size() ? tokens.get(i + 1) : null;
 
-			if (i + 1 < tokens.size() && !isKey(tokens.get(i + 1))) value = tokens.get(++i);
+			if (FLAGS.contains(key.substring(key.lastIndexOf('.') + 1)))
+			{
+				if ("true".equalsIgnoreCase(next) || "false".equalsIgnoreCase(next)) value = tokens.get(++i);
+			}
+			else if (next != null && !isKey(next)) value = tokens.get(++i);
 
 			options.add(key, value);
 		}

@@ -34,13 +34,13 @@ import java.util.Map;
  * action          = flow
  * steps           = caller, ticket
  * caller.action   = search
- * caller.conn     = pdi
+ * caller.config     = pdi
  * caller.item     = sys_user
  * caller.Q.email  = ${email}
  * caller.limit    = 1
  * ticket.action   = data
  * ticket.when     = caller.count == 1
- * ticket.conn     = pdi
+ * ticket.config     = pdi
  * ticket.item     = incident
  * ticket.op       = create
  * ticket.D.caller_id = ${caller.first.$id}
@@ -80,7 +80,7 @@ public final class FlowAction implements ShellAction
 	{
 		return "flow -steps a,b,... -a.action <action> -a.<option> <value> ... (usually a job file: run flow.properties)\n"
 				+ "  -steps <a,b>        step names, in order (no dots)\n"
-				+ "  -<step>.action      action of the step; -<step>.<option> its options (e.g. -a.conn pdi, -a.D.state=2)\n"
+				+ "  -<step>.action      action of the step; -<step>.<option> its options (e.g. -a.config pdi, -a.D.state=2)\n"
 				+ "  -<step>.when        JEXL condition on the variables, the step is skipped when false (e.g. a.count > 0)\n"
 				+ "  -<step>.onerror     stop (default) or continue\n"
 				+ "  -<step>.set.<var>   template evaluated before the step into a variable\n"
@@ -91,12 +91,12 @@ public final class FlowAction implements ShellAction
 				+ "  action = flow\n"
 				+ "  steps = caller, ticket\n"
 				+ "  caller.action = search\n"
-				+ "  caller.conn = pdi\n"
+				+ "  caller.config = pdi\n"
 				+ "  caller.item = sys_user\n"
 				+ "  caller.Q.email = ${email}\n"
 				+ "  ticket.action = data\n"
 				+ "  ticket.when = caller.count == 1\n"
-				+ "  ticket.conn = pdi\n"
+				+ "  ticket.config = pdi\n"
 				+ "  ticket.item = incident\n"
 				+ "  ticket.op = create\n"
 				+ "  ticket.D.caller_id = ${caller.first.$id}\n"

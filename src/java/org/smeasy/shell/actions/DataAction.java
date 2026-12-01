@@ -86,8 +86,8 @@ public final class DataAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "data [-conn <conn>] -item <item> -op create|update|delete|merge|migrate|validate [options]\n"
-				+ "data [-conn <conn>] -item <item> -call <action> [call.<option> ...]          (cursor)\n"
+		return "data [-config <conn>] -item <item> -op create|update|delete|merge|migrate|validate [options]\n"
+				+ "data [-config <conn>] -item <item> -call <action> [call.<option> ...]          (cursor)\n"
 				+ "Source records (variable S):\n"
 				+ "  -id <id>            one record\n"
 				+ ActionUtility.QUERY_HELP
@@ -115,9 +115,9 @@ public final class DataAction implements ShellAction
 				+ "  -force              continue after an error; -sleep <ms> pause between records\n"
 				+ "  -report             print one line per processed record; -dataout <file> / -errorsout <file> write them\n"
 				+ "Examples:\n"
-				+ "  data -conn demo -item incident -op update -Q active=true -Q priority=5 -D urgency=3 -report\n"
-				+ "  data -conn prod -item incident -source test -match correlation_id -op merge -keys correlation_id -D correlation_id=${S.$id}\n"
-				+ "  data -conn demo -item incident -Q active=true -call data -call.item task -call.op create -call.D parent=${S.$id}";
+				+ "  data -config demo -item incident -op update -Q active=true -Q priority=5 -D urgency=3 -report\n"
+				+ "  data -config prod -item incident -source test -match correlation_id -op merge -keys correlation_id -D correlation_id=${S.$id}\n"
+				+ "  data -config demo -item incident -Q active=true -call data -call.item task -call.op create -call.D parent=${S.$id}";
 	}
 
 	@Override
@@ -161,7 +161,7 @@ public final class DataAction implements ShellAction
 		{
 			this.options = options;
 			this.context = context;
-			this.target = context.connector(options.has("conn") || context.defaultConnector() == null ? context.text(options.required("conn")) : context.defaultConnector());
+			this.target = ActionUtility.connector(options, context);
 			this.item = context.text(options.required("item"));
 			this.source = options.has("source") ? context.connector(context.text(options.get("source"))) : target;
 			this.sourceItem = context.text(options.get("source.item", item));

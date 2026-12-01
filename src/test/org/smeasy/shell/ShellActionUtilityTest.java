@@ -67,42 +67,43 @@ class ShellActionUtilityTest
 	void exploreActions()
 	{
 		assertTrue(run("list").contains("memory"));
-		String info = run("info", "src", "-details");
+		String info = run("info", "-config", "src", "-details");
 		assertTrue(info.contains("Product          : Memory") && info.contains("items | incident,task"), info);
-		assertTrue(run("describe", "src", "incident").contains("short_description"));
-		assertTrue(run("search", "src", "incident", "-Q", "state=2", "-select", "number,state", "-total").contains("2 item(s) of 2"));
-		assertEquals("3", run("count", "src", "incident", "-q", "state=1").trim());
-		assertTrue(run("read", "src", "incident", "0002").contains("short_description = item 2"));
+		assertTrue(run("describe", "incident", "-config", "src").contains("short_description"));
+		assertTrue(run("search", "incident", "-config", "src", "-Q", "state=2", "-select", "number,state", "-total").contains("2 item(s) of 2"));
+		assertEquals("3", run("count", "incident", "-config", "src", "-q", "state=1").trim());
+		assertTrue(run("read", "incident", "0002", "-config", "src").contains("short_description = item 2"));
 		assertTrue(run("help").contains("import"));
 		assertTrue(run("help", "data").contains("-match"));
 		assertTrue(run("data", "-help").contains("-op create"));
 		assertThrows(ShellException.class, () -> run("nope"));
-		assertThrows(ShellException.class, () -> run("count", "nope", "incident"));
+		assertThrows(ShellException.class, () -> run("count", "incident", "-config", "nope"));
+		assertThrows(ShellException.class, () -> run("count", "src", "incident"), "the connector is never positional");
 	}
 
 	@Test
 	void createUpdateDelete()
 	{
-		run("data", "-conn", "src", "-item", "incident", "-op", "create", "-D", "short_description=new one", "-D", "state=1");
+		run("data", "-config", "src", "-item", "incident", "-op", "create", "-D", "short_description=new one", "-D", "state=1");
 		assertEquals(6, src.records("incident").size());
 
-		String out = run("data", "-conn", "src", "-item", "incident", "-op", "update", "-Q", "state=2", "-D", "state=3",
+		String out = run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "state=2", "-D", "state=3",
 				"-D", "short_description=${S.short_description} (closed)", "-report");
 		assertTrue(out.contains("updated incident 0002"), out);
 		assertTrue(out.contains("2 record(s) read, 2 processed, 0 error(s)"), out);
 		assertEquals("item 4 (closed)", src.records("incident").get("0004").get("short_description"));
 
-		run("data", "-conn", "src", "-item", "incident", "-op", "delete", "-q", "state=3");
+		run("data", "-config", "src", "-item", "incident", "-op", "delete", "-q", "state=3");
 		assertEquals(4, src.records("incident").size());
 
-		out = run("data", "-conn", "src", "-item", "incident", "-op", "update", "-Q", "state=9", "-D", "state=1", "-createifnotexist", "-identifiedonly");
+		out = run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "state=9", "-D", "state=1", "-createifnotexist", "-identifiedonly");
 		assertTrue(out.contains("0 record(s) read, 0 processed"), out);
 	}
 
 	@Test
 	void chunksLimitWhenAndTransform()
 	{
-		String out = run("data", "-conn", "src", "-item", "incident", "-op", "update", "-chunk", "2", "-limit", "4", "-Q", "group=NULL",
+		String out = run("data", "-config", "src", "-item", "incident", "-op", "update", "-chunk", "2", "-limit", "4", "-Q", "group=NULL",
 				"-D", "group=g1", "-when", "S.state == '1'", "-transform", "R.set('note_ignored', null); R.set('state', S.state + '0')");
 		assertTrue(out.contains("4 record(s) read, 2 processed"), out);
 		assertEquals("g1", src.records("incident").get("0001").get("group"));
@@ -116,7 +117,7 @@ class ShellActionUtilityTest
 	{
 		dst.put("incident", "short_description", "old", "correlation_id", "0001");
 
-		String out = run("data", "-conn", "dst", "-item", "incident", "-source", "src", "-Q", "state=1", "-match", "correlation_id",
+		String out = run("data", "-config", "dst", "-item", "incident", "-source", "src", "-Q", "state=1", "-match", "correlation_id",
 				"-match.q", "correlation_id=${S.$id}", "-op", "merge", "-D", "correlation_id=${S.$id}", "-report");
 		assertTrue(out.contains("updated incident 0001"), out);
 		assertTrue(out.contains("created incident"), out);
@@ -124,7 +125,7 @@ class ShellActionUtilityTest
 		assertEquals("item 1", dst.records("incident").get("0001").get("short_description"), "source values copied");
 		assertFalse(dst.records("incident").get("0001").containsKey("number"), "read-only attributes not copied");
 
-		out = run("data", "-conn", "dst", "-item", "incident", "-source", "src", "-match.q", "correlation_id=${S.$id}", "-op", "validate",
+		out = run("data", "-config", "dst", "-item", "incident", "-source", "src", "-match.q", "correlation_id=${S.$id}", "-op", "validate",
 				"-display", "off", "-select", "number");
 		assertEquals(2, out.lines().filter(line -> line.startsWith("off INC")).count(), out);
 	}
@@ -132,7 +133,7 @@ class ShellActionUtilityTest
 	@Test
 	void cursorRunsANestedActionPerRecord()
 	{
-		run("data", "-conn", "src", "-item", "incident", "-Q", "state=1", "-call", "data", "-call.item", "task", "-call.op", "create",
+		run("data", "-config", "src", "-item", "incident", "-Q", "state=1", "-call", "data", "-call.item", "task", "-call.op", "create",
 				"-call.D", "parent=${S.$id}", "-call.D", "note=${S.number}");
 
 		List<Map<String, Object>> tasks = records(src, "task");
@@ -144,12 +145,12 @@ class ShellActionUtilityTest
 	@Test
 	void errorsStopUnlessForced()
 	{
-		assertThrows(ShellException.class, () -> run("data", "-conn", "src", "-item", "incident", "-op", "update", "-Q", "state=1", "-D", "x=${S.state"));
-		assertThrows(ShellException.class, () -> run("data", "-conn", "src", "-item", "incident", "-op", "update", "-Q", "state=1", "-D", "x=${= 1 +* }"));
-		String out = run("data", "-conn", "src", "-item", "incident", "-op", "update", "-Q", "state=1", "-D", "state=${S.state", "-force");
+		assertThrows(ShellException.class, () -> run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "state=1", "-D", "x=${S.state"));
+		assertThrows(ShellException.class, () -> run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "state=1", "-D", "x=${= 1 +* }"));
+		String out = run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "state=1", "-D", "state=${S.state", "-force");
 		assertTrue(out.contains("Error on record 0001: Missing '}'"), out);
 		assertTrue(out.contains("3 record(s) read, 0 processed, 3 error(s)"), out);
-		assertThrows(ShellException.class, () -> run("data", "-conn", "src", "-item", "incident", "-op", "explode"));
+		assertThrows(ShellException.class, () -> run("data", "-config", "src", "-item", "incident", "-op", "explode"));
 	}
 
 	@Test
@@ -157,7 +158,7 @@ class ShellActionUtilityTest
 	{
 		Path csv = dir.resolve("in.csv");
 		Files.writeString(csv, "﻿title,state\n\"Printer, floor 2\",1\n\"Say \"\"hi\"\"\",2\n,\n\"multi\nline\",1\n");
-		String out = run("import", "-file", "in.csv", "-header", "-call", "data", "-conn", "dst", "-item", "incident", "-op", "create",
+		String out = run("import", "-file", "in.csv", "-header", "-call", "data", "-config", "dst", "-item", "incident", "-op", "create",
 				"-D", "short_description=${F.title}", "-D", "state=${B}", "-when", "F.state != '2'");
 		assertTrue(out.contains("import: 3 record(s) read, 2 processed"), out);
 		assertEquals(Arrays.asList("Printer, floor 2", "multi\nline"),
@@ -165,7 +166,7 @@ class ShellActionUtilityTest
 
 		Path xml = dir.resolve("in.xml");
 		Files.writeString(xml, "<rows><row id=\"7\"><title>From XML</title></row><row id=\"8\"><title>Second</title><extra>x</extra></row></rows>");
-		run("import", "-file", "in.xml", "-call", "data", "-conn", "dst", "-item", "incident", "-op", "create", "-D", "short_description=${F.title}",
+		run("import", "-file", "in.xml", "-call", "data", "-config", "dst", "-item", "incident", "-op", "create", "-D", "short_description=${F.title}",
 				"-D", "correlation_id=${A}");
 		assertEquals(4, dst.records("incident").size());
 		assertEquals("8", records(dst, "incident").get(3).get("correlation_id"));
@@ -174,26 +175,26 @@ class ShellActionUtilityTest
 	@Test
 	void exportAndImportExcelAndJson() throws IOException
 	{
-		String out = run("export", "src", "incident", "-file", "out.xlsx", "-select", "number,short_description", "-Q", "state=1");
+		String out = run("export", "incident", "-config", "src", "-file", "out.xlsx", "-select", "number,short_description", "-Q", "state=1");
 		assertTrue(out.contains("3 item(s) written"), out);
 
-		run("import", "-file", "out.xlsx", "-header", "-call", "data", "-conn", "dst", "-item", "incident", "-op", "create",
+		run("import", "-file", "out.xlsx", "-header", "-call", "data", "-config", "dst", "-item", "incident", "-op", "create",
 				"-D", "correlation_id=${F.$id}", "-D", "short_description=${C}");
 		assertEquals("item 3", records(dst, "incident").get(1).get("short_description"));
 		assertEquals("0003", records(dst, "incident").get(1).get("correlation_id"));
 
-		run("export", "src", "incident", "-file", "out.json", "-select", "number", "-limit", "2");
+		run("export", "incident", "-config", "src", "-file", "out.json", "-select", "number", "-limit", "2");
 		String json = Files.readString(dir.resolve("out.json"));
 		assertTrue(json.contains("\"$id\" : \"0001\"") && json.contains("\"number\" : \"INC2\"") && !json.contains("INC3"), json);
 
-		run("export", "src", "incident", "-file", "out.csv", "-select", "short_description");
+		run("export", "incident", "-config", "src", "-file", "out.csv", "-select", "short_description");
 		assertTrue(Files.readString(dir.resolve("out.csv")).startsWith("$id,short_description\r\n0001,item 1\r\n"));
 	}
 
 	@Test
 	void jobFileWithOverrides() throws IOException
 	{
-		Files.writeString(dir.resolve("job.properties"), "action = data\nconn = src\nitem = incident\nop = update\nQ.state = 2\nD.group = from-job\n");
+		Files.writeString(dir.resolve("job.properties"), "action = data\nconfig = src\nitem = incident\nop = update\nQ.state = 2\nD.group = from-job\n");
 		String out = run("run", "job.properties", "-limit", "1");
 		assertTrue(out.contains("Job job.properties: data"), out);
 		assertEquals("from-job", src.records("incident").get("0002").get("group"));
@@ -210,29 +211,29 @@ class ShellActionUtilityTest
 				"action = flow",
 				"steps = caller, ticket, again, broken, report",
 				"caller.action = search",
-				"caller.conn = src",
+				"caller.config = src",
 				"caller.item = sys_user",
 				"caller.Q.email = ${email}",
 				"ticket.action = data",
 				"ticket.when = caller.count == 1",
 				"ticket.set.title = Request for ${caller.first.name}",
-				"ticket.conn = src",
+				"ticket.config = src",
 				"ticket.item = task",
 				"ticket.op = create",
 				"ticket.D.parent = ${caller.first.$id}",
 				"ticket.D.note = ${title}",
 				"again.action = data",
 				"again.when = caller.count == 0",
-				"again.conn = src",
+				"again.config = src",
 				"again.item = task",
 				"again.op = create",
 				"broken.action = data",
 				"broken.onerror = continue",
-				"broken.conn = nope",
+				"broken.config = nope",
 				"broken.item = task",
 				"broken.op = create",
 				"report.action = count",
-				"report.conn = src",
+				"report.config = src",
 				"report.item = task",
 				"report.q = parent=${caller.items.0.$id}") + "\n");
 
@@ -247,46 +248,42 @@ class ShellActionUtilityTest
 		assertTrue(out.matches("(?s).*report\\s*\\|\\s*count\\s*\\|\\s*done\\s*\\|\\s*1.*"), out);
 		assertTrue(out.contains("flow: 5 step(s)"), out);
 
-		Files.writeString(dir.resolve("stop.properties"), "action = flow\nsteps = broken\nbroken.action = count\nbroken.conn = nope\nbroken.item = x\n");
+		Files.writeString(dir.resolve("stop.properties"), "action = flow\nsteps = broken\nbroken.action = count\nbroken.config = nope\nbroken.item = x\n");
 		assertThrows(ShellException.class, () -> run("run", "stop.properties"));
 	}
 
 	@Test
-	void commandLineWithConnectorFiles() throws IOException
+	void commandLineConnectorFiles() throws IOException
 	{
-		Files.writeString(dir.resolve("src.properties"), "type = memory\nname = src\nurl = memory://src\n");
-		Files.writeString(dir.resolve("notes.properties"), "something = else\n");
-
-		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		ByteArrayOutputStream err = new ByteArrayOutputStream();
-		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", dir.toString(), "count", "src", "incident"), new PrintStream(out, true), new PrintStream(err, true)));
-		assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
-
-		assertEquals(2, SMEasyShell.run(Arrays.asList("-config", dir.toString(), "count", "notes", "incident"), new PrintStream(out, true), new PrintStream(err, true)));
-		assertTrue(err.toString(StandardCharsets.UTF_8).contains("Unknown connector 'notes'; known: [src]"));
-	}
-
-	@Test
-	void commandLineConfigFromTheHome() throws IOException
-	{
-		Path conf = Files.createDirectories(dir.resolve("home").resolve(SMEasyShell.CONF));
-		Files.writeString(conf.resolve(SMEasyShell.DEFAULT_CONFIG), "type = memory\nname = src\nurl = memory://src\n");
-		Files.writeString(conf.resolve("pdi.properties"), "type = memory\nname = dst\nurl = memory://dst\n");
+		Path home = dir.resolve("home");
+		Path conf = Files.createDirectories(home.resolve(SMEasyShell.CONF));
+		Files.writeString(conf.resolve("src.properties"), "type = memory\nname = ignored\nurl = memory://x\n");
+		Files.writeString(conf.resolve("notes.properties"), "something = else\n");
+		Path elsewhere = Files.writeString(dir.resolve("demo.properties"), "type = memory\nurl = memory://x\n");
+		copyOfSrc("demo");
 
 		String previous = System.getProperty("smeasy.home");
-		System.setProperty("smeasy.home", dir.resolve("home").toString());
+		System.setProperty("smeasy.home", home.toString());
 		try
 		{
-			assertEquals(conf, SMEasyShell.conf());
-			assertEquals(conf.resolve("pdi.properties"), SMEasyShell.config(conf, "pdi"));
-			assertEquals(conf.resolve("pdi.properties"), SMEasyShell.config(conf, "pdi.properties"));
-			assertEquals(dir.resolve("x.properties"), SMEasyShell.config(conf, dir.resolve("x.properties").toString()));
+			assertEquals(conf, SMEasyShell.folder());
+			assertEquals(conf.resolve("src.properties"), SMEasyShell.config(conf, "src"));
+			assertEquals(elsewhere, SMEasyShell.config(conf, elsewhere.toString()));
 
-			ByteArrayOutputStream out = new ByteArrayOutputStream();
-			PrintStream print = new PrintStream(out, true);
-			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "src", "incident"), print, print), out::toString);
-			assertEquals(0, SMEasyShell.run(Arrays.asList("-config", "pdi", "count", "dst", "incident"), print, print), out::toString);
-			assertEquals(2, SMEasyShell.run(Arrays.asList("-config", "pdi", "count", "src", "incident"), print, print));
+			assertEquals("5", cli(0, "count", "incident"), "the only connector of conf/ is the default one");
+			assertEquals("5", cli(0, "count", "incident", "-config", "src"));
+			assertEquals("5", cli(0, "count", "incident", "-config", elsewhere.toString()));
+			assertTrue(cli(0, "list").contains("src"));
+			assertFalse(cli(0, "list").contains("notes"), "a file without type is no connector");
+
+			assertTrue(cli(2, "count", "src", "incident").contains("Too many arguments for count [src, incident]"));
+			assertTrue(cli(2, "count", "incident", "-config", "notes").contains("Unknown connector 'notes'"));
+			assertEquals("5", cli(0, "-config", "src", "count", "incident"), "-config may come before the action");
+
+			Files.writeString(conf.resolve(SMEasyShell.DEFAULT_CONFIG), "type = memory\nurl = memory://x\n");
+			copyOfSrc("default");
+			MemoryConnector.get("default").put("incident", "number", "INC6");
+			assertEquals("6", cli(0, "count", "incident"), "default.properties is the default connector");
 		}
 		finally
 		{
@@ -295,62 +292,24 @@ class ShellActionUtilityTest
 		}
 	}
 
-	@Test
-	void defaultConnectorWhenTheConnectorIsLeftOut() throws IOException
+	/** Run the command line, check its exit code and return what it printed (output and errors). */
+	private static String cli(int exit, String... args)
 	{
-		Files.writeString(dir.resolve("default.properties"), "type = memory\nname = src\nurl = memory://src\n");
-
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		PrintStream print = new PrintStream(out, true);
-		String config = dir.resolve("default.properties").toString();
+		String text;
 
-		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "count", "incident"), print, print), out::toString);
-		assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
+		int code = SMEasyShell.run(Arrays.asList(args), print, print);
+		text = out.toString(StandardCharsets.UTF_8).trim();
+		assertEquals(exit, code, text);
 
-		out.reset();
-		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "count", "src", "incident"), print, print), out::toString);
-		assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
-
-		out.reset();
-		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "count", "-item", "incident"), print, print), out::toString);
-		assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
-
-		assertEquals(2, SMEasyShell.run(Arrays.asList("-config", config, "count", "srx", "incident"), print, print));
-		assertEquals(0, SMEasyShell.run(Arrays.asList("-config", config, "info"), print, print), out::toString);
+		return text;
 	}
 
-	@Test
-	void connectorFileAsConnectorAndConfigAnywhere() throws IOException
+	/** A memory connector of this name with the incidents of src (the connector name is the name of its file). */
+	private static void copyOfSrc(String name)
 	{
-		Path conf = Files.createDirectories(dir.resolve("home2").resolve(SMEasyShell.CONF));
-		Files.writeString(conf.resolve("demo.properties"), "type = memory\nname = src\nurl = memory://src\n");
-
-		String previous = System.getProperty("smeasy.home");
-		System.setProperty("smeasy.home", dir.resolve("home2").toString());
-		try
-		{
-			ByteArrayOutputStream out = new ByteArrayOutputStream();
-			PrintStream print = new PrintStream(out, true);
-
-			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "demo", "incident"), print, print), out::toString);
-			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
-
-			out.reset();
-			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "incident", "-conn", "demo"), print, print), out::toString);
-			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
-
-			out.reset();
-			assertEquals(0, SMEasyShell.run(Arrays.asList("count", "src", "incident", "-config", "demo"), print, print), out::toString);
-			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
-
-			out.reset();
-			assertEquals(0, SMEasyShell.run(Arrays.asList("count", conf.resolve("demo.properties").toString(), "incident"), print, print), out::toString);
-			assertEquals("5", out.toString(StandardCharsets.UTF_8).trim());
-		}
-		finally
-		{
-			if (previous == null) System.clearProperty("smeasy.home");
-			else System.setProperty("smeasy.home", previous);
-		}
+		MemoryConnector copy = MemoryConnector.reset(name).define("incident", "number!", "short_description", "state", "group");
+		for (int i = 1; i <= 5; i++) copy.put("incident", "number", "INC" + i, "short_description", "item " + i, "state", i % 2 == 0 ? "2" : "1");
 	}
 }

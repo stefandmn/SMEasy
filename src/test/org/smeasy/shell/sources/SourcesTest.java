@@ -152,7 +152,7 @@ class SourcesTest
 		ShellContext both = new ShellContext(new Shell(), name -> name.equals("pdi") ? snow : MemoryConnector.get(name), () -> Arrays.asList("pdi", "dst"),
 				new PrintStream(new ByteArrayOutputStream(), true), dir);
 
-		both.shell().run(both, Arrays.asList("import", "-file", "pdi:/api/now/table/incident", "-call", "data", "-conn", "dst", "-item", "incident",
+		both.shell().run(both, Arrays.asList("import", "-file", "pdi:/api/now/table/incident", "-call", "data", "-config", "dst", "-item", "incident",
 				"-op", "create", "-D", "number=${F.number}", "-D", "assignee=${F.assigned_to.value}"));
 
 		List<Map<String, Object>> records = new ArrayList<>(target.records("incident").values());

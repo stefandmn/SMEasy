@@ -54,21 +54,21 @@ public final class AttachmentAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "attachment [<conn>] <item> <id> [-get <name> -file <path>] [-add <path>] [-remove <name>]\n"
+		return "attachment <item> <id> [-config <conn>] [-get <name> -file <path>] [-add <path>] [-remove <name>]\n"
 				+ "  (no option)         list the attachments\n"
 				+ "  -get <name>         download the attachment with this file name (or attribute name) to -file (default: same name)\n"
 				+ "  -add <path>         add a file\n"
 				+ "  -remove <name>      remove the attachment with this file name (or attribute name)\n"
 				+ "Examples: attachment incident 9d385017c611228701d22104cc95c371   (default connector: list)\n"
-				+ "          attachment pdi incident 9d385017c611228701d22104cc95c371 -add ./report.pdf";
+				+ "          attachment incident 9d385017c611228701d22104cc95c371 -config pdi -add ./report.pdf";
 	}
 
 	@Override
 	public ShellResult run(ShellOptions options, ShellContext context)
 	{
-		String item = DescribeAction.required(options, context, 1, "item");
-		String id = DescribeAction.required(options, context, 2, "id");
-		Connector connector = context.connector(DescribeAction.required(options, context, 0, "conn"));
+		String item = DescribeAction.required(options, context, 0, "item");
+		String id = DescribeAction.required(options, context, 1, "id");
+		Connector connector = ActionUtility.connector(options, context);
 
 		CoreItem found = connector.read(ItemQuery.of(item).withAttachments(), id);
 		if (found == null) throw new ShellException("No " + item + " with id " + id);

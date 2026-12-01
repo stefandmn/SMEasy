@@ -46,18 +46,18 @@ public final class InfoAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "info [<conn>] [-details]\n"
+		return "info [-config <conn>] [-details]\n"
 				+ "  Prints product, version, build, database and database version; -details also prints every value read\n"
 				+ "  (ServiceNow: system properties and, with basic authentication and the admin role, xmlstats.do;\n"
 				+ "  AR System: server information).\n"
 				+ "Examples: info -details                  (default connector)\n"
-				+ "          info pdi -details              (connector pdi, same as: info -conn pdi -details)";
+				+ "          info -config pdi -details        (connector pdi: conf/pdi.properties on the command line)";
 	}
 
 	@Override
 	public ShellResult run(ShellOptions options, ShellContext context)
 	{
-		SMEasy.ServerInfo info = context.connector(DescribeAction.required(options, context, 0, "conn")).info();
+		SMEasy.ServerInfo info = ActionUtility.connector(options, context).info();
 		PrintStream out = context.out();
 
 		out.println("Product          : " + ActionUtility.text(info.product()));

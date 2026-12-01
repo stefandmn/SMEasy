@@ -58,9 +58,9 @@ public final class HelpAction implements ShellAction
 		List<List<String>> rows = new ArrayList<>();
 		for (ShellAction action : context.shell().actions()) rows.add(Arrays.asList(action.name(), action.description()));
 		ActionUtility.table(context.out(), Arrays.asList("Action", "Description"), rows);
-		context.out().println("Syntax: <action> [arguments] [-key value | -flag] ...; positional arguments come first.");
-		context.out().println("Connector: <conn> or -conn <conn>, a name shown by \"list\" (command line: also a file, demo =\n"
-				+ "  conf/demo.properties); left out, the default connector (named \"default\", else the only one known).");
+		context.out().println("Syntax: <action> [arguments] [-key value | -flag] ...: after the action, any order.");
+		context.out().println("Connector: always -config <conn>, a name shown by \"list\" (command line: also a file, demo =\n"
+				+ "  conf/demo.properties, or a path); left out, the default connector. Details: help info.");
 		context.out().println("Templates: ${S.attr}, ${T.attr}, ${A}, ${= jexl}. Help of one action: help <action> or <action> -help.");
 		return ShellResult.NONE;
 	}

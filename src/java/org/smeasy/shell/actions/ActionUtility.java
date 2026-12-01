@@ -18,7 +18,9 @@ import org.smeasy.core.api.model.Currency;
 import org.smeasy.core.api.query.Criteria;
 import org.smeasy.core.api.query.ItemQuery;
 import org.smeasy.core.api.query.SysAttr;
+import org.smeasy.core.api.Connector;
 import org.smeasy.shell.ShellContext;
+import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellOptions;
 import org.smeasy.shell.ShellResult;
 
@@ -41,6 +43,23 @@ public final class ActionUtility
 	private ActionUtility()
 	{
         //nothing to do here
+	}
+
+	/**
+	 * Get the connector of an action: the value of <code>-config</code> (a template is resolved), else the default
+	 * connector ({@link ShellContext#defaultConnector()}).
+	 *
+	 * @param options options
+	 * @param context context
+	 * @return connector
+	 * @throws ShellException if no connector is given and there is no default one, or the connector is unknown
+	 */
+	public static Connector connector(ShellOptions options, ShellContext context)
+	{
+		String name = options.has("config") ? context.text(options.get("config")) : context.defaultConnector();
+		if (name == null || name.trim().isEmpty()) throw new ShellException("No connector: give -config <conn>; known: " + context.connectorNames());
+
+		return context.connector(name.trim());
 	}
 
 	/**

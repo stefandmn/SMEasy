@@ -139,7 +139,7 @@ public final class ShellContext
 	 */
 	public Connector connector(String name)
 	{
-		if (name == null) throw new ShellException("No connector given (option -conn)");
+		if (name == null) throw new ShellException("No connector given (option -config)");
 
         Connector connector = connectors.apply(name);
 

@@ -39,7 +39,7 @@ import java.util.Set;
  * <p>
  * The nested action gets the options of the import that the import does not use itself, overridden by the
  * <code>call.*</code> options, so the common case needs no prefix:
- * <code>import -file a.csv -call data -conn pdi -item incident -op create -D short_description=${A}</code>.
+ * <code>import -file a.csv -call data -config pdi -item incident -op create -D short_description=${A}</code>.
  */
 public final class ImportAction implements ShellAction
 {
@@ -76,7 +76,7 @@ public final class ImportAction implements ShellAction
 				+ "  -force              continue after an error; -sleep <ms> pause between rows\n"
 				+ "Variables: ${A}, ${B}, ... (columns), ${1}, ${2}, ... (column numbers), ${F.Name} (with -header)\n"
 				+ "Example:\n"
-				+ "  import -file users.csv -header -call data -conn pdi -item sys_user -op merge -match user_name\n"
+				+ "  import -file users.csv -header -call data -config pdi -item sys_user -op merge -match user_name\n"
 				+ "         -D user_name=${F.login} -D email=${F.mail} -force";
 	}
 

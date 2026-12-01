@@ -42,7 +42,7 @@ class ShellOptionsTest
 		assertEquals("x", options.pairs("Q.").get("Short Description"));
 		assertEquals(List.of("number", "state"), options.getList("select"));
 		assertEquals("incident", options.argument(1, "item"));
-		assertEquals("pdi", ShellOptions.parse("-conn", "pdi").argument(0, "conn"));
+		assertEquals("pdi", ShellOptions.parse("-config", "pdi").argument(0, "config"));
 
 		assertThrows(ShellException.class, () -> ShellOptions.parse("-D", "novalue"));
 		assertThrows(ShellException.class, () -> options.getInt("select", 0));
@@ -52,12 +52,12 @@ class ShellOptionsTest
 	@Test
 	void nestedOptionsInheritWhatTheParentDoesNotUse()
 	{
-		ShellOptions options = ShellOptions.parse("-file", "a.csv", "-conn", "pdi", "-item", "incident", "-call", "data", "-op", "create",
+		ShellOptions options = ShellOptions.parse("-file", "a.csv", "-config", "pdi", "-item", "incident", "-call", "data", "-op", "create",
 				"-D", "a=${A}", "-call.item", "task", "-call.D", "b=${B}", "-call.call.op", "delete");
 
 		ShellOptions nested = options.nested("call", new HashSet<>(Arrays.asList("file", "call")));
 		assertFalse(nested.has("file"));
-		assertEquals("pdi", nested.get("conn"));
+		assertEquals("pdi", nested.get("config"));
 		assertEquals("task", nested.get("item"), "prefixed options override");
 		assertEquals("create", nested.get("op"));
 		assertEquals(Map.of("a", "${A}", "b", "${B}"), nested.pairs("D."));
@@ -66,5 +66,20 @@ class ShellOptionsTest
 
 		ShellOptions data = options.nested("call", new HashSet<>(Arrays.asList("op", "D", "call", "file")));
 		assertEquals(Map.of("b", "${B}"), data.pairs("D."), "pairs of an own key are not inherited");
+	}
+
+	@Test
+	void argumentsAndOptionsInAnyOrder()
+	{
+		ShellOptions options = ShellOptions.parse("-config", "pdi", "-total", "incident", "-Q", "active=true", "-header", "42", "-force", "false");
+		assertEquals(Arrays.asList("incident", "42"), options.arguments());
+		assertEquals("pdi", options.get("config"));
+		assertTrue(options.flag("total"));
+		assertTrue(options.flag("header"));
+		assertFalse(options.flag("force"));
+		assertEquals("true", options.get("Q.active"));
+
+		ShellOptions nested = ShellOptions.parse("-call.force", "x");
+		assertEquals(Arrays.asList("x"), nested.arguments());
 	}
 }

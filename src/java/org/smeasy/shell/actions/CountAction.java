@@ -38,15 +38,15 @@ public final class CountAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "count [<conn>] <item> [-q <query> | -Q attr=value ...]\n" + ActionUtility.QUERY_HELP + "Examples: count incident -Q active=true   (default connector)\n"
-				+ "          count pdi incident -Q active=true";
+		return "count <item> [-config <conn>] [-q <query> | -Q attr=value ...]\n" + ActionUtility.QUERY_HELP + "Examples: count incident -Q active=true   (default connector)\n"
+				+ "          count incident -config pdi -Q active=true";
 	}
 
 	@Override
 	public ShellResult run(ShellOptions options, ShellContext context)
 	{
-		String item = DescribeAction.required(options, context, 1, "item");
-		long count = context.connector(DescribeAction.required(options, context, 0, "conn")).count(ActionUtility.query(item, options, context, 1));
+		String item = DescribeAction.required(options, context, 0, "item");
+		long count = ActionUtility.connector(options, context).count(ActionUtility.query(item, options, context, 1));
 		context.out().println(count);
 		return new ShellResult(count, 0, 0).with("count", count);
 	}

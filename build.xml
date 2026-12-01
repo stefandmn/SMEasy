@@ -679,9 +679,13 @@ Product-Years: ${project.years}
 		</copy>
 		<chmod file="${dist.dir}/bin/smeasy" perm="755"/>
 
-		<!-- configuration templates of the connectors (standalone properties file or Karaf etc/*.cfg) -->
+		<!-- connector templates in conf/templates (so that "list" shows only the connectors of conf/), and
+		     conf/default.properties, the default connector of the command line (all keys commented out) -->
+		<copy todir="${dist.cfg.dir}/templates">
+			<fileset dir="${res.dir}/config" includes="smeasy-*.properties"/>
+		</copy>
 		<copy todir="${dist.cfg.dir}">
-			<fileset dir="${res.dir}/config" includes="*.properties"/>
+			<fileset dir="${res.dir}/config" includes="*.properties" excludes="smeasy-*.properties"/>
 		</copy>
 
 		<!-- Karaf: features.xml (from res/karaf) and smeasy-<version>.kar holding the SMEasy and Jackson bundles in 
@@ -773,8 +777,8 @@ Product-Years: ${project.years}
 	<!--
 	  Local deployment of the command line in deployment.path (build.properties), for testing on this machine: only the
 	  builds run (jars, smeasy-cli.jar, bin/smeasy.exe, bin/smeasy.run), no tests, documentation, Karaf files or zip.
-	  Jars, launchers and texts are replaced; the files of conf/ are copied only when missing, so local connector files
-	  (default.properties, ...) are kept. The BMC jars of libs/remedy go to libs/remedy (local use only).
+	  Jars, launchers and texts are replaced; the templates conf/templates/smeasy-*.properties are refreshed, conf/default.properties is
+	  copied only when missing and the other local connector files are kept. The BMC jars of libs/remedy go to libs/remedy (local use only).
 	  -->
 	<target name="7.0.Deploy" depends="3.1.Bin-CLI" description="Deploy the command line locally in deployment.path (build.properties), builds only">
 		<fail unless="deployment.path" message="deployment.path is not set: add it to build.properties (deployment.path = ${user.home}/Programs/SMEasy)"/>
@@ -805,9 +809,19 @@ Product-Years: ${project.years}
 			<fileset dir="${deploy.dir}/bin" includes="${project.name},${project.name}.exe,${project.name}.run"/>
 		</chmod>
 
-		<!-- configuration: templates refreshed, local files never overwritten -->
-		<copy todir="${deploy.cfg.dir}" overwrite="false">
-			<fileset dir="${res.dir}/config" includes="*.properties"/>
+		<!-- configuration: the templates conf/templates/smeasy-*.properties are refreshed; default.properties is copied only when it does
+		     not exist (overwrite="false" alone would still replace it with a newer template); other files are not touched -->
+		<!-- templates of 1.0.2 were in conf/ itself: removed, otherwise "list" shows them as connectors -->
+		<delete quiet="true">
+			<fileset dir="${deploy.cfg.dir}" includes="smeasy-helix.properties,smeasy-remedy.properties,smeasy-snow.properties" erroronmissingdir="false"/>
+		</delete>
+		<copy todir="${deploy.cfg.dir}/templates" overwrite="true">
+			<fileset dir="${res.dir}/config" includes="smeasy-*.properties"/>
+		</copy>
+		<copy todir="${deploy.cfg.dir}">
+			<fileset dir="${res.dir}/config" includes="*.properties" excludes="smeasy-*.properties">
+				<present present="srconly" targetdir="${deploy.cfg.dir}"/>
+			</fileset>
 		</copy>
 
 		<echo message="Deployed in ${deploy.dir}"/>

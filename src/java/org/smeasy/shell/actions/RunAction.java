@@ -34,7 +34,7 @@ import java.util.Properties;
  * <pre>
  * # migrate.properties
  * action          = data
- * conn            = prod
+ * config            = prod
  * item            = incident
  * source          = test
  * Q.active        = true
@@ -63,8 +63,8 @@ public final class RunAction implements ShellAction
 	{
 		return "run <job.properties> [<job2.properties> ...] [-option value ...]\n"
 				+ "  A job file holds 'action = <action>' and the options of the action without the leading dash:\n"
-				+ "    conn = pdi, item = incident, op = update, Q.active = true, D.urgency = 3, call = data, call.op = create, ...\n"
-				+ "  Options given here override the job files (e.g. -conn prod).\n"
+				+ "    config = pdi, item = incident, op = update, Q.active = true, D.urgency = 3, call = data, call.op = create, ...\n"
+				+ "  Options given here override the job files (e.g. -config prod).\n"
 				+ "Example: run ~/jobs/migrate-incidents.properties -limit 10";
 	}
 

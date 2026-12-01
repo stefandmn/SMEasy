@@ -52,6 +52,8 @@ class ConfigTemplatesTest
 				properties.setProperty(key, properties.getProperty(key).replaceAll("<[a-z]+>", "1"));
 			}
 
+			// the name is commented out in the templates (the command line takes the file name)
+			if (properties.getProperty("name") == null) properties.setProperty("name", "test");
 			ConnectorConfig config = ConfigMapper.fromProperties(properties, value -> value.startsWith("${env:") ? "secret" : value);
 			String type = file.getName().substring("smeasy-".length(), file.getName().length() - ".properties".length());
 

@@ -55,22 +55,22 @@ public final class ExportAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "export [<conn>] <item> -file <file> [-q <query> | -Q attr=value ...] [-select a,b] [-sort a,-b] [-limit n]\n"
+		return "export <item> -file <file> [-config <conn>] [-q <query> | -Q attr=value ...] [-select a,b] [-sort a,-b] [-limit n]\n"
 				+ "  -file <file>        output; type from the extension or -type csv|tsv|txt|json|xlsx\n"
 				+ ActionUtility.QUERY_HELP
 				+ "  -select <a,b>       columns after $id (default: all attributes except attachments)\n"
 				+ "  -sort <a,-b>        sort; -limit <n> maximum number of items (default: all)\n"
 				+ "  -separator <c>      separator of text files\n"
 				+ "Examples: export incident -file open.csv -Q active=true   (default connector)\n"
-				+ "          export pdi incident -file open.xlsx -Q active=true -select number,short_description,priority";
+				+ "          export incident -file open.xlsx -config pdi -Q active=true -select number,short_description,priority";
 	}
 
 	@Override
 	public ShellResult run(ShellOptions options, ShellContext context)
 	{
 		long start = System.currentTimeMillis();
-		String item = DescribeAction.required(options, context, 1, "item");
-		Connector connector = context.connector(DescribeAction.required(options, context, 0, "conn"));
+		String item = DescribeAction.required(options, context, 0, "item");
+		Connector connector = ActionUtility.connector(options, context);
 		Path file = context.file(context.text(options.required("file")));
 
 		List<String> columns = new ArrayList<>(options.getList("select"));

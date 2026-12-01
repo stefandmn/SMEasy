@@ -10,9 +10,9 @@ The commands continue the data actions of [AREasy](https://github.com/stefandmn/
 
 | Where | How | Connectors |
 |---|---|---|
-| One jar | `java -jar smeasy-cli.jar [-config <dir\|file> ...] <action> ...` | as the command line; `remedy` needs `remedy/arapi.jar` and `remedy/log4j.jar` next to the jar |
+| One jar | `java -jar smeasy-cli.jar <action> ... [-config <conn>]` | as the command line; `remedy` needs `remedy/arapi.jar` and `remedy/log4j.jar` next to the jar |
 | One file | `bin/smeasy.run ...` (Linux, macOS), `bin\smeasy.exe ...` (Windows) | as the command line; `smeasy-cli.jar` inside |
-| Command line | `bin/smeasy [-config <dir\|file> ...] <action> ...` (or `bin\smeasy.cmd`) | connector files (`type` key): `conf/default.properties` by default, else `~/.config/smeasy/*.properties`; `-config <name>` = `conf/<name>.properties`; name = `name` key or file name |
+| Command line | `bin/smeasy <action> ... [-config <conn>]` (or `bin\smeasy.cmd`) | the connector files (`type` key) of `conf/` (else `~/.config/smeasy`), named after the file: `-config pdi` = `conf/pdi.properties`; without `-config`, `conf/default.properties` |
 | Karaf | `feature:install smeasy-shell`, then `smeasy:<action> ...` | `Connector` services of `smeasy-osgi` (`etc/org.smeasy.<type>-<name>.cfg`), by `name` |
 | Java | `new Shell().run(context, "data", ShellOptions.parse(...))` | any `Function<String, Connector>` |
 
@@ -24,32 +24,36 @@ Excel files are not available in Karaf (Apache POI is not an OSGi bundle).
 
 ## Syntax
 
-`<action> [positional arguments] [-key value | -flag] ...` — positional arguments come first.
-`-D attr=value` (values to write) and `-Q attr=value` (criteria) are repeatable; options of a nested action carry
-the prefix `call.` (`-call.op create`, `-call.D parent=${S.$id}`). `help`, `help <action>` and `<action> -help` print
-the syntax and examples of every option.
+`<action> [arguments] [-key value | -flag] ...`: the action comes first, then arguments and options in any order.
+Flags (`-details`, `-total`, `-header`, `-force`, ...) take no value. `-D attr=value` (values to write) and
+`-Q attr=value` (criteria) are repeatable; options of a nested action carry the prefix `call.` (`-call.op create`,
+`-call.D parent=${S.$id}`). `help`, `help <action>` and `<action> -help` print the syntax and examples of every
+option.
 
-**Connector:** every action names its connector the same way: `[<conn>]` as first argument, or `-conn <conn>`
-anywhere (`data` and `import` steps take `-conn` only).
-- **Name:** a connector shown by `list`.
-- **File (command line):** a connector file, `info demo` = `conf/demo.properties` of the distribution, or a path:
-  `info /etc/smeasy/pdi.properties`.
-- **Left out:** the default connector, the one named `default`, else the only one known (for example the one of
-  `conf/default.properties`): `info`, `search incident -Q active=true`, `count -item incident`.
-- A wrong name still fails (`count pdl incident`: unknown connector `pdl`).
+**Connector:** every action takes its connector with `-config <conn>` (job and flow files: the key `config`).
+- **Command line:** `<conn>` names a connector file: `-config pdi` = `conf/pdi.properties` of the distribution (the
+  connector `pdi`), or a path: `-config /etc/smeasy/pdi.properties`. The connectors are the files of `conf/` with a
+  `type` key, named after the file (`list` shows them); the templates are in `conf/templates/`.
+- **Karaf:** `<conn>` is the `name` of a `Connector` service.
+- **Left out:** the default connector, `default` (`conf/default.properties`), else the only one known: `info`,
+  `search incident -Q active=true`.
+- The connector is never a positional argument: `count pdi incident` fails ("Too many arguments"), write
+  `count incident -config pdi`. A wrong name fails too (`-config pdl`: unknown connector `pdl`).
 
 | Action | Purpose |
 |---|---|
 | `list` | known connectors |
-| `info <conn> [-details]` | product, version, build, database of the instance (ServiceNow: system properties and `xmlstats.do`; AR System: server information) |
-| `describe <conn> <item>` | attributes of an item type |
-| `read <conn> <item> <id>` | one item (`-select`, `-attachments`) |
-| `search <conn> <item>` | page of items as a table (`-q`/`-Q`, `-select`, `-sort a,-b`, `-limit`, `-offset`, `-total`) |
-| `count <conn> <item>` | number of matches |
-| `data -conn -item -op ...` | create / update / delete / merge (migrate) / validate, cursor (`-call`), migration (`-source`) |
+
+Every action below takes `-config <conn>` (the connector).
+| `info [-details]` | product, version, build, database of the instance (ServiceNow: system properties and `xmlstats.do`; AR System: server information) |
+| `describe <item>` | attributes of an item type |
+| `read <item> <id>` | one item (`-select`, `-attachments`) |
+| `search <item>` | page of items as a table (`-q`/`-Q`, `-select`, `-sort a,-b`, `-limit`, `-offset`, `-total`) |
+| `count <item>` | number of matches |
+| `data -item -op ...` | create / update / delete / merge (migrate) / validate, cursor (`-call`), migration (`-source`) |
 | `import -file -call ...` | nested action per row of a file, URL or connector API (csv / tsv / txt / xml / json / xls / xlsx) |
-| `export <conn> <item> -file` | matches to csv / tsv / json / xlsx |
-| `attachment <conn> <item> <id>` | list, `-get <name> -file`, `-add <path>`, `-remove <name>` |
+| `export <item> -file` | matches to csv / tsv / json / xlsx |
+| `attachment <item> <id>` | list, `-get <name> -file`, `-add <path>`, `-remove <name>` |
 | `run <job.properties> ...` | job files (below) |
 | `flow -steps a,b ...` | several actions in sequence, each step using the results of the previous ones (below) |
 
@@ -115,7 +119,7 @@ A template made of one placeholder keeps the type of the value (a date stays a d
 4. **Operation**: `create` (skipped when `R` exists, unless `-updateifexists`), `update` (only changed values;
    `-createifnotexist`), `delete`, `merge`/`migrate` (update `R` if it exists, else `connector.merge` on `-keys`, else
    create), `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` columns). Or `-call <action>`:
-   a nested action per source record (cursor), which inherits the options `data` does not use (`-conn`, `-item`,
+   a nested action per source record (cursor), which inherits the options `data` does not use (`-config`, `-item`,
    `-force`) and gets its own `call.*` options.
 5. **Execution**: `-force` continues after errors; `-report` prints, `-dataout` / `-errorsout` write a line per
    processed / failed record; `-sleep <ms>`; Ctrl-C in Karaf interrupts. A summary ends every top-level run:
@@ -125,24 +129,24 @@ A template made of one placeholder keeps the type of the value (a date stays a d
 
 ```sh
 # update by criteria, with a template from the source record
-smeasy data -conn pdi -item incident -op update -Q active=true -Q priority=5 -D urgency=3 \
+smeasy data -config pdi -item incident -op update -Q active=true -Q priority=5 -D urgency=3 \
             -D "work_notes=Bulk change of ${S.number}" -report
 
 # migrate between two instances: match on correlation_id, copy the values, merge
-smeasy data -conn prod -item incident -source test -Q active=true -match correlation_id \
+smeasy data -config prod -item incident -source test -Q active=true -match correlation_id \
             -op merge -keys correlation_id -D 'correlation_id=${S.$id}' -force -errorsout errors.txt
 
 # cursor: one child task per open incident
-smeasy data -conn pdi -item incident -Q active=true -call data -call.item incident_task -call.op create \
+smeasy data -config pdi -item incident -Q active=true -call data -call.item incident_task -call.op create \
             -call.D 'incident=${S.$id}' -call.D 'short_description=Check ${S.number}'
 
 # import from Excel: users by login, with a lookup of the department id
-smeasy import -file users.xlsx -header -call data -conn pdi -item sys_user -op merge -match user_name \
+smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge -match user_name \
             -D 'user_name=${F.login}' -D 'email=${F.mail}' \
             -D "department=\${= smeasy:lookup('pdi', 'cmn_department', 'name=' + F.dept, '\$id')}"
 
 # export
-smeasy export pdi incident -file open.xlsx -Q active=true -select number,short_description,priority
+smeasy export incident -config pdi -file open.xlsx -Q active=true -select number,short_description,priority
 ```
 
 ## Job files
@@ -152,7 +156,7 @@ dash; pairs as `D.attr` / `Q.attr`, nested options as `call.op`. Options given t
 
 ```properties
 action           = data
-conn             = prod
+config           = prod
 item             = incident
 source           = test
 Q.active         = true
@@ -198,21 +202,21 @@ the latest one if there is any, and reads it by the id found in the previous ste
 action           = flow
 steps            = server, open, latest, detail
 server.action    = info
-server.conn      = pdi
+server.config    = pdi
 open.action      = count
-open.conn        = pdi
+open.config      = pdi
 open.item        = incident
 open.Q.active    = true
 latest.action    = search
 latest.when      = open.count > 0
-latest.conn      = pdi
+latest.config    = pdi
 latest.item      = incident
 latest.Q.active  = true
 latest.select    = number,short_description
 latest.sort      = -sys_created_on
 latest.limit     = 1
 detail.action    = read
-detail.conn      = pdi
+detail.config    = pdi
 detail.item      = incident
 detail.id        = ${latest.first.$id}
 detail.select    = number,priority,state
@@ -234,14 +238,14 @@ Creating a ticket for a user found by email:
 action             = flow
 steps              = caller, ticket
 caller.action      = search
-caller.conn        = pdi
+caller.config      = pdi
 caller.item        = sys_user
 caller.Q.email     = ${email}
 caller.limit       = 1
 ticket.action      = data
 ticket.when        = caller.count == 1
 ticket.set.title   = Access request for ${caller.first.name}
-ticket.conn        = pdi
+ticket.config      = pdi
 ticket.item        = incident
 ticket.op          = create
 ticket.D.caller_id = ${caller.first.$id}
@@ -253,12 +257,12 @@ ticket.D.short_description = ${title}
 action           = flow
 steps            = check, migrate, report
 check.action     = count
-check.conn       = test
+check.config     = test
 check.item       = incident
 check.Q.active   = true
 migrate.action   = data
 migrate.when     = check.count > 0 && check.count < 5000
-migrate.conn     = prod
+migrate.config   = prod
 migrate.item     = incident
 migrate.source   = test
 migrate.Q.active = true
@@ -268,7 +272,7 @@ migrate.D.correlation_id = ${S.$id}
 migrate.force    = true
 report.action    = export
 report.when      = migrate.errors > 0
-report.conn      = prod
+report.config    = prod
 report.item      = incident
 report.file      = migrated.csv
 report.q         = correlation_idISNOTEMPTY

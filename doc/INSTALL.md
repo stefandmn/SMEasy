@@ -30,13 +30,14 @@ in Java. Start from a template in `conf/`:
 
 ```properties
 type      = snow
-name      = snow-pid-brasil
 url       = https://<instance>.service-now.com
 auth.type = basic
 username  = ${env:SMEASY_SNOW_USER}
 password  = ${env:SMEASY_SNOW_PASSWORD}
 ```
 
+- **Name:** on the command line the connector is named after its file (`pdi.properties` = `pdi`). In Java
+  (`ConfigMapper`) and Karaf add a `name` key; the command line ignores it.
 - **Secrets:** do not write them in clear text. Use `${env:NAME}` (environment variable) or `${sys:NAME}`
   (system property); they are resolved when the configuration is loaded.
 - **Access rights:** keep standalone files readable only by their owner (`chmod 600`), outside any source repository.
@@ -69,52 +70,49 @@ password  = ${env:SMEASY_SNOW_PASSWORD}
 
 **Install:** unpack the distribution, for example in `/opt/smeasy` or `C:\Programs\SMEasy`.
 
-**Connector files:** each connector is one properties file (section 1). The simplest way is to name the file as
-the connector of the command: `smeasy info demo` reads `conf/demo.properties` (a path works too). Without a
-connector, the command uses `conf/default.properties`. `-config` loads several files at once (for flows using
-several connectors); it may stand anywhere on the line and can be repeated.
+**Connector files:** each connector is one properties file (section 1) in `conf/` of the distribution, named
+after the file: `conf/pdi.properties` is the connector `pdi`. A command chooses it with `-config`:
 
-| Command line | Files read |
+| Command line | Connector used |
 |---|---|
-| no `-config` | `conf/default.properties` of the distribution; if it does not exist, every `*.properties` file of `~/.config/smeasy/` (Windows: `%USERPROFILE%\.config\smeasy\`) |
-| `-config pdi` (a name, no path) | `conf/pdi` or `conf/pdi.properties` of the distribution; else `pdi` in the current folder |
-| `-config /etc/smeasy/pdi.properties` | that file |
-| `-config /etc/smeasy` | every `*.properties` file of that folder |
+| `smeasy info` | `conf/default.properties`; without it, the only connector of `conf/` |
+| `smeasy info -config pdi` | `conf/pdi.properties` |
+| `smeasy info -config /etc/smeasy/pdi.properties` | that file, wherever it is |
 
-- **Which files:** files without a `type` key are ignored. This is why the delivered `conf/default.properties`, with
-  all its keys commented out, defines no connector until you fill it in.
-- **Connector name:** the `name` key of the file, else the file name without `.properties` (`default` for
-  `default.properties`).
+- **Which files:** the `*.properties` files of `conf/` with a `type` key; `smeasy list` shows them. The delivered
+  `conf/default.properties` has all its keys commented out, so it defines no connector until you fill it in. The
+  templates are in `conf/templates/`.
+- **Name:** the file name without `.properties`; a `name` key is ignored on the command line.
+- **Order:** only the action comes first; `-config`, the other options and the arguments follow in any order
+  (`smeasy -config pdi info` is accepted too).
 - **Distribution folder:** the launchers of `bin/` pass it to Java (`-Dsmeasy.home`). `smeasy-cli.jar` uses the folder
   it is in. A `smeasy.run` copied elsewhere (for example to `/usr/local/bin`) uses the `conf/` folder one level above
   it, and without one `~/.config/smeasy/`.
 
-For example, `conf/servicenow-dev.properties`:
+For example, `conf/pdi.properties`:
 
 ```properties
 type      = snow
-name      = pdi
 url       = https://<instance>.service-now.com
 username  = ${env:SMEASY_SNOW_USER}
 password  = ${env:SMEASY_SNOW_PASSWORD}
 ```
 
-defines the connector `pdi` (without the `name` key it would be `servicenow-dev`):
-`smeasy -config servicenow-dev info pdi`. Filled in as `conf/default.properties`, the same connector needs no
-`-config` and, being the only one, no connector name either: `smeasy info`. `smeasy list` shows the connectors found.
+defines the connector `pdi`: `smeasy info -config pdi`. Saved as `conf/default.properties`, the same connector is
+used by the commands without `-config`: `smeasy info`.
 
 **Run**, with the launcher or with the single jar:
 ```sh
 bin/smeasy list
-bin/smeasy -config /etc/smeasy info pdi
-java -jar smeasy-cli.jar -config ~/.config/smeasy search pdi incident -Q active=true
+bin/smeasy info -config pdi
+java -jar smeasy-cli.jar search incident -config pdi -Q active=true
 ```
 
 On Linux and macOS, `bin/smeasy.run` is the same command in one executable file. It is a shell script followed by
 `smeasy-cli.jar`, so it can be copied alone, for example to `/usr/local/bin/smeasy`:
 
 ```sh
-bin/smeasy.run -config ~/.config/smeasy info pdi
+bin/smeasy.run info -config pdi
 ```
 
 It looks for Java 17 or later in `JAVA_HOME`, then in a `jre` folder next to it (or one level up), then on the
@@ -123,7 +121,7 @@ It looks for Java 17 or later in `JAVA_HOME`, then in a `jre` folder next to it 
 On Windows, `bin\smeasy.exe` takes the same arguments:
 
 ```bat
-bin\smeasy.exe -config %USERPROFILE%\.config\smeasy info pdi
+bin\smeasy.exe info -config pdi
 ```
 
 - **Java:** the exe looks for Java 17 or later in `JAVA_HOME`, then in a `jre` folder next to the exe or one
@@ -151,7 +149,7 @@ The commands are described in [SHELL.md](SHELL.md).
 Copy `conf/karaf/smeasy-<version>.kar` to the Karaf host and install it from the Karaf console:
 
 ```
-karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.0.2.kar
+karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.0.3.kar
 karaf@root()> feature:list | grep smeasy
 ```
 
@@ -180,7 +178,8 @@ to Karaf.
 
 ### 4.2 Configure the connectors
 
-Create one file per connector in `etc/`, named `org.smeasy.<type>-<name>.cfg`, with the keys of section 1:
+Create one file per connector in `etc/`, named `org.smeasy.<type>-<name>.cfg`, with the keys of section 1 and the
+`name` key (required in Karaf; uncomment it in the templates):
 
 ```
 etc/org.smeasy.snow-pdi.cfg
@@ -198,7 +197,7 @@ Check:
 ```
 karaf@root()> service:list org.smeasy.core.api.Connector
 karaf@root()> smeasy:list                      (with smeasy-shell)
-karaf@root()> smeasy:info pdi
+karaf@root()> smeasy:info -config pdi
 ```
 
 ### 4.3 Use the connectors from your bundles
@@ -260,7 +259,7 @@ installed.
 |---|---|
 | `No connector provider available for type 'x'` | the adapter jar is not on the class path / its feature is not installed |
 | no `Connector` service in Karaf | file name not `org.smeasy.<type>-<name>.cfg`, `type` different from the file name, or an error in the Karaf log |
-| `Unknown connector 'x'` (shell) | the connector name is the `name` key, else the file name; check with `smeasy list` |
+| `Unknown connector 'x'` (shell) | the connector name is the file name (`x` = `conf/x.properties`); check with `smeasy list` |
 | `needs the AR Java API of BMC` | BMC jars missing (see sections 3 and 4.4) |
 | `Expressions need Apache JEXL` | `libs/optional` not on the class path (command line) or `smeasy-shell` not installed (Karaf) |
 | `Excel files need Apache POI` | `libs/optional` not on the class path; in Karaf use csv, xml or json |

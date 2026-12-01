@@ -3,7 +3,7 @@
 SMEasy (Service Management Easy) is a Java library that gives one programming model for Service Management
 platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. 
 
-Current release is 1.0.2.
+Current release is 1.0.3.
 
 ## Origins
 

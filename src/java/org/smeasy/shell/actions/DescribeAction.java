@@ -44,17 +44,17 @@ public final class DescribeAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "describe [<conn>] <item>\n"
+		return "describe <item> [-config <conn>]\n"
 				+ "  Lists name, label, type, native type, size, mandatory, read-only and number of options of every attribute.\n"
 				+ "Examples: describe incident              (default connector)\n"
-				+ "          describe pdi incident";
+				+ "          describe incident -config pdi";
 	}
 
 	@Override
 	public ShellResult run(ShellOptions options, ShellContext context)
 	{
-		String item = required(options, context, 1, "item");
-		ItemType type = context.connector(required(options, context, 0, "conn")).describe(item);
+		String item = required(options, context, 0, "item");
+		ItemType type = ActionUtility.connector(options, context).describe(item);
 
 		List<List<String>> rows = new ArrayList<>();
 		for (AttributeDefinition definition : type.attributes())

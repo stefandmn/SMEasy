@@ -1,5 +1,18 @@
+1.0.3
+=====
+3. Shell options: after the action, arguments and options in any order (flags such as -details, -total, -header
+   take no value); the connector templates of the distribution moved to conf/templates
+2. Shell connector given with -config <conn> only, for every action (job and flow files: key config): on the
+   command line conf/<conn>.properties or a path, without it conf/default.properties; -conn removed, the connector
+   is no longer a positional argument ("count pdi incident" fails with "Too many arguments")
+1. Command line: the connector name is the name of its file (pdi.properties = pdi, default.properties = default),
+   the one given to <conn>, -conn and -config; the "name" key is ignored there and commented out in the templates
+   (still needed by Java ConfigMapper and Karaf)
+
 1.0.2
 =====
+21. ServiceNow info: xmlstats.do is read until the build and database values only (the instance writes the JVM
+    section about a minute later): info ~20 s instead of ~70 s on a PDI; info.xmlstats = false skips it
 20. Shell connector, one way for every action: [<conn>] first or -conn anywhere; on the command
     line <conn> may be a connector file (info demo = conf/demo.properties, or a path); left out,
     the default connector (named "default", else the only one, e.g. conf/default.properties);

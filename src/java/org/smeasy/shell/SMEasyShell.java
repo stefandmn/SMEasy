@@ -17,6 +17,7 @@ import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.SMEasy;
 import org.smeasy.core.api.config.ConfigMapper;
 import org.smeasy.core.api.exception.SMEasyException;
+import org.smeasy.core.spi.SecretResolver;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -37,20 +38,15 @@ import java.util.Properties;
 /**
  * The SMEasy shell on the command line, without Karaf:
  * <pre>
- * smeasy [-config &lt;dir|file&gt; ...] &lt;action&gt; [arguments] [options]
+ * smeasy &lt;action&gt; [arguments] [-config &lt;conn&gt;] [options]     (or: smeasy -config &lt;conn&gt; &lt;action&gt; ...)
  * java -cp "libs/*:libs/optional/*" org.smeasy.shell.SMEasyShell list
  * </pre>
- * Connectors come from connector properties files (the format of {@link ConfigMapper}, with a <code>type</code>
- * key); the connector name is the <code>name</code> key, else the file name. A connector argument that is not a
- * known name is taken as a connector file: <code>info demo</code> reads <code>conf/demo.properties</code>,
- * <code>info /etc/smeasy/pdi.properties</code> that file. <code>-config</code> may stand anywhere on the line:
- * <ul>
- * <li>without <code>-config</code>: <code>conf/default.properties</code> of the SMEasy home, else every file of
- * <code>~/.config/smeasy</code>;</li>
- * <li><code>-config &lt;name&gt;</code> (no path): <code>conf/&lt;name&gt;</code> or
- * <code>conf/&lt;name&gt;.properties</code> of the SMEasy home, else the file or folder of that name;</li>
- * <li><code>-config &lt;path&gt;</code>: that file, or every <code>*.properties</code> file of that folder.</li>
- * </ul>
+ * Connectors are the connector properties files (the format of {@link ConfigMapper}, with a <code>type</code> key)
+ * of the configuration folder: <code>conf</code> of the SMEasy home, else <code>~/.config/smeasy</code>. A connector
+ * is named after its file (<code>pdi.properties</code> = <code>pdi</code>; a <code>name</code> key is not used).
+ * <code>-config</code> takes such a name, or the path of a connector file elsewhere; without it the default connector
+ * is used: <code>default.properties</code>, else the only connector of the folder.
+ * <p>
  * The SMEasy home is the system property <code>smeasy.home</code> (set by the launchers), else the folder of the
  * running jar (its parent when the jar is in <code>bin</code> or <code>libs</code>). Connectors are created on first
  * use and closed at the end. Exit code: 0 done, 1 error, 2 wrong usage.
@@ -60,15 +56,14 @@ public final class SMEasyShell
 	/** Folder of the configuration files in the SMEasy home */
 	public static final String CONF = "conf";
 
-	/** Configuration file used when no <code>-config</code> is given */
+	/** Connector file used when a command gives no <code>-config</code> */
 	public static final String DEFAULT_CONFIG = "default.properties";
 
 	/** Help of the command line, printed after the list of the actions */
-	static final String HELP = "Command line: smeasy <action> [<conn>] ... [-config <name|file|folder> ...]\n"
-			+ "  <conn> may be a connector file: info demo = conf/demo.properties; info /etc/smeasy/pdi.properties.\n"
-			+ "  Without <conn>: the connector of conf/default.properties (else of ~/.config/smeasy/*.properties).\n"
-			+ "  -config (anywhere on the line) loads more connector files: a name of conf/, a file or a folder;\n"
-			+ "  their connectors are then known by the \"name\" key of each file, else the file name.";
+	static final String HELP = "Command line: smeasy <action> [arguments] [-config <conn>] [options]\n"
+			+ "  Connectors: the files of conf/ (else ~/.config/smeasy), named after the file: conf/pdi.properties = pdi.\n"
+			+ "  -config pdi uses conf/pdi.properties; -config /path/x.properties a file elsewhere.\n"
+			+ "  Without -config: conf/default.properties, else the only connector of conf/.";
 
 	private final Map<String, Path> files = new LinkedHashMap<>();
 	private final Map<String, Connector> connectors = new LinkedHashMap<>();
@@ -96,33 +91,21 @@ public final class SMEasyShell
 	{
 		SMEasyShell main = new SMEasyShell();
 		List<String> tokens = new ArrayList<>(args);
-		List<Path> configs = new ArrayList<>();
+		Path folder = folder();
+		main.conf = folder;
 
-		Path conf = conf();
-		main.conf = conf;
-
-		// -config may stand anywhere on the line: before or after the action
-		for (int i = 0; i + 1 < tokens.size(); )
+		// "smeasy -config pdi info" = "smeasy info -config pdi": the connector may also come before the action
+		if (tokens.size() > 2 && tokens.get(0).equals("-config"))
 		{
-			if (tokens.get(i).equals("-config"))
-			{
-				configs.add(config(conf, tokens.get(i + 1)));
-				tokens.remove(i + 1);
-				tokens.remove(i);
-			}
-			else i++;
-		}
-
-		if (configs.isEmpty())
-		{
-			if (conf != null && Files.isRegularFile(conf.resolve(DEFAULT_CONFIG))) configs.add(conf.resolve(DEFAULT_CONFIG));
-			else configs.add(Paths.get(System.getProperty("user.home"), ".config", "smeasy"));
+			List<String> moved = new ArrayList<>(tokens.subList(2, tokens.size()));
+			moved.addAll(tokens.subList(0, 2));
+			tokens = moved;
 		}
 		if (tokens.isEmpty()) tokens = Arrays.asList("help");
 
 		try
 		{
-			for (Path config : configs) main.detect(config);
+			main.detect(folder);
 
 			Shell shell = new Shell();
 			ShellContext context = new ShellContext(shell, main::connect, main.files::keySet, out, Paths.get("").toAbsolutePath());
@@ -144,6 +127,17 @@ public final class SMEasyShell
 		{
 			main.close();
 		}
+	}
+
+	/**
+	 * Configuration folder: <code>conf</code> of the SMEasy home when it exists, else <code>~/.config/smeasy</code>.
+	 *
+	 * @return folder of the connector files
+	 */
+	static Path folder()
+	{
+		Path conf = conf();
+		return conf != null && Files.isDirectory(conf) ? conf : Paths.get(System.getProperty("user.home"), ".config", "smeasy");
 	}
 
 	/**
@@ -177,8 +171,8 @@ public final class SMEasyShell
 	}
 
 	/**
-	 * Configuration given with <code>-config</code>: a name without path is looked up in the configuration folder
-	 * first (as given, then with <code>.properties</code>).
+	 * Connector file of a <code>-config</code> value: a name without path is looked up in the configuration folder (as
+	 * given, then with <code>.properties</code>), else the value is a path.
 	 *
 	 * @param conf  configuration folder, or <code>null</code>
 	 * @param value option value
@@ -233,6 +227,16 @@ public final class SMEasyShell
 		return properties;
 	}
 
+	/**
+	 * Name of the connector of a file: the file name without <code>.properties</code> (a <code>name</code> key of
+	 * the file is not used on the command line).
+	 */
+	static String name(Path file)
+	{
+		String base = file.getFileName().toString();
+		return base.endsWith(".properties") ? base.substring(0, base.length() - ".properties".length()) : base;
+	}
+
 	private static boolean hasType(Path file)
 	{
 		return load(file).getProperty("type") != null;
@@ -244,9 +248,7 @@ public final class SMEasyShell
 
 		if (properties.getProperty("type") == null) return;
 
-		String base = file.getFileName().toString();
-
-		files.put(properties.getProperty("name", base.substring(0, base.length() - ".properties".length())).trim(), file);
+		files.put(name(file), file);
 	}
 
 	private Connector connect(String name)
@@ -263,7 +265,10 @@ public final class SMEasyShell
 		}
 		if (file == null) return null;
 
-		connector = SMEasy.connect(ConfigMapper.fromProperties(file));
+		Properties properties = load(file);
+		properties.setProperty("name", name(file));
+
+		connector = SMEasy.connect(ConfigMapper.fromProperties(properties, SecretResolver.defaults()));
 		connectors.put(name, connector);
 
 		return connector;
