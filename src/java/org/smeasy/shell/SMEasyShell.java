@@ -18,6 +18,7 @@ import org.smeasy.core.api.SMEasy;
 import org.smeasy.core.api.config.ConfigMapper;
 import org.smeasy.core.api.exception.SMEasyException;
 import org.smeasy.core.spi.SecretResolver;
+import org.smeasy.shell.sources.JdbcReader;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -30,10 +31,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * The SMEasy shell on the command line, without Karaf:
@@ -59,13 +62,27 @@ public final class SMEasyShell
 	/** Connector file used when a command gives no <code>-config</code> */
 	public static final String DEFAULT_CONFIG = "default.properties";
 
+	/** Types of the data source files (read by <code>import -source</code>), not connectors */
+	static final Set<String> SOURCE_TYPES = Collections.singleton(JdbcReader.TYPE);
+
+	/** Folder of the JDBC drivers in the SMEasy home */
+	static final String DRIVERS = "libs/jdbc";
+
+	/** Folder of the import states in the configuration folder */
+	static final String STATES = "state";
+
+	/** Time given to a command to stop after Ctrl-C / SIGTERM, in milliseconds */
+	static final long STOP_WAIT = 30000;
+
 	/** Help of the command line, printed after the list of the actions */
 	static final String HELP = "Command line: smeasy <action> [arguments] [-config <conn>] [options]\n"
 			+ "  Connectors: the files of conf/ (else ~/.config/smeasy), named after the file: conf/pdi.properties = pdi.\n"
 			+ "  -config pdi uses conf/pdi.properties; -config /path/x.properties a file elsewhere.\n"
-			+ "  Without -config: conf/default.properties, else the only connector of conf/.";
+			+ "  Without -config: conf/default.properties, else the only connector of conf/.\n"
+			+ "  Data sources (import -source <name>): files of conf/ with type = jdbc; drivers in libs/jdbc.";
 
 	private final Map<String, Path> files = new LinkedHashMap<>();
+	private final Map<String, Path> sources = new LinkedHashMap<>();
 	private final Map<String, Connector> connectors = new LinkedHashMap<>();
 	private Path conf;
 
@@ -76,7 +93,32 @@ public final class SMEasyShell
 	 */
 	public static void main(String[] args)
 	{
-		System.exit(run(Arrays.asList(args), System.out, System.err));
+		// Ctrl-C / SIGTERM: interrupt the command and let it stop cleanly (e.g. import -watch keeps its position)
+		Thread command = Thread.currentThread();
+		Thread stop = new Thread(() -> {
+			command.interrupt();
+			try
+			{
+				command.join(STOP_WAIT);
+			}
+			catch (InterruptedException e)
+			{
+				Thread.currentThread().interrupt();
+			}
+		}, "smeasy-stop");
+		Runtime.getRuntime().addShutdownHook(stop);
+
+		int code = run(Arrays.asList(args), System.out, System.err);
+		try
+		{
+			Runtime.getRuntime().removeShutdownHook(stop);
+		}
+		catch (IllegalStateException e)
+		{
+			// stopping (Ctrl-C / SIGTERM): the JVM ends after the stop hook
+			return;
+		}
+		System.exit(code);
 	}
 
 	/**
@@ -108,7 +150,7 @@ public final class SMEasyShell
 			main.detect(folder);
 
 			Shell shell = new Shell();
-			ShellContext context = new ShellContext(shell, main::connect, main.files::keySet, out, Paths.get("").toAbsolutePath());
+			ShellContext context = new ShellContext(shell, main::connect, main.files::keySet, main::source, main.sources::keySet, out, Paths.get("").toAbsolutePath());
 			shell.run(context, tokens);
 			if (tokens.size() == 1 && tokens.get(0).equals("help")) out.println(HELP);
 			if (tokens.get(0).equals("list") && main.files.isEmpty())
@@ -242,18 +284,49 @@ public final class SMEasyShell
 		return base.endsWith(".properties") ? base.substring(0, base.length() - ".properties".length()) : base;
 	}
 
-	private static boolean hasType(Path file)
+	private static boolean hasType(Path file, boolean source)
 	{
-		return load(file).getProperty("type") != null;
+		String type = load(file).getProperty("type");
+		return type != null && SOURCE_TYPES.contains(type.trim()) == source;
 	}
 
 	private void register(Path file)
 	{
+		String type = load(file).getProperty("type");
+
+		if (type == null) return;
+
+		if (SOURCE_TYPES.contains(type.trim())) sources.put(name(file), file);
+		else files.put(name(file), file);
+	}
+
+	/**
+	 * Definition of a data source: a known source, else a source file (<code>conf/&lt;name&gt;[.properties]</code> or a
+	 * path). Secret references are resolved; <code>name</code> is the file name, <code>driver.path</code> defaults to
+	 * <code>libs/jdbc</code> of the SMEasy home and <code>state.path</code> to <code>conf/state</code>.
+	 */
+	private Map<String, String> source(String name)
+	{
+		Path file = sources.get(name);
+		if (file == null)
+		{
+			Path candidate = config(conf, name);
+			if (Files.isRegularFile(candidate) && hasType(candidate, true)) file = candidate;
+		}
+		if (file == null) return null;
+
 		Properties properties = load(file);
+		SecretResolver resolver = SecretResolver.defaults();
+		Map<String, String> definition = new LinkedHashMap<>();
 
-		if (properties.getProperty("type") == null) return;
+		for (String key : properties.stringPropertyNames()) definition.put(key, resolver.resolve(properties.getProperty(key).trim()));
+		definition.put("name", name(file));
 
-		files.put(name(file), file);
+		Path home = conf();
+		if (home != null && home.getParent() != null) definition.putIfAbsent("driver.path", home.getParent().resolve(DRIVERS).toString());
+		if (conf != null) definition.putIfAbsent("state.path", conf.resolve(STATES).toString());
+
+		return definition;
 	}
 
 	private Connector connect(String name)
@@ -266,7 +339,7 @@ public final class SMEasyShell
 		if (file == null)
 		{
 			Path candidate = config(conf, name);
-			if (Files.isRegularFile(candidate) && hasType(candidate)) file = candidate;
+			if (Files.isRegularFile(candidate) && hasType(candidate, false)) file = candidate;
 		}
 		if (file == null) return null;
 

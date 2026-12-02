@@ -46,6 +46,18 @@ public interface SourceReader extends AutoCloseable
 	 */
 	int row();
 
+	/**
+	 * Confirm that every row returned so far has been processed: a reader with a position (e.g. the state of a
+	 * {@link JdbcReader}) saves it, so that the next run starts after these rows. Called by <code>import</code> after
+	 * each batch and at the end; files have no position (nothing to do).
+	 *
+	 * @throws IOException if the position cannot be saved
+	 */
+	default void commit() throws IOException
+	{
+		// files have no position
+	}
+
 	@Override
 	void close() throws IOException;
 }

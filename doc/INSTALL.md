@@ -8,10 +8,12 @@ smeasy/
 │                       smeasy.run                       Linux / macOS executable, one file
 │                       smeasy.exe                       Windows console executable, one file
 ├── conf/               default.properties               default connector of the command line
-│                       smeasy-snow.properties, ...      connector templates
+│   ├── templates/      smeasy-snow.properties, ...      connector templates, smeasy-jdbc.properties (data source)
+│   ├── state/          <job>.properties                 positions of the database imports (created when used)
 │   └── karaf/          features.xml, smeasy-<v>.kar     Karaf delivery
 ├── libs/               smeasy-*.jar, jackson-*, slf4j-api
-│   └── optional/       JEXL, Apache POI, slf4j-simple, log4j-to-slf4j (shell only)
+│   ├── optional/       JEXL, Apache POI, slf4j-simple, log4j-to-slf4j (shell only)
+│   └── jdbc/           JDBC drivers of the data sources: Oracle, SQL Server, PostgreSQL, MySQL (add others)
 ├── smeasy-cli.jar      the command line in one jar (java -jar)
 ├── docs/               INSTALL.pdf, SHELL.pdf, SOLUTION.pdf, api/ (javadoc)
 ├── LICENSE.txt, THIRD-PARTY.txt, README.md, changelog.txt
@@ -20,8 +22,10 @@ smeasy/
 Requirements:
 - Java 17 or later.
 - For Karaf: Apache Karaf 4.4.x. The features were verified and fully tested on Karaf 4.4.6.
-- For the `remedy` adapter: the AR Java API of BMC (`arapi*.jar`) and log4j 1.2, which are not part of SMEasy,
-  you need to add them by yourself from your AR distribution.
+- For the `remedy` adapter: the AR Java API of BMC (`arapi*.jar`) and log4j 1.2. The distribution includes them in
+  `libs/remedy` **for testing and demonstration purposes only** (proprietary BMC software, not a release
+  distribution, not covered by the SMEasy license); for any other use, replace them with the jars of your own
+  licensed AR System installation.
 
 ## 1. Connector configuration
 
@@ -138,11 +142,25 @@ bin\smeasy.exe info -config pdi
 - **JVM options:** pass them in `SMEASY_OPTS`, for example `-Dorg.slf4j.simpleLogger.defaultLogLevel=debug` for
   debug logging.
 - **Remedy:**
-  - with `bin/smeasy`: copy the BMC jars to `libs/remedy/`;
-  - with `smeasy-cli.jar`: put them next to the jar as `remedy/arapi.jar` and `remedy/log4j.jar`. A jar built
-    locally with the BMC jars in `libs/remedy` already contains them, for testing purposes only. Such a jar must not
-    be published: see the `Notice` line of its manifest.
+  - the BMC jars are in `libs/remedy/` (used by `bin/smeasy`) and inside `smeasy-cli.jar`, `smeasy.exe` and
+    `smeasy.run`, for testing and demo purposes only (see the `Notice` line of the jar manifest);
+  - to use your own: replace the jars of `libs/remedy/`; for a `smeasy-cli.jar` without them, put them next to the
+    jar as `remedy/arapi.jar` and `remedy/log4j.jar`.
 - **Exit codes:** 0 done, 1 error, 2 wrong usage, so the commands can run in scripts and schedulers.
+
+**Data sources (databases):** `import -source <name>` reads rows directly from a database, e.g. the tables of
+Oracle GoldenGate or the staging tables of IBM DataStage. A source is a file of `conf/` like a connector, with
+`type = jdbc` (template `conf/templates/smeasy-jdbc.properties`). The drivers of Oracle, SQL Server, PostgreSQL
+and MySQL are in `libs/jdbc/`; the driver of another database (e.g. IBM DB2) goes there too. `smeasy list` shows the connectors and the sources. Usage and examples: `SHELL.md`, "Sources of
+`import`".
+
+```properties
+# conf/oradb.properties  (chmod 600): the source oradb
+type     = jdbc
+url      = jdbc:oracle:thin:@//dbhost:1521/HRPROD
+username = ${env:ORADB_USER}
+password = ${env:ORADB_PASSWORD}
+```
 
 The commands are described in [SHELL.md](SHELL.md).
 

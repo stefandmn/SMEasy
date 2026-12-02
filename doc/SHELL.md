@@ -1,10 +1,12 @@
 # SMEasy Shell (`smeasy-shell`)
 
-Data commands on any connector (`snow`, `helix`, `remedy`). The same actions run from the Karaf console, from the
-command line (no Karaf) and from job files. The logic is plain Java on top of `Connector` (`org.smeasy.shell`);
-Karaf and the command line are thin wrappers.
+Data commands have been designed to run over any implemented connector (`snow`, `helix`, `remedy`), 
+and to be able to be executed in the Karaf console or in the command line (in the standalone runtime), 
+or using predefined job files.
 
-The commands continue the data actions of [AREasy](https://github.com/stefandmn/AREasy) (`formdata`, `filewrapper`, `dataexport`) on every SMEasy connector.
+The commands provides a simplified view but more robust and divers implementation of the data actions 
+from [AREasy](https://github.com/stefandmn/AREasy) (`formdata`, `filewrapper`, `dataexport`, `dataimport`), 
+using all SMEasy connectors and all available data sources.
 
 ## Running
 
@@ -14,7 +16,7 @@ The commands continue the data actions of [AREasy](https://github.com/stefandmn/
 | One file | `bin/smeasy.run ...` (Linux, macOS), `bin\smeasy.exe ...` (Windows) | as the command line; `smeasy-cli.jar` inside |
 | Command line | `bin/smeasy <action> ... [-config <conn>]` (or `bin\smeasy.cmd`) | the connector files (`type` key) of `conf/` (else `~/.config/smeasy`), named after the file: `-config pdi` = `conf/pdi.properties`; without `-config`, `conf/default.properties` |
 | Karaf | `feature:install smeasy-shell`, then `smeasy:<action> ...` | `Connector` services of `smeasy-osgi` (`etc/org.smeasy.<type>-<name>.cfg`), by `name` |
-| Java | `new Shell().run(context, "data", ShellOptions.parse(...))` | any `Function<String, Connector>` |
+| Java API | `new Shell().run(context, "data", ShellOptions.parse(...))` | any `Function<String, Connector>` |
 
 Command line class path: `libs/*`, `libs/optional/*` (JEXL, Apache POI, slf4j-simple, log4j-to-slf4j) and `libs/remedy/*` (BMC
 jars, if the `remedy` adapter is used). `SMEASY_OPTS` passes JVM options. Exit code 0 done, 1 error, 2 wrong usage.
@@ -44,43 +46,254 @@ Every action below except `list`, `run` and `flow` takes `-config <conn>` (the c
 
 | Action | Purpose |
 |---|---|
-| `list` | known connectors |
+| `list` | known connectors and data sources |
 | `info [-details]` | product, version, build, database of the instance (ServiceNow: system properties and `xmlstats.do`; AR System: server information) |
 | `describe <item>` | attributes of an item type |
 | `read <item> <id>` | one item (`-select`, `-attachments`) |
 | `search <item>` | page of items as a table (`-q`/`-Q`, `-select`, `-sort a,-b`, `-limit`, `-offset`, `-total`) |
 | `count <item>` | number of matches |
 | `data -item -op ...` | create / update / delete / merge (migrate) / validate, cursor (`-call`), migration (`-source`) |
-| `import -file -call ...` | nested action per row of a file, URL or connector API (csv / tsv / txt / xml / json / xls / xlsx) |
+| `import -file \| -source -call ...` | nested action per row of a file, URL, connector API (csv / tsv / txt / xml / json / xls / xlsx) or database (`-source`) |
 | `export <item> -file` | matches to csv / tsv / json / xlsx |
 | `attachment <item> <id>` | list, `-get <name> -file`, `-add <path>`, `-remove <name>` |
 | `run <job.properties> ...` | job files (below) |
 | `flow -steps a,b ...` | several actions in sequence, each step using the results of the previous ones (below) |
 
-## Sources and formats
+## Sources of data `import`
 
-`import -file` reads from:
-- a local file: `-file users.csv`;
-- a URL: `-file https://host/export/assets.xml`, an anonymous GET that follows redirects;
-- an API of a connector: `-file pdi:/api/now/table/incident?sysparm_query=active%3Dtrue`. The GET is made through
-  the connector, so it uses the connector's authentication, TLS and retry. Any HTTP connector works (`snow`, `helix`).
+`import` reads rows from a source and runs a nested action for every row (usually `data`, which writes the row
+into a connector). The row is the variable `F`. Five kinds of sources:
 
-Formats: `csv`, `txt`, `tsv` (read and write), `xml` (read), `json` (read and write), `xls` (read), `xlsx` (read
-and write). The type comes from `-type`, else from the extension of the name, else from the content type of the
-response (`-file pdi:/api/now/table/incident` is read as JSON).
+| Source | Option | Configuration | Typical use |
+|---|---|---|---|
+| Local file | `-file users.csv` | none | Excel or CSV lists, exports of other tools |
+| URL | `-file https://host/x.json` | none (anonymous GET) | files published by a web server |
+| Connector API | `-file pdi:/api/now/table/...` | the connector (`conf/pdi.properties`) | data of a ServiceNow / AR instance through its REST API |
+| Database | `-source oradb -sql "..."` | a source file `conf/oradb.properties` (`type = jdbc`) and the driver jar in `libs/jdbc` | Oracle GoldenGate targets, IBM DataStage staging tables, any JDBC database, read live |
+| Another connector | `data -source test` (not `import`) | the connector (`conf/test.properties`) | migration between instances, record to record |
 
-How JSON is read:
-- **Which array:** the records are the elements of an array, either the document itself, the array at
-  `-path a.b`, or else the first array of the root object (`result` of the ServiceNow Table API, `entries` of the
-  AR REST API).
-- **Nested values:** nested objects become dotted columns (`${F.assigned_to.value}`, `${F.values.Short Description}`),
-  and arrays stay as JSON text.
-- **Header:** all the names, in order of appearance. The document is read in memory.
+Every row of every source gives the same variables: `${F.Name}` (column by name), `${A}` / `${1}` (column by letter
+or number). The options of the nested action are the same whatever the source: `-call data -config pdi -item ...
+-op merge -match ... -D attr=${F.col}`. So a mapping written for a CSV file works unchanged on a database.
 
-A new format implements `org.smeasy.shell.sources.SourceFormat`, usually with a reader extending
+Options of every source:
+
+| Option | Meaning |
+|---|---|
+| `-call <action>` | nested action per row (required); its options unprefixed or as `call.<option>` |
+| `-when <jexl>` | condition on the row, e.g. `F.STATUS == 'A'` |
+| `-limit <n>` | rows to process |
+| `-force` | continue after an error (the error is printed, the row counted as failed) |
+| `-sleep <ms>` | pause between rows |
+| `-batch <n>` | rows between two saves of the position (database with `-state`; default 500) |
+| `-watch <s>` | read the source again every s seconds until stopped (Ctrl-C, SIGTERM); a summary per cycle with rows |
+
+### Files, URLs and connector APIs (`-file`)
+
+| Option | Meaning |
+|---|---|
+| `-file <location>` | a local file (`users.csv`, `~/data/a.xlsx`), a URL (`https://...`), or `<conn>:/path?query` |
+| `-type <type>` | `csv`, `txt`, `tsv`, `xml`, `json`, `xls`, `xlsx`; default: extension of the name, else content type of the response |
+| `-header` | the first row holds the column names (`${F.Name}`); XML and JSON always have names |
+| `-separator <c>` | separator of text files (`,` for csv / txt, tab for tsv; `-separator ';'`, `-separator tab`) |
+| `-charset <name>` | charset of text files (default UTF-8; a byte order mark is ignored) |
+| `-sheet <name\|n>` | Excel sheet (default the first) |
+| `-path <a.b>` | JSON: dotted path of the record array |
+| `-skip <n>` | skip the first n data rows |
+
+- **URL:** an anonymous GET that follows redirects (60 s timeout). For a protected API use a connector API instead.
+- **Connector API:** the GET is made through the connector, with its authentication, TLS and retry; any HTTP
+  connector (`snow`, `helix`). The response is read as JSON.
+
+Formats:
+- **CSV / TXT / TSV** (RFC 4180): quoted fields may hold separators, line breaks and doubled quotes; read and write.
+- **Excel** `xls`, `xlsx` (Apache POI, `libs/optional`; not in Karaf): cell texts as Excel shows them; empty rows
+  are ignored.
+- **XML** (read): every child element of the root is a row; its attributes and the texts of its child elements are
+  the columns (`<row id="1"><name>Printer</name></row>` gives `${F.id}`, `${F.name}`). The first row gives the
+  header. DTDs and external entities are not processed.
+- **JSON** (read and write):
+  - **Which array:** the records are the elements of an array, either the document itself, the array at
+    `-path a.b`, or else the first array of the root object (`result` of the ServiceNow Table API, `entries` of the
+    AR REST API).
+  - **Nested values:** nested objects become dotted columns (`${F.assigned_to.value}`,
+    `${F.values.Short Description}`), and arrays stay as JSON text.
+  - **Header:** all the names, in order of appearance. The document is read in memory.
+
+```sh
+# CSV with a header, separator ';'
+smeasy import -file users.csv -header -separator ';' -call data -config pdi -item sys_user -op merge -match user_name \
+       -D 'user_name=${F.login}' -D 'email=${F.mail}' -force -errorsout users-errors.txt
+
+# Excel, second sheet, columns by letter, only the rows with a value in column C
+smeasy import -file assets.xlsx -sheet 2 -skip 1 -when "F.C != ''" -call data -config pdi -item alm_hardware -op merge \
+       -match serial_number -D 'serial_number=${C}' -D 'display_name=${A}'
+
+# XML published by a web server
+smeasy import -file https://inventory.example.com/export/rooms.xml -call data -config pdi -item cmn_location \
+       -op merge -match name -D 'name=${F.name}' -D 'street=${F.address}'
+
+# JSON of another API of the same instance: the open incidents, a task for each
+smeasy import -file 'pdi:/api/now/table/incident?sysparm_query=active%3Dtrue&sysparm_fields=sys_id,number' \
+       -call data -config pdi -item incident_task -op create -D 'incident=${F.sys_id}' -D 'short_description=Check ${F.number}'
+```
+
+### Databases (`-source`, type `jdbc`)
+
+Rows are read live from the database by a query: no export, no intermediate file. Use it for the tables replicated
+by Oracle GoldenGate, the staging tables written by IBM DataStage, or any table reachable over JDBC.
+
+**1. Define the source.** A file in `conf/`, like a connector; the name is the file name. Template:
+`conf/templates/smeasy-jdbc.properties`.
+
+```properties
+# conf/oradb.properties  (chmod 600)
+type       = jdbc
+url        = jdbc:oracle:thin:@//dbhost:1521/HRPROD
+username   = ${env:ORADB_USER}
+password   = ${env:ORADB_PASSWORD}
+# optional
+fetch.size = 1000
+timezone   = Europe/Bucharest
+```
+
+| Key | Meaning |
+|---|---|
+| `type` | `jdbc` (required) |
+| `url` | JDBC URL: Oracle `jdbc:oracle:thin:@//<host>:1521/<service>`, SQL Server `jdbc:sqlserver://<host>:1433;databaseName=<db>`, PostgreSQL `jdbc:postgresql://<host>:5432/<db>`, MySQL `jdbc:mysql://<host>:3306/<db>`, DB2 `jdbc:db2://<host>:50000/<db>` |
+| `username`, `password` | account; use a read-only account and `${env:...}` / `${sys:...}` references |
+| `fetch.size` | rows per round trip (default 1000) |
+| `timeout` | query timeout in seconds (default none) |
+| `read.only` | open the connection read-only (default `true`) |
+| `timezone` | zone of the dates stored without zone (default the zone of the JVM) |
+| `driver.path` | folder of the driver jars (default `libs/jdbc` of the distribution) |
+| `driver` | driver class, only for old drivers that do not register themselves |
+| `state.path` | folder of the states (default `conf/state`) |
+| `property.<key>` | a property given to the driver |
+
+**2. The driver.** `libs/jdbc` of the distribution holds the drivers of Oracle (`ojdbc11`), SQL Server
+(`mssql-jdbc`), PostgreSQL and MySQL (`mysql-connector-j`), each under its own license (`THIRD-PARTY.txt`). For
+another database copy its driver jar there (e.g. IBM DB2 `jcc-*.jar`, not delivered because of its license).
+`list` shows the sources with their type.
+
+**3. Read.**
+
+| Option | Meaning |
+|---|---|
+| `-source <name>` | the source: a name of `conf/`, or the path of a source file |
+| `-sql <query>` | the query; named parameters `:name` are bound, never concatenated |
+| `-table <t>` `-where <cond>` | short form: `SELECT * FROM t WHERE cond` |
+| `-state <job>` | keep the position between runs in `conf/state/<job>.properties` (or a file path) |
+| `-state.column <c>` | the column giving the position; bound as `:c` (case does not matter) |
+| `-state.start <v>` | position of the first run, e.g. `0` or `1970-01-01 00:00:00` |
+| `-window <n>` | run the query again from the last position every n rows, so that no cursor stays open for hours |
+
+- **Columns:** `${F.<label>}`, with the labels the database gives (Oracle: upper case, unless quoted aliases).
+  Shape the data in the query: aliases, `LOWER(...)`, `CASE`, joins.
+- **Values:** texts for the connector. Timestamps are converted to UTC as `yyyy-MM-dd HH:mm:ss` (the internal format of
+  ServiceNow), dates are `yyyy-MM-dd`, numbers have no exponent or trailing zeros, booleans are `true` / `false`,
+  binary values are Base64, `NULL` is no value.
+- **Parameters:** `:name` is the position of `-state.column`, else a variable of the shell, e.g. of a flow (the
+  options of the flow, `<step>.set.<var>`): `WHERE DEPT = :dept` with `dept = IT` in the flow file.
+- **Position:** the value of the state column of the last processed row is saved after every `-batch` rows and at
+  the end, in a properties file written atomically. The next run binds it, so it reads only what came after.
+  Delivery is at-least-once: after a failure the rows of the last batch are read again, and `-op merge` on a key makes
+  that harmless. Without `-force`, an error stops the import before the position of the failed batch is saved.
+- **Windows:** with `-window`, the query must select the rows after the position, ordered by it:
+  `WHERE SEQ > :seq ORDER BY SEQ`. A window that does not move the position is an error.
+- **Live (`-watch <s>`):** the import runs again every s seconds and reads only what came after the position, until
+  it is stopped. Ctrl-C or SIGTERM (a scheduler, `systemd`, `kill`) stops it cleanly: the rows since the last saved
+  position are read again at the next start. Run it as a service of the operating system, one process per job.
+- **Operation from the row:** `-op` is a template: `-op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'` deletes the
+  target record of a delete in the source, `skip` ignores a row.
+- **Volume:** `-match.cache` reads the target records once, so each row costs at most one request (none when
+  nothing changed: unchanged values are not sent).
+
+Reading modes:
+
+| Mode | Query | Deletes in the source |
+|---|---|---|
+| snapshot | `-table HR.EMPLOYEES` with `-op merge` | not seen |
+| delta on a date | `WHERE LAST_UPDATE > :last_update ORDER BY LAST_UPDATE`, `-state.column LAST_UPDATE` | only with a soft-delete flag |
+| change table | `WHERE SEQ > :seq ORDER BY SEQ`, a column `OP_TYPE` (I / U / D) | yes |
+
+A change table is the best contract for live loads: Oracle GoldenGate fills it with Replicat in
+`INSERTALLRECORDS` mode (one row per operation, with the operation type, the commit time and a sequence), IBM
+DataStage writes staging rows with a batch number.
+
+```sh
+# snapshot of a table
+smeasy import -source oradb -table HR.DEPARTMENTS -call data -config pdi -item cmn_department -op merge -match id \
+       -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
+
+# delta: the rows changed since the last run
+smeasy import -source oradb -sql "SELECT * FROM HR.EMPLOYEES WHERE LAST_UPDATE > :last_update ORDER BY LAST_UPDATE" \
+       -state employees -state.column LAST_UPDATE -state.start "1970-01-01 00:00:00" \
+       -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
+
+# change table of GoldenGate, in windows of 5000 rows; a delete in the source deactivates the user
+smeasy import -source oradb -sql "SELECT * FROM HR.CDC_EMPLOYEES WHERE SEQ > :seq ORDER BY SEQ" \
+       -state users -state.column SEQ -state.start 0 -window 5000 -batch 500 \
+       -call data -config pdi -item sys_user -op merge -match user_name -match.cache \
+       -D 'user_name=${F.EMP_LOGIN}' -D 'email=${F.EMAIL}' -D "active=\${= F.OP_TYPE != 'D'}" -force -errorsout users-errors.txt
+
+# live: every 60 seconds, the operation taken from the change table (a delete in the source deletes the CI)
+smeasy import -source oradb -sql "SELECT * FROM CMDB.CDC_SERVERS WHERE SEQ > :seq ORDER BY SEQ" \
+       -state servers -state.column SEQ -state.start 0 -watch 60 \
+       -call data -config pdi -item cmdb_ci_server -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}' \
+       -match name -match.cache -D 'name=${F.HOSTNAME}' -D 'ip_address=${F.IP}' -force -errorsout servers-errors.txt
+```
+
+The same import as a job file (`run users-sync.properties`), with references resolved to ids:
+
+```properties
+action            = import
+source            = oradb
+sql               = SELECT SEQ, OP_TYPE, EMP_LOGIN, FIRST_NAME, LAST_NAME, LOWER(EMAIL) AS EMAIL, DEPT_CODE, MANAGER_LOGIN, STATUS \
+                      FROM HR.CDC_EMPLOYEES WHERE SEQ > :seq ORDER BY SEQ
+state             = users
+state.column      = SEQ
+state.start       = 0
+window            = 5000
+watch             = 60
+call              = data
+config            = pdi
+item              = sys_user
+op                = merge
+match             = user_name
+match.cache       = true
+D.user_name       = ${F.EMP_LOGIN}
+D.first_name      = ${F.FIRST_NAME}
+D.last_name       = ${F.LAST_NAME}
+D.email           = ${F.EMAIL}
+D.active          = ${= F.OP_TYPE != 'D' && F.STATUS == 'A'}
+D.department      = ${= smeasy:lookup('pdi', 'cmn_department', 'id=' + F.DEPT_CODE, '$id')}
+D.manager         = ${= F.MANAGER_LOGIN == null ? null : smeasy:lookup('pdi', 'sys_user', 'user_name=' + F.MANAGER_LOGIN, '$id')}
+force             = true
+errorsout         = users-errors.txt
+```
+
+Notes:
+- With `-file`, `-source` is not read by `import`: it goes to the nested `data` (its source connector).
+- Every `smeasy:lookup` is one request per row; for large loads, shape the keys in the query when possible.
+- In Karaf the database sources are not available yet (planned: the pax-jdbc `DataSource` services of Karaf).
+
+### Another connector (`data -source`)
+
+Not an `import`: `data` reads the records of a source connector and writes them into the target connector,
+record to record, with the same `-D`, `-match` and `-op` options. See [`data` in detail](#data-in-detail).
+
+```sh
+smeasy data -config prod -item incident -source test -Q active=true -match correlation_id \
+       -op merge -keys correlation_id -D 'correlation_id=${S.$id}' -force
+```
+
+### A new format
+
+A new file format implements `org.smeasy.shell.sources.SourceFormat`, usually with a reader extending
 `AbstractReader`, which already handles the header, empty rows, `-skip` and `-limit`. Register it with
 `Sources.register(format)`, or list it in `META-INF/services/org.smeasy.shell.sources.SourceFormat` of a jar on the
-command line class path.
+command line class path. A reader with a position implements `SourceReader.commit()`, called after each batch.
 
 ## Variables and templates
 
@@ -112,15 +325,21 @@ A template made of one placeholder keeps the type of the value (a date stays a d
    record); `-limit`, `-select`, `-identifiedonly`.
 2. **Target record** (`T`): the source record itself (same connector and item), or the one found by
    `-match a,b` (values from `S`, or from `-D` without source) or `-match.q <query>`; more than one match is an
-   error unless `-firstmatch`.
+   error unless `-firstmatch`. With `-match.cache`, the target records are read once per command (per cycle of
+   `import -watch`), with the attributes of `-match`, of `-D` and of `-match.select a,b`, and found in memory:
+   one request per changed record instead of a search per record. The cache follows the records the command creates,
+   updates and deletes; changes made by others during the run are not seen (use it for loads, not when other
+   processes write the same records at the same time).
 3. **Record to write** (`R`): `T`, or a new item; with another source connector/item the source values are copied
    (writable attributes of the target only; `-nocopy` to disable); then the `-D` values and the `-transform` script.
    `-when` false skips the record.
-4. **Operation**: `create` (skipped when `R` exists, unless `-updateifexists`), `update` (only changed values;
-   `-createifnotexist`), `delete`, `merge`/`migrate` (update `R` if it exists, else `connector.merge` on `-keys`, else
+4. **Operation**: `create` (skipped when `R` exists, unless `-updateifexists`), `update` (only changed values: a
+   `-D` value equal to the current one is not sent, a record without changes is not written; `-createifnotexist`),
+   `delete`, `skip` (nothing), `merge`/`migrate` (update `R` if it exists, else `connector.merge` on `-keys`, else
    create), `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` columns). Or `-call <action>`:
    a nested action per source record (cursor), which inherits the options `data` does not use (`-config`, `-item`,
-   `-force`) and gets its own `call.*` options.
+   `-force`) and gets its own `call.*` options. `-op` is a template, so the operation can come from the record or the
+   row: `-op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'`.
 5. **Execution**: `-force` continues after errors; `-report` prints, `-dataout` / `-errorsout` write a line per
    processed / failed record; `-sleep <ms>`; Ctrl-C in Karaf interrupts. A summary ends every top-level run:
    `data: 120 record(s) read, 118 processed, 2 error(s), 4.512s`.

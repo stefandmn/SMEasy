@@ -22,9 +22,11 @@ import org.smeasy.shell.ShellResult;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /**
- * <code>list</code>: the known connectors (Karaf: <code>Connector</code> services; command line: connector files).
+ * <code>list</code>: the known connectors (Karaf: <code>Connector</code> services; command line: connector files) and
+ * data sources (command line: source files, e.g. <code>type = jdbc</code>).
  */
 public final class ListAction implements ShellAction
 {
@@ -37,13 +39,13 @@ public final class ListAction implements ShellAction
 	@Override
 	public String description()
 	{
-		return "List the known connectors";
+		return "List the known connectors and data sources";
 	}
 
 	@Override
 	public String usage()
 	{
-		return "list\n  Lists the connectors by name and type.";
+		return "list\n  Lists the connectors and the data sources (import -source) by name and type.";
 	}
 
 	@Override
@@ -54,6 +56,11 @@ public final class ListAction implements ShellAction
 		{
 			Connector connector = context.connector(name);
 			rows.add(Arrays.asList(name, connector.type(), connector.toString()));
+		}
+		for (String name : context.sourceNames())
+		{
+			Map<String, String> source = context.source(name);
+			rows.add(Arrays.asList(name, source.get("type"), "source " + (source.get("url") != null ? source.get("url") : "")));
 		}
 
 		ActionUtility.table(context.out(), Arrays.asList("Name", "Type", "Connector"), rows);

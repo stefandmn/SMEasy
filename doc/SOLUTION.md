@@ -1,14 +1,16 @@
 # SMEasy Architecture and Design
 
-SMEasy (Service Management Easy) is a Java library that gives one programming model for Service Management
-platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. 
+**SMEasy** (Service Management Easy) is a Java library that gives one programming model for Service Management
+platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. **SMEasy** could run as a standalone
+conatiner, in Spring or Camel applications, and also an Apache Karaf bundle.
 
 Current release is 1.0.3.
 
 ## Origins
 
-SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)**, a runtime and API for BMC Remedy AR System. Several ideas carry over:
-SMEasy is not a port. It starts again from a vendor-neutral API with:
+SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)**, a runtime and API for BMC Remedy AR System. 
+SMEasy reimplemented the entire container logic, simplifying the set of commands (keeping only the most productive ones), 
+and makeing it vendor-neutral API with:
 - REST adapters for the cloud platforms;
 - the AR Java API kept as one adapter among others;
 - OSGi / Karaf as an optional runtime.
@@ -20,8 +22,6 @@ SMEasy is not a port. It starts again from a vendor-neutral API with:
   module only.
 - **Few dependencies.** Core and adapters need the JDK, Jackson and the SLF4J API. The logging backend is chosen by
   the application.
-- **Plain, readable code.** Java 17 with Java 8 style syntax, fluent mutable queries, records only for simple values,
-  Javadoc on every public type and member.
 - **Native details are kept.** Raw values are kept as read and converted lazily. Errors carry the native code and
   message of the platform.
 
@@ -117,7 +117,7 @@ In text form:
 smeasy-core    <- JDK, Jackson, SLF4J API
 smeasy-snow    <- smeasy-core
 smeasy-helix   <- smeasy-core
-smeasy-remedy  <- smeasy-core, BMC AR Java API (provided by the application, never redistributed)
+smeasy-remedy  <- smeasy-core, BMC AR Java API (included for testing and demo only; applications use their own)
 smeasy-osgi    <- smeasy-core, OSGi framework and Config Admin API
 smeasy-shell   <- smeasy-core; optional: Karaf shell API, Apache Commons JEXL, Apache POI
 ```
@@ -214,7 +214,7 @@ Two ways to create an item: `connector.newItem(type)` (validates the type, pre-p
 | `keys.display`, `keys.display.<type>`, `keys.linked` | item keys |
 | other keys | adapter settings (e.g. `language` for ServiceNow, `auth.string` for AR) |
 
-Templates for the three adapters are in `res/config`.
+Templates for the three adapters (and the database source `smeasy-jdbc.properties`) are in `res/conf`.
 
 ### Errors
 
@@ -262,8 +262,9 @@ Extension points are in `org.smeasy.core.spi`: `ConnectorProvider` (found with `
 - **`helix` and `remedy`** give the same items for the same form, so an application can move between the REST and
   the RPC access.
 - **`merge` and `updateIf`** are not atomic on these platforms: a search, then a write, then a check.
-- **BMC jars for `remedy`:** the AR Java API is proprietary and is not part of SMEasy. The build compiles
-  `smeasy-remedy` only when the jars are in `libs/remedy`; applications provide them at run time.
+- **BMC jars for `remedy`:** the AR Java API is proprietary BMC software. It is in `libs/remedy` and in the
+  distribution **for testing and demonstration purposes only**, not as a release distribution of BMC software;
+  applications use the jars of their own licensed AR System installation.
 
 ## OSGi and Karaf
 
@@ -282,7 +283,7 @@ so no Maven repository is needed. Install it with `kar:install`, then `feature:i
 
 `smeasy-shell` runs data commands on any connector: `list`, `info`, `describe`, `read`, `search`, `count`,
 `data` (create / update / delete / merge / validate, cursor, migration between instances), `import` (files, URLs,
-connector APIs), `export`, `attachment`, `run` (job files), `flow` (several steps sharing their results) and `help`.
+connector APIs, databases), `export`, `attachment`, `run` (job files), `flow` (several steps sharing their results) and `help`.
 
 The same actions run in three ways:
 - from the Karaf console (`smeasy:<action>`);
@@ -292,28 +293,171 @@ The same actions run in three ways:
 
 Conditions and transformations use Apache Commons JEXL; Excel files use Apache POI. See [SHELL.md](SHELL.md).
 
-## Build and distribution
+### Data Import
 
-The build uses Apache Ant (`build.xml`) and needs no Maven.
+`import` shell command loads data into a connector (for example ServiceNow) in three steps: it **reads** rows from a source,
+**maps** each row to the attributes of the target, and **writes** it with `data` shell command. Only the first step depends on
+the **source**, the mapping and the write are the same for all.
 
-| Target | Result |
+```mermaid
+flowchart LR
+    file["File<br/>csv, xlsx, xml, json"] --> rows
+    url["URL<br/>https://..."] --> rows
+    api["Connector API<br/>pdi:/api/now/table/..."] --> rows
+    db["Database (JDBC)<br/>Oracle, SQL Server,<br/>PostgreSQL, MySQL"] --> rows
+    rows["rows<br/>${F.column}"] --> map["mapping<br/>-D attr=${F.col}<br/>-match key"]
+    map --> data["data<br/>create / update /<br/>merge / delete"]
+    data --> sn[("ServiceNow,<br/>Helix, Remedy")]
+    data -. "position saved<br/>(databases)" .-> state[("conf/state")]
+```
+
+| Source | How it is given | What it is for |
+|---|---|---|
+| File | `-file users.xlsx` | lists and exports: csv, tsv, txt, xml, json, xls, xlsx |
+| URL | `-file https://host/rooms.xml` | files published by a web server |
+| Connector API | `-file pdi:/api/now/table/...` | data of an instance, with the connector's authentication |
+| Database | `-source oradb -sql "SELECT ..."` | live data: Oracle GoldenGate targets, IBM DataStage staging tables, any JDBC database |
+| Another connector | `data -source test` | migration between two instances, record to record |
+
+A database source is a file in `conf/`, like a connector file (`conf/oradb.properties`, where `type = jdbc`, URL and
+account for connectivity); the drivers included in the distributions are Oracle, SQL Server, PostgreSQL and MySQL, and 
+are kept in `libs/jdbc`. 
+With `-state`, the import remembers the last row it processed, so the next run reads only the new rows; with `-watch` 
+it keeps running and reads the new rows every few seconds.
+
+Few examples:
+
+```sh
+# 1. an Excel file: users by login
+smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge -match user_name \
+       -D 'user_name=${F.login}' -D 'email=${F.mail}'
+
+# 2. a database table, once
+smeasy import -source oradb -table HR.DEPARTMENTS -call data -config pdi -item cmn_department -op merge \
+       -match id -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
+
+# 3. live: the changes written by GoldenGate, every 60 seconds; a delete in the source deletes the record
+smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" \
+       -state users -state.column SEQ -state.start 0 -watch 60 \
+       -call data -config pdi -item sys_user -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}' \
+       -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
+```
+
+The position/cursor is saved after each batch of rows, only once they are written; after a failure or a stop
+the last batch is read again, and `merge` on a key makes that harmless (nothing is created twice). 
+For large volumes, `-match.cache` reads the target records once and unchanged values are never sent. 
+All the options and more examples are in [SHELL.md](SHELL.md), "Sources of `import`".
+
+## Mapping and Scripting
+
+A mapping says which value from source corresponds to each attribute fom the target. In SMEasy it is possible 
+with the options of `data` (on the command line or in a job file).
+
+For computed valued, in [AREasy](https://github.com/stefandmn/AREasy) was used **Apache Velocity** - 
+a template language engine, where the attributes were exported into a Velocity context and a template
+(`$var`, `#if ... #end`) produced the text to write. **SMEasy** replaced it **Apache JEXL** - a lightweight 
+Java library that lets applications to run dynamic evaluation of expressions and scripts at runtime, so the 
+process was simplied as it is decribed below:
+
+| Need | AREasy | SMEasy |
+|---|---|---|
+| copy a value | Velocity template `$login` | placeholder `${F.login}` (no engine, built in) |
+| compute a value | Velocity directives (`#if`, `#set`) | **Apache Commons JEXL 3** expression `${= ...}` |
+| condition | Velocity / Java code | JEXL condition `-when` |
+| change the record | Velocity transformation | JEXL script `-transform` |
+
+So JEXL is an **expression** language, not a text template. A value keeps its type (a date stays a date, a
+number stays a number), conditions return a boolean, and a script can change the record before it is written. 
+This library is used by `ShellScripts` internal class processor, providing placeholders `${= ...}` in the data 
+context, conditions `-when` and transformations `-transform`.
+
+### How a value is resolved
+
+```mermaid
+flowchart LR
+    row["source row / record<br/>F, S"] --> tpl{"-D attr=..."}
+    tgt["target record found<br/>by -match: T"] --> tpl
+    tpl -- "${F.login}" --> copy["value copied as is"]
+    tpl -- "${= expression}" --> jexl["JEXL evaluates it"]
+    tpl -- "text ${F.a} text" --> join["texts joined"]
+    copy --> R["record to write: R"]
+    jexl --> R
+    join --> R
+    R --> tr["-transform script<br/>(optional)"] --> write["create / update /<br/>merge / delete"]
+```
+
+Variables:
+
+| Variable | Content |
 |---|---|
-| `3.0.Bin` | all module jars (one target per jar: `2.1.Core-JAR` ... `2.6.Shell-JAR`), OSGi manifests by bnd |
-| `3.1.Bin-CLI` | the command line in one file: `smeasy-cli.jar`, `bin/smeasy.exe` (Windows console executable, Launch4j, built on any OS) and `bin/smeasy.run` (Linux and macOS, shell script + jar) |
-| `4.0.Test` | unit tests (JUnit 5), including an embedded Felix framework |
-| `4.2.Test-Contract` | contract suite on a live instance (`-Dcontract.config=<file>`) |
-| `5.0.Docs` | javadoc (`5.1.Docs-Javadoc`) and the manuals `docs/INSTALL.pdf`, `SHELL.pdf`, `SOLUTION.pdf` from `doc/*.md` (`5.2.Docs-Man`: commonmark and Mermaid, printed by a headless Chrome / Chromium; PDFs skipped without it) |
-| `6.0.Dist` | distribution in `.out/dist/smeasy` and the archive `.out/smeasy-<version>.zip` |
-| `7.0.Deploy` | local deployment of the command line in `deployment.path` of `build.properties` (builds only) |
+| `F` | the current row of `import`: `${F.LOGIN}` (column name), `${A}` (letter), `${1}` (number) |
+| `S` | the source record of `data` (cursor or migration): `${S.number}`, `${S.$id}` |
+| `T` | the target record found by `-match`: `${T.email}` (empty when it does not exist yet) |
+| `R` | the record about to be written, in `-transform` scripts |
+| step names | in a flow, the results of the previous steps: `${caller.first.$id}` |
 
-Library folders:
+Records also expose `$id`, `$createdOn`, `$modifiedOn`, `$display` (display key) and `$linked` (linked keys).
 
-| Folder | Content |
-|---|---|
-| `libs` | runtime libraries |
-| `libs/optional` | shell libraries |
-| `libs/osgi` | compile-only OSGi and Karaf APIs |
-| `libs/tools` | build and test tools |
-| `libs/remedy` | BMC jars, never committed or distributed |
+Forms of a value:
 
-Licenses of the distributed libraries are listed in `THIRD-PARTY.txt`.
+| Form | Result | Example |
+|---|---|---|
+| plain text | the text | `-D state=2` |
+| one placeholder | the value, with its type | `-D email=${F.EMAIL}` |
+| text with placeholders | one text | `-D 'short_description=Printer ${F.ROOM} down'` |
+| `${= expression}` | the result of the JEXL expression | `-D "active=\${= F.STATUS == 'A'}"` |
+| `NULL` or empty | no value (clears the attribute) | `-D manager=NULL` |
+
+Functions available in expressions (namespace `smeasy`):
+- `smeasy:lookup(connector, item, query, attribute)`: an attribute of the first record found, e.g. the id of a
+  reference (`'$id'`);
+- `smeasy:count(connector, item, query)`: the number of matches.
+
+### Examples
+
+```sh
+# copy and compute
+-D 'user_name=${F.LOGIN}'                                     # copy
+-D 'name=${F.FIRST_NAME} ${F.LAST_NAME}'                      # join texts
+-D "active=\${= F.STATUS == 'A'}"                             # condition -> true / false
+-D "priority=\${= F.SEVERITY == 'HIGH' ? '1' : (F.SEVERITY == 'MEDIUM' ? '2' : '3')}"   # choice value
+
+# a reference: business value -> id of the record in the target
+-D "department=\${= smeasy:lookup('pdi', 'cmn_department', 'id=' + F.DEPT_CODE, '\$id')}"
+
+# keep the current value when the source has none
+-D "phone=\${= F.PHONE != null ? F.PHONE : T.phone}"
+
+# operation from the row, and a condition on the row
+-op '${= F.OP_TYPE == "D" ? "delete" : "merge"}' -when "F.COUNTRY == 'RO'"
+
+# a script on the record to write
+-transform "if (R.get('state') == '7') { R.set('close_code', 'Solved (Permanently)'); R.set('close_notes', 'Closed by migration'); }"
+```
+
+The same mapping as a job file, where no shell quoting is needed:
+
+```properties
+action        = import
+source        = oradb
+table         = HR.EMPLOYEES
+call          = data
+config        = pdi
+item          = sys_user
+op            = merge
+match         = user_name
+D.user_name   = ${F.LOGIN}
+D.name        = ${F.FIRST_NAME} ${F.LAST_NAME}
+D.active      = ${= F.STATUS == 'A'}
+D.department  = ${= smeasy:lookup('pdi', 'cmn_department', 'id=' + F.DEPT_CODE, '$id')}
+when          = F.COUNTRY == 'RO'
+```
+
+Notes:
+- Choice fields take the internal value (`1`, not `Critical`); `describe <item>` lists them.
+- Each `smeasy:lookup` is one request per row; shape the keys in the source query when possible.
+- In the Karaf console put templates in single quotes, so that the console does not expand `${...}`.
+- On the command line, put templates in single quotes, or escape `$` inside double quotes (`\${= ...}`), so that the
+  shell does not expand them; job files need no quoting.
+- Scripts are written by the operator and are not sandboxed: they may call Java classes. Do not run job files
+  from untrusted sources.

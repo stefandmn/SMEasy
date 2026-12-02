@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -52,10 +53,13 @@ public final class ShellContext
 
 	private final Function<String, Connector> connectors;
 	private final Supplier<Collection<String>> names;
+	private final Function<String, Map<String, String>> sources;
+	private final Supplier<Collection<String>> sourceNames;
 	private final PrintStream out;
 	private final Path directory;
 	private final Map<String, Object> variables;
 	private final ShellContext root;
+	private final Map<String, Object> shared;
 	private ShellScripts scripts;
 
 	/**
@@ -69,18 +73,40 @@ public final class ShellContext
 	 */
 	public ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, PrintStream out, Path directory)
 	{
-		this(shell, connectors, names, out, directory, new LinkedHashMap<String, Object>(), null);
+		this(shell, connectors, names, null, null, out, directory);
 	}
 
-	private ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, PrintStream out, Path directory, Map<String, Object> variables, ShellContext root)
+	/**
+	 * Create a context with data sources (e.g. <code>type = jdbc</code>), read by <code>import -source</code>.
+	 *
+	 * @param shell       shell running the actions
+	 * @param connectors  gives a connector by name, <code>null</code> if unknown
+	 * @param names       gives the names of the known connectors
+	 * @param sources     gives the definition of a source by name (resolved values, with <code>name</code> and
+	 *                    <code>type</code>), <code>null</code> if unknown; <code>null</code> for no sources
+	 * @param sourceNames gives the names of the known sources; <code>null</code> for no sources
+	 * @param out         output
+	 * @param directory   directory of relative file names
+	 */
+	public ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, Function<String, Map<String, String>> sources,
+			Supplier<Collection<String>> sourceNames, PrintStream out, Path directory)
+	{
+		this(shell, connectors, names, sources, sourceNames, out, directory, new LinkedHashMap<String, Object>(), null);
+	}
+
+	private ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, Function<String, Map<String, String>> sources,
+			Supplier<Collection<String>> sourceNames, PrintStream out, Path directory, Map<String, Object> variables, ShellContext root)
 	{
 		this.shell = shell;
 		this.connectors = connectors;
 		this.names = names;
+		this.sources = sources;
+		this.sourceNames = sourceNames;
 		this.out = out;
 		this.directory = directory;
 		this.variables = variables;
 		this.root = root;
+		this.shared = root != null ? root.shared : new ConcurrentHashMap<String, Object>();
 	}
 
 	/**
@@ -94,7 +120,7 @@ public final class ShellContext
 	{
 		Map<String, Object> child = new LinkedHashMap<>(variables);
 		child.put(name, value);
-		return new ShellContext(shell, connectors, names, out, directory, child, root != null ? root : this);
+		return new ShellContext(shell, connectors, names, sources, sourceNames, out, directory, child, root != null ? root : this);
 	}
 
 	/**
@@ -170,6 +196,44 @@ public final class ShellContext
 	public Collection<String> connectorNames()
 	{
 		return names.get();
+	}
+
+	/**
+	 * Get the values shared by all the actions of one command (the root context and its children), e.g. the cache
+	 * of <code>data -match.cache</code>; they live as long as the command.
+	 *
+	 * @return shared values (thread-safe map)
+	 */
+	public Map<String, Object> shared()
+	{
+		return shared;
+	}
+
+	/**
+	 * Get the definition of a data source (<code>import -source</code>).
+	 *
+	 * @param name source name
+	 * @return definition: resolved values, with <code>name</code> and <code>type</code>
+	 * @throws ShellException if there is no such source
+	 */
+	public Map<String, String> source(String name)
+	{
+		if (name == null) throw new ShellException("No source given (option -source)");
+
+		Map<String, String> definition = sources != null ? sources.apply(name) : null;
+		if (definition == null) throw new ShellException("Unknown source '" + name + "'; known: " + sourceNames());
+
+		return definition;
+	}
+
+	/**
+	 * Get the names of the known data sources.
+	 *
+	 * @return names, empty if there are none
+	 */
+	public Collection<String> sourceNames()
+	{
+		return sourceNames != null ? sourceNames.get() : Collections.<String>emptyList();
 	}
 
 	/**

@@ -26,7 +26,7 @@ import java.util.Properties;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The connector configuration templates of <code>res/config</code> are valid configurations once their
+ * The connector configuration templates of <code>res/conf</code> are valid configurations once their
  * placeholders (<code>&lt;server&gt;</code>, <code>${env:...}</code>) are filled in. Runs from <code>ant 3.0.TestBuild</code>
  * (system property <code>smeasy.templates</code>).
  */
@@ -36,7 +36,9 @@ class ConfigTemplatesTest
 	@Test
 	void templatesAreValidConfigurations() throws IOException
 	{
-		File[] files = new File(System.getProperty("smeasy.templates")).listFiles((dir, name) -> name.startsWith("smeasy-") && name.endsWith(".properties"));
+		// connector templates only: smeasy-jdbc.properties is a data source of the shell
+		File[] files = new File(System.getProperty("smeasy.templates")).listFiles((dir, name) -> name.startsWith("smeasy-") && name.endsWith(".properties")
+				&& !name.equals("smeasy-jdbc.properties"));
 		assertNotNull(files);
 		assertEquals(3, files.length);
 

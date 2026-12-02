@@ -42,7 +42,7 @@ import java.util.Set;
 public final class ShellOptions
 {
 	/** Options without value: the token after them is not taken as their value */
-	public static final Set<String> FLAGS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("attachments", "createifnotexist",
+	public static final Set<String> FLAGS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("attachments", "cache", "createifnotexist",
 			"details", "firstmatch", "force", "header", "help", "identifiedonly", "nocopy", "report", "total", "updateifexists")));
 
 	private final Map<String, List<String>> values = new LinkedHashMap<>();

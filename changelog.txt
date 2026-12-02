@@ -1,5 +1,18 @@
 1.0.3
 =====
+6. BMC AR Java API (arapi, log4j 1.2) in the repository and in the distribution (libs/remedy, smeasy-cli.jar,
+   smeasy.exe, smeasy.run) for testing and demonstration purposes only, with a disclaimer (README, INSTALL,
+   THIRD-PARTY, libs/remedy/README.txt, jar manifest, release notes): not a release distribution of BMC software
+5. Shell data: -op is a template (the operation may come from the row, e.g. ${= F.OP_TYPE == 'D' ? 'delete' : 'merge'}),
+   new operation skip; unchanged -D values are not sent and a record without changes is not written;
+   -match.cache reads the target records once (attributes of -match, -D, -match.select) and finds them in memory
+4. Shell import from databases: data sources defined in conf/<name>.properties with type = jdbc (template
+   conf/templates/smeasy-jdbc.properties; drivers of Oracle, SQL Server, PostgreSQL and MySQL delivered in libs/jdbc),
+   read live with import -source <name> -sql <query>
+   (or -table/-where), named parameters bound; -state / -state.column / -state.start keep the position of the last
+   processed row between runs (conf/state/<job>.properties, saved every -batch rows, at-least-once), -window re-runs
+   the query in windows, -watch <s> reads again until Ctrl-C / SIGTERM (clean stop); list shows the sources;
+   SHELL.md describes every source of import (files, URLs, connector APIs, databases) with examples
 3. Shell options: after the action, arguments and options in any order (flags such as -details, -total, -header
    take no value); the connector templates of the distribution moved to conf/templates
 2. Shell connector given with -config <conn> only, for every action (job and flow files: key config): on the

@@ -28,6 +28,17 @@ commons-math3 3.6.1             The Apache Software Foundation     Apache Licens
 log4j-api 2.24.3                The Apache Software Foundation     Apache License 2.0
 log4j-to-slf4j 2.24.3           The Apache Software Foundation     Apache License 2.0
 SparseBitSet 1.3                Bruce K. Haddon / zaxxer           Apache License 2.0
+
+JDBC drivers of the database sources (libs/jdbc)
+------------------------------------------------
+Used only by "import -source" (type = jdbc). Each driver is unmodified and keeps its license; remove the ones you
+do not need, or add others (e.g. IBM DB2 jcc, not delivered: IBM license).
+ojdbc11 23.26.4.0.0             Oracle                             Oracle Free Use Terms and Conditions (FUTC);
+                                                                   copy of the license: libs/jdbc/ojdbc11-LICENSE.txt
+mssql-jdbc 13.6.3.jre11         Microsoft                          MIT License
+postgresql 42.7.15              PostgreSQL Global Development Grp  BSD 2-Clause License
+mysql-connector-j 26.10.0       Oracle (MySQL)                     GPL 2.0 with the Universal FOSS Exception 1.0
+                                                                   (license text inside the jar: LICENSE)
 curvesapi 1.08                  virtuald                           BSD License
 slf4j-simple 2.0.16             QOS.ch                             MIT License
 
@@ -39,12 +50,11 @@ META-INF/THIRD-PARTY-LICENSES.txt).
 bin/smeasy.exe is smeasy-cli.jar wrapped by Launch4j; it contains the Launch4j launcher head, under the MIT
 License (notice below). Launch4j itself is a build tool, not distributed.
 
-Not distributed
----------------
-The BMC AR Java API (arapi*.jar) and log4j 1.2, needed by smeasy-remedy, are proprietary or provided by the
-application; they are never part of the published SMEasy distribution. A smeasy-cli.jar / smeasy.exe built locally
-with these jars in libs/remedy contains them for testing purposes only (see the Notice of its manifest) and must not
-be published or redistributed.
+BMC AR Java API (libs/remedy; also inside smeasy-cli.jar, smeasy.exe, smeasy.run) - testing and demo only
+--------------------------------------------------------------------------------------------------------
+arapi 9.1 (arapi91_build004)    BMC Software, Inc.                 proprietary
+log4j 1.2.16                    The Apache Software Foundation     Apache License 2.0
+DISCLAIMER: The BMC AR Java API (arapi*.jar) is proprietary software of BMC Software, Inc.; log4j 1.2 is under the Apache License 2.0. Both are included for testing and demonstration purposes only: this is not a release distribution of BMC software, and they are not covered by the SMEasy license. For any other use, take the jars of your own licensed AR System installation.
 
 License texts: https://www.apache.org/licenses/LICENSE-2.0, https://opensource.org/license/mit,
 https://opensource.org/license/bsd-3-clause

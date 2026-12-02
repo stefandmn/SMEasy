@@ -52,6 +52,7 @@ public final class MemoryConnector implements Connector
 	private final Map<String, TreeMap<String, Map<String, Object>>> data = new TreeMap<>();
 	private int next;
 	int searches;
+	int updates;
 
 	private MemoryConnector(String name)
 	{
@@ -276,6 +277,7 @@ public final class MemoryConnector implements Connector
 	@Override
 	public CoreItem update(CoreItem item)
 	{
+		updates++;
 		Map<String, Object> record = data.get(item.getName()).get(item.getId());
 		if (record == null) throw new org.smeasy.core.api.exception.ItemNotFoundException("No " + item.getId());
 		for (Attribute attribute : item.getModifiedAttributes())

@@ -144,6 +144,7 @@
 		<pathelement location="${build.classes.dir}"/>
 		<fileset dir="${libs.tools.dir}" includes="junit-platform-console-standalone-*.jar"/>
 		<fileset dir="${libs.tools.dir}" includes="org.apache.felix.framework-*.jar"/>
+		<fileset dir="${libs.tools.dir}" includes="h2-*.jar"/>
 		<path refid="classpath.remedy"/>
 	</path>
 
@@ -409,8 +410,8 @@ Product-Years: ${project.years}
 	  Apache POI, logging). Every jar is unpacked once (first class wins), signatures and module-info dropped, the
 	  META-INF/services files declared by several jars concatenated, license and notice files of all jars gathered in
 	  META-INF/THIRD-PARTY-LICENSES.txt. Plain Ant tasks, no loop.
-	  When libs/remedy holds the BMC jars (git-ignored, local only) they are included too, for testing purposes, with a
-	  notice in the manifest: such a jar must not be published. Without them the remedy adapter finds the BMC jars next
+	  When libs/remedy holds the BMC jars they are included too, for testing and demo purposes only, with a notice in
+	  the manifest (proprietary BMC software, not a release distribution). Without them the remedy adapter finds the BMC jars next
 	  to the jar (Class-Path remedy/arapi.jar remedy/log4j.jar).
 	  -->
 	<target name="3.1.Bin-CLI" depends="3.0.Bin" description="Build smeasy-cli.jar, bin/smeasy.exe and bin/smeasy.run (command line in one file)">
@@ -421,7 +422,7 @@ Product-Years: ${project.years}
 			<fileset dir="${dist.libs.dir}" includes="${project.name}-core.jar,${project.name}-snow.jar,${project.name}-helix.jar,${project.name}-remedy.jar,${project.name}-shell.jar"/>
 			<fileset dir="${libs.dir}" includes="*.jar"/>
 			<fileset dir="${libs.optional.dir}" includes="*.jar"/>
-			<!-- BMC AR Java API, only when present in libs/remedy (git-ignored): for testing purposes, never redistributed -->
+			<!-- BMC AR Java API of libs/remedy: for testing and demo purposes only (see libs/remedy/README.txt) -->
 			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
 		</path>
 
@@ -468,7 +469,7 @@ Product-Years: ${project.years}
 			<fileset dir="${basedir}" includes="LICENSE.txt,THIRD-PARTY.txt"/>
 		</copy>
 
-		<condition property="cli.notice" value="Includes the BMC AR Java API of libs/remedy for testing purposes only: proprietary BMC software, not for redistribution"
+		<condition property="cli.notice" value="Includes the BMC AR Java API for testing and demonstration purposes only: proprietary BMC software, not a release distribution, not covered by the SMEasy license"
 				   else="The BMC AR Java API is not included: put remedy/arapi.jar and remedy/log4j.jar next to this jar for the remedy adapter">
 			<isset property="has.remedy.api"/>
 		</condition>
@@ -488,7 +489,7 @@ Product-Years: ${project.years}
 		<if>
 			<isset property="has.remedy.api"/>
 			<then>
-				<echo level="warning" message="smeasy-cli.jar includes the proprietary BMC jars of libs/remedy (testing only): do not publish or redistribute it"/>
+				<echo level="warning" message="smeasy-cli.jar includes the proprietary BMC jars of libs/remedy, for testing and demo purposes only"/>
 			</then>
 		</if>
 
@@ -586,7 +587,7 @@ Product-Years: ${project.years}
 			<sysproperty key="smeasy.libs" file="${libs.dir}"/>
 			<sysproperty key="smeasy.tools" file="${libs.tools.dir}"/>
 			<!-- connector configuration templates checked by ConfigTemplatesTest -->
-			<sysproperty key="smeasy.templates" file="${res.dir}/config"/>
+			<sysproperty key="smeasy.templates" file="${res.dir}/conf"/>
 			<arg value="execute"/>
 			<arg value="--disable-banner"/>
 			<arg value="--details=tree"/>
@@ -673,6 +674,14 @@ Product-Years: ${project.years}
 		<copy todir="${dist.libs.dir}/optional">
 			<fileset dir="${libs.optional.dir}" includes="*.jar"/>
 		</copy>
+		<!-- BMC AR Java API and log4j 1.2, with the disclaimer: testing and demo purposes only -->
+		<copy todir="${dist.libs.dir}/remedy" failonerror="false">
+			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar,README.txt" excludes="arapiext*.jar" erroronmissingdir="false"/>
+		</copy>
+		<!-- JDBC drivers of the database sources (import -source): Oracle, SQL Server, PostgreSQL, MySQL -->
+		<copy todir="${dist.libs.dir}/jdbc">
+			<fileset dir="${libs.dir}/jdbc" includes="*.jar,*.txt"/>
+		</copy>
 
 		<copy todir="${dist.dir}/bin">
 			<fileset dir="${res.dir}/bin" excludes="*.stub"/>
@@ -682,10 +691,10 @@ Product-Years: ${project.years}
 		<!-- connector templates in conf/templates (so that "list" shows only the connectors of conf/), and
 		     conf/default.properties, the default connector of the command line (all keys commented out) -->
 		<copy todir="${dist.cfg.dir}/templates">
-			<fileset dir="${res.dir}/config" includes="smeasy-*.properties"/>
+			<fileset dir="${res.dir}/conf" includes="smeasy-*.properties"/>
 		</copy>
 		<copy todir="${dist.cfg.dir}">
-			<fileset dir="${res.dir}/config" includes="*.properties" excludes="smeasy-*.properties"/>
+			<fileset dir="${res.dir}/conf" includes="*.properties" excludes="smeasy-*.properties"/>
 		</copy>
 
 		<!-- Karaf: features.xml (from res/karaf) and smeasy-<version>.kar holding the SMEasy and Jackson bundles in 
@@ -803,7 +812,7 @@ Product-Years: ${project.years}
 		<loadfile property="changelog" srcFile="${basedir}/changelog.txt" encoding="UTF-8"/>
 		<propertyregex property="release.changes" input="${changelog}" select="\1" defaultValue="See changelog.txt."
 					   regexp="(?s)^\Q${project.version}\E\s*\n=+\s*\n(.*?)(\n\s*\n[0-9]+\.[0-9]+\.[0-9]+\s*\n=|\z)"/>
-		<condition property="release.bmc" value="${line.separator}${line.separator}**Note:** smeasy-cli.jar, bin/smeasy.exe and bin/smeasy.run of this release include the BMC AR Java API for testing purposes only; it is proprietary BMC software, not covered by the SMEasy license." else="">
+		<condition property="release.bmc" value="${line.separator}${line.separator}**Note:** smeasy-cli.jar, bin/smeasy.exe and bin/smeasy.run of this release include the BMC AR Java API (also in libs/remedy) for testing and demonstration purposes only: it is proprietary BMC software, this is not a release distribution of BMC software, and it is not covered by the SMEasy license. For any other use, take the jars of your own licensed AR System installation." else="">
 			<isset property="has.remedy.api"/>
 		</condition>
 		<echo file="${release.notes}" encoding="UTF-8">${project.fullname} ${project.version}${line.separator}${line.separator}${release.changes}${release.bmc}${line.separator}</echo>
@@ -905,6 +914,13 @@ Product-Years: ${project.years}
 		<copy todir="${deploy.libs.dir}/optional">
 			<fileset dir="${libs.optional.dir}" includes="*.jar"/>
 		</copy>
+		<!-- JDBC drivers: the delivered ones replaced (older versions removed), the ones added by the user kept -->
+		<delete failonerror="false">
+			<fileset dir="${deploy.libs.dir}/jdbc" includes="ojdbc11-*,mssql-jdbc-*.jar,postgresql-*.jar,mysql-connector-j-*.jar" erroronmissingdir="false"/>
+		</delete>
+		<copy todir="${deploy.libs.dir}/jdbc" overwrite="true">
+			<fileset dir="${libs.dir}/jdbc" includes="*.jar,*.txt"/>
+		</copy>
 		<copy todir="${deploy.libs.dir}/remedy" failonerror="false">
 			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
 		</copy>
@@ -927,10 +943,10 @@ Product-Years: ${project.years}
 			<fileset dir="${deploy.cfg.dir}" includes="smeasy-helix.properties,smeasy-remedy.properties,smeasy-snow.properties" erroronmissingdir="false"/>
 		</delete>
 		<copy todir="${deploy.cfg.dir}/templates" overwrite="true">
-			<fileset dir="${res.dir}/config" includes="smeasy-*.properties"/>
+			<fileset dir="${res.dir}/conf" includes="smeasy-*.properties"/>
 		</copy>
 		<copy todir="${deploy.cfg.dir}">
-			<fileset dir="${res.dir}/config" includes="*.properties" excludes="smeasy-*.properties">
+			<fileset dir="${res.dir}/conf" includes="*.properties" excludes="smeasy-*.properties">
 				<present present="srconly" targetdir="${deploy.cfg.dir}"/>
 			</fileset>
 		</copy>

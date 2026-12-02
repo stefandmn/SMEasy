@@ -39,13 +39,16 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * <code>data</code>: data transactions on one item type.
@@ -70,6 +73,9 @@ public final class DataAction implements ShellAction
 	static final Set<String> OWN = new HashSet<>(Arrays.asList("op", "id", "q", "Q", "D", "source", "match", "select", "limit", "chunk",
 			"keys", "nocopy", "when", "transform", "call", "createifnotexist", "updateifexists", "identifiedonly", "firstmatch", "report",
 			"dataout", "errorsout", "display", "separator", "sleep"));
+
+	/** Prefix of the <code>-match.cache</code> indexes in {@link ShellContext#shared()} */
+	static final String CACHE = "data.match|";
 
 	@Override
 	public String name()
@@ -99,6 +105,8 @@ public final class DataAction implements ShellAction
 				+ "  -match <a,b>        find the target record by these attributes (values from S, else from -D)\n"
 				+ "  -match.q <query>    find the target record by a native query (templates allowed)\n"
 				+ "  -firstmatch         take the first target when several match (default: error)\n"
+				+ "  -match.cache        read the target records once (attributes of -match, -D and -match.select a,b) and find\n"
+				+ "                      them in memory: one request per changed record instead of a search per record\n"
 				+ "Values (record R):\n"
 				+ "  -D <attr=value>     value to write (repeatable); templates ${S.attr}, ${T.attr}, ${A}, ${= jexl}; NULL clears\n"
 				+ "  -nocopy             do not copy the source values when the source is another connector or item\n"
@@ -110,6 +118,9 @@ public final class DataAction implements ShellAction
 				+ "  -op delete          delete R when it exists\n"
 				+ "  -op merge|migrate   update R when it exists, else merge on -keys a,b, else create\n"
 				+ "  -op validate        report 'on' (target exists) or 'off' per source record; -display on|off|all\n"
+				+ "  -op skip            do nothing (useful in a template: -op '${= F.OP == \"X\" ? \"skip\" : \"merge\"}')\n"
+				+ "  The operation is a template: -op '${= F.OP_TYPE == \"D\" ? \"delete\" : \"merge\"}'\n"
+				+ "  Unchanged values are not sent; a record without changes is not written\n"
 				+ "  -call <action>      run a nested action per source record, with the call.* options\n"
 				+ "Execution:\n"
 				+ "  -force              continue after an error; -sleep <ms> pause between records\n"
@@ -155,6 +166,7 @@ public final class DataAction implements ShellAction
 		private final PrintWriter dataOut;
 		private final PrintWriter errorsOut;
 		private ItemType targetType;
+		private Map<String, List<CoreItem>> index;
 		private ShellResult result = ShellResult.NONE;
 
 		Run(ShellOptions options, ShellContext context)
@@ -165,14 +177,16 @@ public final class DataAction implements ShellAction
 			this.item = context.text(options.required("item"));
 			this.source = options.has("source") ? context.connector(context.text(options.get("source"))) : target;
 			this.sourceItem = context.text(options.get("source.item", item));
-			this.op = options.get("op");
+			// a template, so that the operation may come from the row: -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'
+			this.op = options.has("op") ? context.text(options.get("op")) : null;
 			this.call = options.get("call");
 			this.force = options.flag("force");
 
 			if (op == null && call == null) throw new ShellException("Option -op or -call is required");
-			if (op != null && !Arrays.asList("create", "update", "delete", "merge", "migrate", "validate").contains(op))
+			if (op == null && options.has("op")) throw new ShellException("The operation " + options.get("op") + " gives no value");
+			if (op != null && !Arrays.asList("create", "update", "delete", "merge", "migrate", "validate", "skip").contains(op))
 			{
-				throw new ShellException("Unknown operation '" + op + "' (create, update, delete, merge, migrate, validate)");
+				throw new ShellException("Unknown operation '" + op + "' (create, update, delete, merge, migrate, validate, skip)");
 			}
 
 			this.dataOut = writer(options.get("dataout"));
@@ -280,6 +294,7 @@ public final class DataAction implements ShellAction
 				return;
 			}
 
+			if (op.equals("skip")) return;
 			if (op.equals("validate"))
 			{
 				validate(record, existing);
@@ -288,12 +303,13 @@ public final class DataAction implements ShellAction
 
 			CoreItem write = existing != null ? existing : CoreItem.of(item);
 			if (record != null && record != existing && !options.flag("nocopy") && (source != target || !sourceItem.equals(item))) copy(record, write);
-			for (Map.Entry<String, String> pair : options.pairs("D.").entrySet()) write.set(pair.getKey(), scope.value(pair.getValue()));
+			for (Map.Entry<String, String> pair : options.pairs("D.").entrySet()) assign(write, pair.getKey(), scope.value(pair.getValue()));
 
 			String transform = options.get("transform");
 			if (transform != null) scope.with("R", write).scripts().execute(transform, scope.with("R", write).variables());
 
 			String done = write(write);
+			if (done != null && index != null) remember(done, write);
 			if (done != null)
 			{
 				result = result.plus(new ShellResult(0, 1, 0).with("ids", new ArrayList<>(Collections.singletonList(write.getId())))
@@ -337,6 +353,16 @@ public final class DataAction implements ShellAction
 					target.create(write);
 					return "created";
 			}
+		}
+
+		/**
+		 * Set a value to write; on an existing record an unchanged value is not set, so that it is not sent (and a
+		 * record without changes is not written at all).
+		 */
+		private void assign(CoreItem write, String attribute, Object value)
+		{
+			if (write.exists() && write.getAttribute(attribute) != null && ActionUtility.text(write.get(attribute)).equals(ActionUtility.text(value))) return;
+			write.set(attribute, value);
 		}
 
 		private String update(CoreItem write)
@@ -387,6 +413,8 @@ public final class DataAction implements ShellAction
 
 		private CoreItem match(CoreItem record, ShellContext scope)
 		{
+			if (options.flag("match.cache") && options.has("match") && !options.has("match.q")) return cached(record, scope);
+
 			ItemQuery query;
 			if (options.has("match.q")) query = ItemQuery.nativeQuery(item, scope.text(options.get("match.q")));
 			else
@@ -410,6 +438,83 @@ public final class DataAction implements ShellAction
 			}
 
 			return found.isEmpty() ? null : found.get(0);
+		}
+
+		/**
+		 * Find the target record in the index of <code>-match.cache</code>: the target records read once per command
+		 * (or per cycle of <code>import -watch</code>), by the values of the <code>-match</code> attributes. The index is
+		 * kept up to date with the records this command creates, updates and deletes.
+		 */
+		private CoreItem cached(CoreItem record, ShellContext scope)
+		{
+			List<String> attributes = options.getList("match");
+			List<String> values = new ArrayList<>();
+			for (String attribute : attributes)
+			{
+				Object value = record != null ? ActionUtility.value(record, attribute) : scope.value(options.pairs("D.").get(attribute));
+				if (value == null) return null;
+				values.add(ActionUtility.text(value));
+			}
+
+			index = index();
+			List<CoreItem> found = index.get(String.join("\u0001", values));
+			if (found == null || found.isEmpty()) return null;
+			if (found.size() > 1 && !options.flag("firstmatch"))
+			{
+				throw new ShellException("More than one " + item + " matches " + options.get("match") + " (use -firstmatch)");
+			}
+			return found.get(0);
+		}
+
+		/** Keep the index of -match.cache up to date after a write. */
+		private void remember(String done, CoreItem write)
+		{
+			String key = key(write);
+			if (key == null) return;
+
+			List<CoreItem> found = index.computeIfAbsent(key, k -> new ArrayList<>());
+			found.removeIf(other -> other == write || other.getId() != null && other.getId().equals(write.getId()));
+			if (!done.equals("deleted")) found.add(0, write);
+			if (found.isEmpty()) index.remove(key);
+		}
+
+		@SuppressWarnings("unchecked")
+		private Map<String, List<CoreItem>> index()
+		{
+			String name = CACHE + target.name() + "|" + item + "|" + options.get("match");
+			Map<String, List<CoreItem>> cache = (Map<String, List<CoreItem>>) context.shared().get(name);
+			if (cache != null) return cache;
+
+			Set<String> select = new LinkedHashSet<>(options.getList("match"));
+			select.addAll(options.pairs("D.").keySet());
+			select.addAll(options.getList("match.select"));
+
+			Map<String, List<CoreItem>> loaded = new HashMap<>();
+			ItemQuery query = ItemQuery.of(item).select(select.toArray(new String[0])).withKeys();
+			try (Stream<CoreItem> all = target.stream(query))
+			{
+				all.forEach(found -> {
+					String key = key(found);
+					if (key != null) loaded.computeIfAbsent(key, k -> new ArrayList<>()).add(found);
+				});
+			}
+			LOG.debug("-match.cache: {} {} record(s) of {} read", loaded.size(), item, target.name());
+
+			context.shared().put(name, loaded);
+			return loaded;
+		}
+
+		/** Key of a record in the index: the texts of its -match attributes; <code>null</code> if one is empty */
+		private String key(CoreItem record)
+		{
+			List<String> values = new ArrayList<>();
+			for (String attribute : options.getList("match"))
+			{
+				Object value = ActionUtility.value(record, attribute);
+				if (value == null) return null;
+				values.add(ActionUtility.text(value));
+			}
+			return String.join("\u0001", values);
 		}
 
 		/**

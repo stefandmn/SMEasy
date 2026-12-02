@@ -62,7 +62,7 @@ A connector can also be read from a properties file (secrets as `${env:NAME}` / 
 Connector connector = SMEasy.connect(ConfigMapper.fromProperties(Path.of("demo-pdi.properties")));
 ```
 
-Configuration templates for the three connectors are in [`res/config`](res/config) (`conf/` in the distribution).
+Configuration templates of the connectors and of the database sources are in [`res/conf`](res/conf) (`conf/templates/` in the distribution).
 
 
 ## Karaf Deployment
@@ -93,7 +93,11 @@ bin/smeasy search incident -config pdi -Q active=true -select number,short_descr
 bin/smeasy data -config pdi -item incident -op update -Q priority=5 -D urgency=3 -report
 bin/smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.login}'
 bin/smeasy export incident -config pdi -file open.csv -Q active=true
+bin/smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" -state users -state.column SEQ -state.start 0 -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.LOGIN}'
 ```
+
+`import` reads files (csv, tsv, xml, json, xls, xlsx), URLs, connector APIs and databases (`-source`, a
+`conf/<name>.properties` with `type = jdbc`; drivers of Oracle, SQL Server, PostgreSQL and MySQL in `libs/jdbc`), live and with a saved position.
 
 The shell is available as a single jar, with no classpath to be set up. Also, java command is wrappped
 into a Os specific binary to become more convenient and much more simple call it and utlize it.
@@ -106,10 +110,13 @@ bin\smeasy.exe info -config C:\smeasy\pdi.properties          # Windows; a conne
 
 See [`doc/INSTALL.md`](doc/INSTALL.md), section 3, for the connector files.
 
-The jar holds the SMEasy jars and the libraries, including JEXL and Apache POI. The BMC AR Java API 
-for `remedy` is included only in local builds that have it in `libs/remedy`, for testing purposes: 
-such a jar must not be published, because the BMC jars are proprietary. Otherwise put them next to 
-the jar as `remedy/arapi.jar` and `remedy/log4j.jar`.
+The jar holds the SMEasy jars and the libraries, including JEXL, Apache POI and the BMC AR Java API for
+`remedy`.
+
+> **Disclaimer:** the BMC AR Java API (in `libs/remedy` and inside `smeasy-cli.jar`, `smeasy.exe`, `smeasy.run`) is
+> proprietary software of BMC, included **for testing and demonstration purposes only**. This is not a release
+> distribution of BMC software and it is not covered by the SMEasy license; for any other use, take the jars of your
+> own licensed AR System installation.
 
 All shell commands run in also Karaf as `smeasy:<action>`. See [`doc/SHELL.md`](doc/SHELL.md).
 
@@ -135,9 +142,11 @@ and it should contain 2 parameters:
 - `libs/osgi` holds the OSGi and Karaf APIs used to compile `smeasy-osgi` and the Karaf commands of `smeasy-shell`
   (provided by Karaf at runtime, not distributed).
 - `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, slf4j-simple.
-- `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, commonmark and Mermaid (PDF manuals).
-- `libs/remedy` receives the BMC AR Java API jars, which are not part of the project (see
-  [`libs/remedy/README.txt`](libs/remedy/README.txt)). Without them, `smeasy-remedy` is skipped.
+- `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, commonmark and Mermaid (PDF manuals), H2 (database of the tests).
+- `libs/jdbc` holds the JDBC drivers of the database sources of `import -source` (Oracle, SQL Server, PostgreSQL,
+  MySQL; each under its own license, see `THIRD-PARTY.txt`), distributed in `libs/jdbc`.
+- `libs/remedy` holds the BMC AR Java API and log4j 1.2, for testing and demo purposes only (see the disclaimer in
+  [`libs/remedy/README.txt`](libs/remedy/README.txt)); distributed in `libs/remedy`. Without them, `smeasy-remedy` is skipped.
 
 
 ## Documentation
