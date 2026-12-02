@@ -1,30 +1,31 @@
 1.0.3
 =====
-6. BMC AR Java API (arapi, log4j 1.2) in the repository and in the distribution (libs/remedy, smeasy-cli.jar,
-   smeasy.exe, smeasy.run) for testing and demonstration purposes only, with a disclaimer (README, INSTALL,
-   THIRD-PARTY, libs/remedy/README.txt, jar manifest, release notes): not a release distribution of BMC software
-5. Shell data: -op is a template (the operation may come from the row, e.g. ${= F.OP_TYPE == 'D' ? 'delete' : 'merge'}),
-   new operation skip; unchanged -D values are not sent and a record without changes is not written;
-   -match.cache reads the target records once (attributes of -match, -D, -match.select) and finds them in memory
+5. Shell data updates: -op is a template (the operation may come from the row, e.g.
+   ${= F.OP_TYPE == 'D' ? 'delete' : 'merge'}), new operation skip; unchanged -D values are not sent and
+   a record without changes is not written; -match.cache reads the target records once (attributes of
+   -match, -D, -match.select) and finds them in memory
 4. Shell import from databases: data sources defined in conf/<name>.properties with type = jdbc (template
-   conf/templates/smeasy-jdbc.properties; drivers of Oracle, SQL Server, PostgreSQL and MySQL delivered in libs/jdbc),
-   read live with import -source <name> -sql <query>
-   (or -table/-where), named parameters bound; -state / -state.column / -state.start keep the position of the last
-   processed row between runs (conf/state/<job>.properties, saved every -batch rows, at-least-once), -window re-runs
-   the query in windows, -watch <s> reads again until Ctrl-C / SIGTERM (clean stop); list shows the sources;
-   SHELL.md describes every source of import (files, URLs, connector APIs, databases) with examples
-3. Shell options: after the action, arguments and options in any order (flags such as -details, -total, -header
-   take no value); the connector templates of the distribution moved to conf/templates
-2. Shell connector given with -config <conn> only, for every action (job and flow files: key config): on the
-   command line conf/<conn>.properties or a path, without it conf/default.properties; -conn removed, the connector
-   is no longer a positional argument ("count pdi incident" fails with "Too many arguments")
-1. Command line: the connector name is the name of its file (pdi.properties = pdi, default.properties = default),
-   the one given to <conn>, -conn and -config; the "name" key is ignored there and commented out in the templates
-   (still needed by Java ConfigMapper and Karaf)
+   conf/templates/smeasy-jdbc.properties; drivers of Oracle, SQL Server, PostgreSQL and MySQL delivered in
+    libs/jdbc), read live with import -source <name> -sql <query> (or -table/-where), named parameters
+    bound; -state / -state.column / -state.start keep the position of the last processed row between
+    runs (conf/state/<job>.properties, saved every -batch rows, at-least-once), -window re-runs the
+    query in windows, -watch <s> reads again until Ctrl-C / SIGTERM (clean stop); list shows the
+    sources SHELL.md describes every source of import (files, URLs, connector APIs, databases)
+    with examples
+3. After the action, arguments and options in any order (flags such as -details,
+    -total, -header take no value); the connector templates of the distribution moved to conf/templates
+2. Shell connector given with -config <conn> only, for every action (job and flow files: key config):
+    on the command line conf/<conn>.properties or a path, without it conf/default.properties;
+    -conn removed, the connector is no longer a positional argument ("count pdi incident" fails with
+    "Too many arguments")
+1. The connector name is the name of its file (pdi.properties = pdi, default.properties = default),
+    the one given to <conn>, -conn and -config; the "name" key is ignored there and commented
+    out in the templates (still needed by Java ConfigMapper and Karaf)
 
 1.0.2
 =====
-21. ServiceNow info: xmlstats.do is read until the build and database values only (the instance writes the JVM
+21. ServiceNow info: xmlstats.do is read until the build and database values only
+    (the instance writes the JVM
     section about a minute later): info ~20 s instead of ~70 s on a PDI; info.xmlstats = false skips it
 20. Shell connector, one way for every action: [<conn>] first or -conn anywhere; on the command
     line <conn> may be a connector file (info demo = conf/demo.properties, or a path); left out,
@@ -44,7 +45,7 @@
     results of each step (count, first, items, ids, last, ...) available to the next ones as ${step.x}
 14. API review: $version is no longer a system attribute; CoreAttr renamed SysAttr, Page renamed ItemPage;
     ServerInfo nested in SMEasy (SMEasy.ServerInfo)
-13. smeasy-cli.jar: the command line shell in one jar (java -jar smeasy-cli.jar ...), with JEXL and
+13. the command line shell in one jar (java -jar smeasy-cli.jar ...), with JEXL and
     Apache POI; remedy with the BMC jars next to it (remedy/arapi.jar, remedy/log4j.jar), or inside
     for local test builds that have them in libs/remedy (never to publish); clear error when they
     are missing
