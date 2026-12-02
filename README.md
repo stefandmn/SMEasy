@@ -1,13 +1,18 @@
 # SMEasy
 
-SMEasy is a vendor-neutral Java library for Service Management platforms. One API (`Connector`, `CoreItem`,
-`ItemQuery`) works on **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. It runs standalone, in Spring or Camel applications, and inside Apache Karaf (OSGi). A shell runs data commands on any connector, from the Karaf console or from the command line.
+SMEasy is a vendor-neutral Java library for Service Management platforms, one single API 
+(`Connector`, `CoreItem`,`ItemQuery`) works on **ServiceNow**, **BMC Helix** and also for 
+**Remedy / AR System**. It runs standalone, in Spring or Camel applications, and it is special 
+designed to run over Apache Karaf (OSGi). In addition, the project exposes a shell component 
+which is able to run data commands on any connector, from the Karaf console or from the command line 
+using the standalone distribution.
 
-SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)** - a runtime and API for BMC Remedy AR System, and extends its ideas 
-to the cloud Service Management platforms (ServiceNow and BMC Helix) with a vendor-neutral API, replacing 
-the builtin container with an OSGi model, but also keeping also the standalone and compact runtime, 
-to be able to run/initiate easy and in a simple manner tasks thats needs to be reflected to the operational
-data layer in target service management system.
+**SMEasy** grew out of **[AREasy](https://github.com/stefandmn/AREasy)** - a runtime and API for 
+BMC Remedy AR System, and extends its ideas to the cloud Service Management platforms 
+(ServiceNow and BMC Helix) with a vendor-neutral API, replacing AREasy builtin container 
+with an OSGi model, but also keeping also the standalone and compact runtime for standalone 
+and simple integrations, to be able to run/initiate easy and in a simple manner tasks thats 
+needs to be reflected to the operational data layer (only) in target service management system.
 
 Version: 1.0.3 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
@@ -24,7 +29,7 @@ Version: 1.0.3 · Java 17 · Runtime dependencies: Jackson and the SLF4J API onl
 
 Every jar is also an OSGi bundle.
 
-## Quick start
+## Quick start about API
 
 ```java
 ConnectorConfig config = ConnectorConfig.builder()
@@ -59,7 +64,8 @@ Connector connector = SMEasy.connect(ConfigMapper.fromProperties(Path.of("demo-p
 
 Configuration templates for the three connectors are in [`res/config`](res/config) (`conf/` in the distribution).
 
-## Karaf
+
+## Karaf Deployment
 
 ```
 kar:install file:/path/to/smeasy-1.0.3.kar
@@ -71,10 +77,12 @@ Then add one `etc/org.smeasy.<type>-<name>.cfg` per connector. Each connector is
 OSGi service `org.smeasy.core.api.Connector` with the property `name`. The kar and the features file are in
 `conf/karaf/` of the distribution (source: `res/karaf/features.xml`).
 
-## Shell
 
-Every command takes its connector with `-config`: `-config pdi` is `conf/pdi.properties` of the distribution (the
-connector `pdi`), `-config /etc/smeasy/pdi.properties` a file elsewhere; without `-config`, `conf/default.properties`.
+## Shell Usage
+
+Every command takes its connector with `-config` (e.g. `-config pdi` which is `conf/pdi.properties`) of the 
+distribution (the connector `pdi`), `-config /etc/smeasy/pdi.properties` a file elsewhere; 
+without `-config` is the default consifuration file which is `conf/default.properties`. 
 After the action, arguments and options come in any order.
 
 ```sh
@@ -87,9 +95,8 @@ bin/smeasy import -file users.xlsx -header -call data -config pdi -item sys_user
 bin/smeasy export incident -config pdi -file open.csv -Q active=true
 ```
 
-The same commands run in Karaf as `smeasy:<action>`. See [`doc/SHELL.md`](doc/SHELL.md).
-
-The shell is also available as a single jar, with no class path to set up:
+The shell is available as a single jar, with no classpath to be set up. Also, java command is wrappped
+into a Os specific binary to become more convenient and much more simple call it and utlize it.
 
 ```sh
 java -jar smeasy-cli.jar info -config pdi                     # any OS; conf/pdi.properties
@@ -104,30 +111,34 @@ for `remedy` is included only in local builds that have it in `libs/remedy`, for
 such a jar must not be published, because the BMC jars are proprietary. Otherwise put them next to 
 the jar as `remedy/arapi.jar` and `remedy/log4j.jar`.
 
-## Build
+All shell commands run in also Karaf as `smeasy:<action>`. See [`doc/SHELL.md`](doc/SHELL.md).
 
-Apache Ant, from the project root:
+## Build Configuration
+
+Build process is driven by Apache Ant, from the project root, see below the main targets:
 
 ```sh
 ant 0.Clean 6.0.Dist     # jars, command line, docs, distribution in .out/dist/smeasy + .out/smeasy-<version>.zip
 ant 3.0.Bin              # jars only (one target per jar: 2.1.Core-JAR ... 2.6.Shell-JAR)
 ant 3.1.Bin-CLI          # smeasy-cli.jar, bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
-ant 4.0.Test             # unit tests
-ant 4.2.Test-Contract -Dcontract.config=<private connector file>   # contract suite on a live instance
 ant 5.0.Docs             # javadoc (5.1.Docs-Javadoc) and docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf (5.2.Docs-Man)
 ant 7.0.Deploy           # local deployment of the command line in deployment.path (build.properties)
 ```
 
-Libraries:
+Just to have smooth build, there is an optional file `build.properties` (should be only local in root folder but not in git),
+and it should contain 2 parameters: 
+   - `chrome.path` = browser printing the PDF manuals, and
+   - `deployment.path` = folder of `7.0.Deploy` - where your local distribution is going to be tested and deployed.
+
+### Used Libraries and Dependencies:
 - `libs` holds the runtime libraries (Jackson, SLF4J API).
 - `libs/osgi` holds the OSGi and Karaf APIs used to compile `smeasy-osgi` and the Karaf commands of `smeasy-shell`
   (provided by Karaf at runtime, not distributed).
 - `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, slf4j-simple.
 - `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, commonmark and Mermaid (PDF manuals).
-- `build.properties` (optional, local, not in git): `chrome.path` (browser printing the PDF manuals) and
-  `deployment.path` (folder of `7.0.Deploy`).
 - `libs/remedy` receives the BMC AR Java API jars, which are not part of the project (see
   [`libs/remedy/README.txt`](libs/remedy/README.txt)). Without them, `smeasy-remedy` is skipped.
+
 
 ## Documentation
 

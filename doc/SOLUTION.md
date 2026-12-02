@@ -1,4 +1,4 @@
-# SMEasy solution: architecture and design
+# SMEasy Architecture and Design
 
 SMEasy (Service Management Easy) is a Java library that gives one programming model for Service Management
 platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. 

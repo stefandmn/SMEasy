@@ -1,4 +1,4 @@
-# SMEasy shell (`smeasy-shell`)
+# SMEasy Shell (`smeasy-shell`)
 
 Data commands on any connector (`snow`, `helix`, `remedy`). The same actions run from the Karaf console, from the
 command line (no Karaf) and from job files. The logic is plain Java on top of `Connector` (`org.smeasy.shell`);
@@ -40,11 +40,11 @@ option.
 - The connector is never a positional argument: `count pdi incident` fails ("Too many arguments"), write
   `count incident -config pdi`. A wrong name fails too (`-config pdl`: unknown connector `pdl`).
 
+Every action below except `list`, `run` and `flow` takes `-config <conn>` (the connector).
+
 | Action | Purpose |
 |---|---|
 | `list` | known connectors |
-
-Every action below takes `-config <conn>` (the connector).
 | `info [-details]` | product, version, build, database of the instance (ServiceNow: system properties and `xmlstats.do`; AR System: server information) |
 | `describe <item>` | attributes of an item type |
 | `read <item> <id>` | one item (`-select`, `-attachments`) |

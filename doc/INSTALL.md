@@ -1,4 +1,4 @@
-# SMEasy: installation and deployment
+# SMEasy Installation and Deployment
 
 The distribution is the starting point for every way of using SMEasy.
 
@@ -19,35 +19,39 @@ smeasy/
 
 Requirements:
 - Java 17 or later.
-- For Karaf: Apache Karaf 4.4.x. The features were verified/tested on Karaf 4.4.6.
+- For Karaf: Apache Karaf 4.4.x. The features were verified and fully tested on Karaf 4.4.6.
 - For the `remedy` adapter: the AR Java API of BMC (`arapi*.jar`) and log4j 1.2, which are not part of SMEasy,
   you need to add them by yourself from your AR distribution.
 
 ## 1. Connector configuration
 
 Every connector is described by a properties file with the same keys everywhere: as a standalone file, in Karaf, or
-in Java. Start from a template in `conf/`:
+in Java. Start from a template in `conf/templates/` (`smeasy-snow.properties`, `smeasy-helix.properties`,
+`smeasy-remedy.properties`):
 
 ```properties
 type      = snow
 url       = https://<instance>.service-now.com
 auth.type = basic
-username  = ${env:SMEASY_SNOW_USER}
+username  = ${env:SMEASY_SNOW_USER} 
 password  = ${env:SMEASY_SNOW_PASSWORD}
 ```
 
+- **Where:** on the command line, in the `conf/` folder of the distribution (section 3); in Karaf, in the `etc/`
+  folder of Karaf, as a `.cfg` file (section 4.2); in Java, wherever the application reads it from (section 2).
 - **Name:** on the command line the connector is named after its file (`pdi.properties` = `pdi`). In Java
   (`ConfigMapper`) and Karaf add a `name` key; the command line ignores it.
-- **Secrets:** do not write them in clear text. Use `${env:NAME}` (environment variable) or `${sys:NAME}`
-  (system property); they are resolved when the configuration is loaded.
+- **Secrets:** it ois recomanded to not write them in clear text. Use `${env:NAME}` (environment variable) or `${sys:NAME}`
+  (system property); they are resolved when the configuration is loaded. Otherwise you can specify the clear values but
+  try toi secure the file to the operating system level
 - **Access rights:** keep standalone files readable only by their owner (`chmod 600`), outside any source repository.
 - **Settings:** the templates list the optional ones: timeouts, retry, TLS, proxy, item keys and adapter settings.
 
 | Adapter | `type` | `url` | Authentication |
 |---|---|---|---|
-| ServiceNow | `snow` | `https://<instance>.service-now.com` | `basic`, `oauth_client_credentials`, `oauth_password` |
-| BMC Helix (AR REST) | `helix` | `https://<server>:8443` | `basic` (AR-JWT login) or OAuth 2.0 with `token.url = https://<sso>/rsso/oauth2/token` |
-| Remedy (AR Java API) | `remedy` | `arsys://<server>:<port>` | `basic` |
+| ServiceNow | `snow` | `https://<instance>.service-now.com` | `basic`, or OAuth 2.0 with `oauth_client_credentials`, `oauth_password` |
+| BMC Helix (AR REST) | `helix` | `https://<instance>.onbmc.com` | `basic` (AR-JWT login) or OAuth 2.0 with `token.url = https://<sso>/rsso/oauth2/token` |
+| Remedy (AR Java API) | `remedy` | `arsys://<server>:<port>` | `classic` |
 
 ## 2. As a library in a Java application
 
@@ -178,13 +182,34 @@ to Karaf.
 
 ### 4.2 Configure the connectors
 
-Create one file per connector in `etc/`, named `org.smeasy.<type>-<name>.cfg`, with the keys of section 1 and the
-`name` key (required in Karaf; uncomment it in the templates):
+Karaf has no `conf/` folder: the connectors are defined in the `etc/` folder of Karaf (`<karaf>/etc`), the folder
+Karaf watches for its own configuration (Config Admin). They are not inside the bundles: the bundles only read them.
 
+One file per connector, named `org.smeasy.<type>-<name>.cfg`:
+
+| Part | Meaning |
+|---|---|
+| `org.smeasy.<type>` | the adapter that creates the connector: `org.smeasy.snow`, `org.smeasy.helix` or `org.smeasy.remedy` |
+| `-<name>` | any text that tells the files apart; use the connector name |
+| `.cfg` | the Karaf configuration extension; the content is the same `key = value` format as a `.properties` file |
+
+The content is the template of section 1, with the `name` key filled in (required in Karaf; it is the name used by
+`smeasy:* -config <name>` and by the bundles). For example, a ServiceNow connector `pdi`:
+
+```sh
+cp /opt/smeasy/conf/templates/smeasy-snow.properties <karaf>/etc/org.smeasy.snow-pdi.cfg
 ```
-etc/org.smeasy.snow-pdi.cfg
-etc/org.smeasy.helix-itsm.cfg
+
+```properties
+# <karaf>/etc/org.smeasy.snow-pdi.cfg
+name      = pdi
+url       = https://<instance>.service-now.com
+auth.type = basic
+username  = ${env:SMEASY_SNOW_USER}
+password  = ${env:SMEASY_SNOW_PASSWORD}
 ```
+
+A second connector is a second file, e.g. `etc/org.smeasy.helix-itsm.cfg` with `name = itsm`.
 
 - **Detection:** Karaf picks the files up at once. Each one becomes an OSGi service `org.smeasy.core.api.Connector`
   with the properties `name`, `type` and `smeasy.pid`.
@@ -192,6 +217,8 @@ etc/org.smeasy.helix-itsm.cfg
 - **Type:** the `type` key may be left out, because it is given by the file name. If it is given, it must match.
 - **Secrets:** use `${env:NAME}` references, set in the environment of the Karaf process (for example in
   `bin/setenv`).
+- **Default connector:** `smeasy:*` commands without `-config` use the connector named `default`, or else the only
+  one.
 
 Check:
 ```
