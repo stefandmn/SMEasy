@@ -4,7 +4,7 @@
 platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. **SMEasy** could run as a standalone
 conatiner, in Spring or Camel applications, and also an Apache Karaf bundle.
 
-Current release is 1.0.3.
+Current release is 1.1.0.
 
 ## Origins
 
@@ -305,10 +305,11 @@ flowchart LR
     url["URL<br/>https://..."] --> rows
     api["Connector API<br/>pdi:/api/now/table/..."] --> rows
     db["Database (JDBC)<br/>Oracle, SQL Server,<br/>PostgreSQL, MySQL"] --> rows
+    kafka["Kafka topics<br/>GoldenGate events, JSON"] --> rows
     rows["rows<br/>${F.column}"] --> map["mapping<br/>-D attr=${F.col}<br/>-match key"]
     map --> data["data<br/>create / update /<br/>merge / delete"]
     data --> sn[("ServiceNow,<br/>Helix, Remedy")]
-    data -. "position saved<br/>(databases)" .-> state[("conf/state")]
+    data -. "position saved<br/>(database: conf/state,<br/>Kafka: group offsets)" .-> state[("position")]
 ```
 
 | Source | How it is given | What it is for |
@@ -317,13 +318,20 @@ flowchart LR
 | URL | `-file https://host/rooms.xml` | files published by a web server |
 | Connector API | `-file pdi:/api/now/table/...` | data of an instance, with the connector's authentication |
 | Database | `-source oradb -sql "SELECT ..."` | live data: Oracle GoldenGate targets, IBM DataStage staging tables, any JDBC database |
+| Kafka | `-source gg-users` | live change events: Oracle GoldenGate for Big Data (Kafka handler, JSON), any JSON messages |
 | Another connector | `data -source test` | migration between two instances, record to record |
 
 A database source is a file in `conf/`, like a connector file (`conf/oradb.properties`, where `type = jdbc`, URL and
 account for connectivity); the drivers included in the distributions are Oracle, SQL Server, PostgreSQL and MySQL, and 
 are kept in `libs/jdbc`. 
 With `-state`, the import remembers the last row it processed, so the next run reads only the new rows; with `-watch` 
-it keeps running and reads the new rows every few seconds.
+it keeps running and reads the new rows every few seconds. In Karaf the database sources are the `DataSource`
+services of the container (pax-jdbc), named like the data source.
+
+A Kafka source is a file in `conf/` too (`conf/gg-users.properties`, where `type = kafka`, the brokers, the consumer
+group and the topic); the Kafka client is in `libs/optional`. Each message is a row: for GoldenGate the columns of
+the changed row plus the operation (`$op`: I, U, D). The consumer group keeps the position, so each run reads only
+the new messages, and several processes of the same group share the partitions.
 
 Few examples:
 
@@ -340,6 +348,11 @@ smeasy import -source oradb -table HR.DEPARTMENTS -call data -config pdi -item c
 smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" \
        -state users -state.column SEQ -state.start 0 -watch 60 \
        -call data -config pdi -item sys_user -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}' \
+       -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
+
+# 4. live from Kafka: the GoldenGate events of the users, every 30 seconds
+smeasy import -source gg-users -watch 30 \
+       -call data -config pdi -item sys_user -op '${= F.$op == "D" ? "delete" : "merge"}' \
        -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
 ```
 

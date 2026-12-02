@@ -30,6 +30,7 @@ import java.sql.Statement;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -151,6 +152,20 @@ class ImportSourceTest
 		out = run("import", "-source", "hrdb", "-table", "CDC_USERS", "-where", "OP_TYPE <> 'D'", "-call", "data", "-config", "dst", "-item", "sys_user",
 				"-op", "${= F.OP_TYPE == 'I' ? 'skip' : 'merge'}", "-match", "user_name", "-D", "user_name=${F.LOGIN}", "-report");
 		assertFalse(out.contains("created"), out);
+	}
+
+	@Test
+	void errorsOfEveryRowInOneFile() throws Exception
+	{
+		for (String login : new String[]{"jdoe", "jdoe", "asmith", "asmith"}) dst.put("sys_user", "user_name", login);
+		Files.write(dir.resolve("errors.txt"), "old content\n".getBytes(StandardCharsets.UTF_8));
+
+		run("import", "-source", "hrdb", "-table", "CDC_USERS", "-call", "data", "-config", "dst", "-item", "sys_user", "-op", "merge",
+				"-match", "user_name", "-D", "user_name=${F.LOGIN}", "-force", "-errorsout", "errors.txt");
+
+		List<String> lines = Files.readAllLines(dir.resolve("errors.txt"), StandardCharsets.UTF_8);
+		assertEquals(4, lines.size(), "one line per failed row, the old content removed: " + lines);
+		assertTrue(lines.get(0).contains("More than one"), lines.get(0));
 	}
 
 	@Test

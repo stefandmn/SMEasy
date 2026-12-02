@@ -199,6 +199,36 @@ class JdbcReaderTest
 	}
 
 	@Test
+	void dataSourceOfTheContainer() throws IOException
+	{
+		org.h2.jdbcx.JdbcDataSource pool = new org.h2.jdbcx.JdbcDataSource();
+		pool.setURL(URL);
+		pool.setUser("sa");
+		pool.setPassword("");
+
+		Map<String, String> definition = new LinkedHashMap<>();
+		definition.put("name", "hr");
+		definition.put("type", "jdbc");
+		definition.put("datasource", "hr");
+
+		JdbcReader.dataSources(name -> name.equals("hr") ? pool : null);
+		try
+		{
+			try (JdbcReader reader = new JdbcReader(definition, "SELECT LOGIN FROM CDC_USERS ORDER BY SEQ", null, null, 0, 0))
+			{
+				assertEquals(5, all(reader).size());
+			}
+
+			definition.put("datasource", "other");
+			assertThrows(ShellException.class, () -> new JdbcReader(definition, "SELECT 1", null, null, 0, 0).next());
+		}
+		finally
+		{
+			JdbcReader.dataSources(null);
+		}
+	}
+
+	@Test
 	void errors()
 	{
 		JdbcReader.State noStart = new JdbcReader.State(dir.resolve("none.properties"), "SEQ", null);

@@ -36,9 +36,9 @@ class ConfigTemplatesTest
 	@Test
 	void templatesAreValidConfigurations() throws IOException
 	{
-		// connector templates only: smeasy-jdbc.properties is a data source of the shell
+		// connector templates only: smeasy-jdbc / smeasy-kafka.properties are data sources of the shell
 		File[] files = new File(System.getProperty("smeasy.templates")).listFiles((dir, name) -> name.startsWith("smeasy-") && name.endsWith(".properties")
-				&& !name.equals("smeasy-jdbc.properties"));
+				&& !name.equals("smeasy-jdbc.properties") && !name.equals("smeasy-kafka.properties"));
 		assertNotNull(files);
 		assertEquals(3, files.length);
 

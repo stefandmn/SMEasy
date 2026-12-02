@@ -377,7 +377,7 @@ Product-Years: ${project.years}
 	  -->
 	<target name="2.6.Shell-JAR" depends="2.1.Core-JAR" description="Build smeasy-shell.jar">
 		<module-jar module="${project.name}-shell" automatic-name="org.smeasy.shell" exports="org.smeasy.shell;version=${project.version}"
-					instructions="Bundle-Activator: org.smeasy.shell.providers.KarafShellActivator&#10;Main-Class: org.smeasy.shell.SMEasyShell&#10;Import-Package: org.apache.karaf.shell.api.console;resolution:=optional,org.apache.commons.jexl3.*;resolution:=optional,org.apache.poi.*;resolution:=optional,*">
+					instructions="Bundle-Activator: org.smeasy.shell.providers.KarafShellActivator&#10;Main-Class: org.smeasy.shell.SMEasyShell&#10;Import-Package: org.apache.karaf.shell.api.console;resolution:=optional,org.apache.commons.jexl3.*;resolution:=optional,org.apache.poi.*;resolution:=optional,org.apache.kafka.*;resolution:=optional,*">
 			<packages>
 				<include name="org/smeasy/shell/**"/>
 			</packages>

@@ -14,7 +14,7 @@ with an OSGi model, but also keeping also the standalone and compact runtime for
 and simple integrations, to be able to run/initiate easy and in a simple manner tasks thats 
 needs to be reflected to the operational data layer (only) in target service management system.
 
-Version: 1.0.3 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
+Version: 1.1.0 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
 ## Modules
 
@@ -68,7 +68,7 @@ Configuration templates of the connectors and of the database sources are in [`r
 ## Karaf Deployment
 
 ```
-kar:install file:/path/to/smeasy-1.0.3.kar
+kar:install file:/path/to/smeasy-1.1.0.kar
 feature:install smeasy-snow smeasy-shell  
 ```
 Additionally, you can include optional packages `smeasy-helix`, `smeasy-remedy`
@@ -97,7 +97,7 @@ bin/smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :se
 ```
 
 `import` reads files (csv, tsv, xml, json, xls, xlsx), URLs, connector APIs and databases (`-source`, a
-`conf/<name>.properties` with `type = jdbc`; drivers of Oracle, SQL Server, PostgreSQL and MySQL in `libs/jdbc`), live and with a saved position.
+`conf/<name>.properties` with `type = jdbc`; drivers of Oracle, SQL Server, PostgreSQL and MySQL in `libs/jdbc`) and Kafka topics (`type = kafka`, e.g. GoldenGate change events), live and with a saved position.
 
 The shell is available as a single jar, with no classpath to be set up. Also, java command is wrappped
 into a Os specific binary to become more convenient and much more simple call it and utlize it.
@@ -141,7 +141,7 @@ and it should contain 2 parameters:
 - `libs` holds the runtime libraries (Jackson, SLF4J API).
 - `libs/osgi` holds the OSGi and Karaf APIs used to compile `smeasy-osgi` and the Karaf commands of `smeasy-shell`
   (provided by Karaf at runtime, not distributed).
-- `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, slf4j-simple.
+- `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, the Kafka client (with lz4 and snappy), slf4j-simple.
 - `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, commonmark and Mermaid (PDF manuals), H2 (database of the tests).
 - `libs/jdbc` holds the JDBC drivers of the database sources of `import -source` (Oracle, SQL Server, PostgreSQL,
   MySQL; each under its own license, see `THIRD-PARTY.txt`), distributed in `libs/jdbc`.

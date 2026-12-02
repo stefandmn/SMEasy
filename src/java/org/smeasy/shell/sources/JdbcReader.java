@@ -54,6 +54,8 @@ import java.util.ServiceLoader;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import javax.sql.DataSource;
+
 /**
  * Rows of an SQL query on a JDBC source (<code>type = jdbc</code>), read without an intermediate file.
  * <p>
@@ -74,6 +76,10 @@ import java.util.regex.Pattern;
  * Values are texts for the connectors: timestamps converted to UTC as <code>yyyy-MM-dd HH:mm:ss</code> (the internal
  * format of ServiceNow), dates as <code>yyyy-MM-dd</code>, numbers without exponent or trailing zeros, binary values
  * in Base64.
+ * <p>
+ * <b>Data sources of a container.</b> In Karaf the definition has no <code>url</code> but a <code>datasource</code>
+ * key: the name of a <code>javax.sql.DataSource</code> service (pax-jdbc), found by the lookup set with
+ * {@link #dataSources(Function)}; the pool of the container gives the connections.
  * <p>
  * <b>State.</b> With a {@link State}, the reader remembers the value of the state column of the last row returned
  * and {@link #commit()} writes it in the state file (atomically). The next run binds it to <code>:column</code>
@@ -103,6 +109,8 @@ public final class JdbcReader implements SourceReader
         //no content here
 	}
 
+	private static volatile Function<String, DataSource> dataSources;
+
 	private final Map<String, String> definition;
 	private final String sql;
 	private final List<String> parameters = new ArrayList<>();
@@ -114,6 +122,7 @@ public final class JdbcReader implements SourceReader
 
 	private URLClassLoader loader;
 	private Connection connection;
+	private boolean pooled;
 	private PreparedStatement statement;
 	private ResultSet rows;
 	private int[] types;
@@ -147,6 +156,16 @@ public final class JdbcReader implements SourceReader
 		String timezone = definition.get("timezone");
 
 		this.zone = timezone != null && !timezone.trim().isEmpty() ? ZoneId.of(timezone.trim()) : ZoneId.systemDefault();
+	}
+
+	/**
+	 * Set how the data sources of the container are found (Karaf: the <code>DataSource</code> services, by name).
+	 *
+	 * @param lookup gives a data source by name, <code>null</code> if unknown; <code>null</code> to remove the lookup
+	 */
+	public static void dataSources(Function<String, DataSource> lookup)
+	{
+		dataSources = lookup;
 	}
 
 	/**
@@ -327,6 +346,12 @@ public final class JdbcReader implements SourceReader
 			if (connection != null)
 			{
 				if (!connection.getAutoCommit()) connection.rollback();
+				if (pooled)
+				{
+					// back to the pool as it was given
+					connection.setAutoCommit(true);
+					connection.setReadOnly(false);
+				}
 				connection.close();
 			}
 		}
@@ -565,6 +590,17 @@ public final class JdbcReader implements SourceReader
 
 	private Connection connect() throws SQLException, IOException
 	{
+		String dataSource = definition.get("datasource");
+		if (dataSource != null && !dataSource.trim().isEmpty())
+		{
+			Function<String, DataSource> lookup = dataSources;
+			DataSource found = lookup != null ? lookup.apply(dataSource.trim()) : null;
+			if (found == null) throw new ShellException("Source " + name() + ": no data source '" + dataSource + "' (a DataSource service of the container)");
+
+			pooled = true;
+			return found.getConnection();
+		}
+
 		String url = definition.get("url");
 
 		if (url == null || url.trim().isEmpty()) throw new ShellException("Source " + name() + ": the key url is required");
