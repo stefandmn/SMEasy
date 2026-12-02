@@ -1,19 +1,22 @@
 1.2.0
 =====
-4. Shell run: jobs are called by name from the job folder, the same way on the command line (conf/jobs) and in
-   Karaf (etc/jobs): run <name>; run alone lists the jobs (action, description); a path still works; the system
-   property smeasy.jobs gives one folder to both; in Karaf relative paths are relative to <karaf>, whatever the
-   folder it was started from; the distribution has conf/jobs/check.properties (reads only)
-3. Database sources: the "zero dates" of MySQL / MariaDB (0000-00-00) are read as no value instead of stopping the
-   import; tested on MariaDB 10.11 with the MySQL driver of libs/jdbc, on the command line and in Karaf
+4. Shell `run` command for the jobs are called by name from the default `jobs` folder,
+    the same way on the command line (conf/jobs) and in Karaf (etc/jobs): run <name>;
+    run alone lists the jobs (action, description); a path still works; the system property
+    smeasy.jobs gives one folder to both; in Karaf relative paths are relative to <karaf>,
+    whatever the folder it was started from; the distribution has conf/jobs/check.properties
+    (reads only)
+3. Database sources: the "zero dates" of MySQL / MariaDB (0000-00-00) are read as no value instead
+    of stopping the import; tested on MariaDB 10.11 with the MySQL driver of libs/jdbc, on the
+    command line and in Karaf
 2. The connector name in Karaf is taken from the file name when the name key is missing
-   (etc/org.smeasy.snow-pdi.cfg = connector pdi, as conf/pdi.properties on the command line); INSTALL.md
-   describes now the full config rules of the file names (dash between type and name in .cfg)
+    (etc/org.smeasy.snow-pdi.cfg = connector pdi, as conf/pdi.properties on the command line); INSTALL.md
+    describes now the full config rules of the file names (dash between type and name in .cfg)
 1. New shell implementation: package command: list and export the packages of configuration changes
-   of a platform into XML format (`package list [text]`, and `package export <name|id> -file <file>`):
-   ServiceNow manages the specified update set (the remote update set and its sys_update_xml records),
-   importable anywhere with the platform tools), and AR System packing lists (remedy: one AR XML
-   definition file with the objects and the packing list definition); not available for helix.
+    of a platform into XML format (`package list [text]`, and `package export <name|id> -file <file>`):
+    ServiceNow manages the specified update set (the remote update set and its sys_update_xml records),
+    importable anywhere with the platform tools), and AR System packing lists (remedy: one AR XML
+    definition file with the objects and the packing list definition); not available for helix.
 
 1.1.0
 =====
