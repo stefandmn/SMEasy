@@ -19,6 +19,7 @@ import com.bmc.arsys.api.Constants;
 import com.bmc.arsys.api.Entry;
 import com.bmc.arsys.api.OutputInteger;
 import com.bmc.arsys.api.SortInfo;
+import com.bmc.arsys.api.StructItemInfo;
 import com.bmc.arsys.api.Value;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.SMEasy;
@@ -43,6 +44,7 @@ import org.smeasy.core.api.query.SysAttr;
 import org.smeasy.core.api.schema.AttributeDefinition;
 import org.smeasy.core.api.schema.AttributeType;
 import org.smeasy.core.api.schema.ItemType;
+import org.smeasy.core.spi.PackageSupport;
 import org.smeasy.remedy.impl.RemedyErrors;
 import org.smeasy.remedy.impl.RemedyFormLoader;
 import org.smeasy.remedy.impl.RemedyQualification;
@@ -50,13 +52,18 @@ import org.smeasy.remedy.impl.RemedySession;
 import org.smeasy.remedy.impl.RemedySettings;
 import org.smeasy.remedy.impl.RemedyValues;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -98,7 +105,7 @@ import java.util.stream.StreamSupport;
  * 	<li>{@link #merge} and {@link #updateIf} are not atomic (search, then write, then check).</li>
  * </ul>
  */
-public final class RemedyConnector implements Connector
+public final class RemedyConnector implements Connector, PackageSupport
 {
 	/** Connector type. */
 	public static final String TYPE = "remedy";
@@ -505,6 +512,54 @@ public final class RemedyConnector implements Connector
 		}
 
 		return new SMEasy.ServerInfo("AR System", details.get("version"), null, details.get("db_type"), details.get("db_version"), details);
+	}
+
+	/**
+	 * Get the packing lists of the server (packages).
+	 *
+	 * @param filter text the names contain (case-insensitive), <code>null</code> for all
+	 * @return packing lists, sorted by name (identifier = name)
+	 */
+	@Override
+	public List<PackageSupport.Package> packages(String filter)
+	{
+		checkOpen();
+		List<String> names = new ArrayList<>(call("packages", null, true, session::packingLists));
+		Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+
+		String wanted = filter != null ? filter.trim().toLowerCase(Locale.ROOT) : "";
+		List<PackageSupport.Package> packages = new ArrayList<>();
+		for (String name : names)
+		{
+			if (wanted.isEmpty() || name.toLowerCase(Locale.ROOT).contains(wanted)) packages.add(new PackageSupport.Package(name, name, null, null, null));
+		}
+		return packages;
+	}
+
+	/**
+	 * Export a packing list: the definitions of the objects it references and the packing list itself, in one AR
+	 * XML definition file.
+	 *
+	 * @param name name of the packing list
+	 * @param out  stream receiving the XML
+	 * @return number of objects exported, the packing list not counted
+	 */
+	@Override
+	public int exportPackage(String name, OutputStream out)
+	{
+		checkOpen();
+		List<StructItemInfo> items = call("export", name, true, () -> session.packingList(name));
+		byte[] xml = call("export", name, true, () -> session.exportDef(items));
+
+		try
+		{
+			out.write(xml);
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException("Cannot write the definitions of " + name + ": " + e.getMessage(), e);
+		}
+		return items.size() - 1;
 	}
 
 	/**

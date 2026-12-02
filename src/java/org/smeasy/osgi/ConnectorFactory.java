@@ -39,7 +39,8 @@ import java.util.Map;
 /**
  * <code>ManagedServiceFactory</code> of one connector type (factory PID <code>org.smeasy.&lt;type&gt;</code>). Each
  * configuration is mapped with {@link ConfigMapper} (keys as in a connector properties file; <code>type</code> may be
- * omitted, <code>name</code> is required) and gives one {@link Connector}, registered as service with the properties
+ * omitted; <code>name</code> may be omitted for a file <code>etc/org.smeasy.&lt;type&gt;-&lt;name&gt;.cfg</code>, which gives the
+ * name) and gives one {@link Connector}, registered as service with the properties
  * <code>name</code>, <code>type</code> and <code>smeasy.pid</code> (also under its class names, e.g.
  * <code>org.smeasy.core.http.HttpConnector</code> for {@code invoke}). An updated configuration closes and replaces
  * the connector; a deleted one unregisters and closes it.
@@ -50,6 +51,9 @@ public final class ConnectorFactory implements ManagedServiceFactory
 
 	private final BundleContext context;
 	private final ConnectorProvider provider;
+
+	/** Property of Karaf (Felix FileInstall) giving the file of a configuration */
+	static final String FILE_NAME = "felix.fileinstall.filename";
 
     private final Map<String, Registered> connectors = new HashMap<>();
 
@@ -85,6 +89,28 @@ public final class ConnectorFactory implements ManagedServiceFactory
 		return "SMEasy connector factory (" + provider.type() + ")";
 	}
 
+	/**
+	 * Get the connector name given by a configuration file: <code>org.smeasy.&lt;type&gt;-&lt;name&gt;.cfg</code> gives
+	 * <code>&lt;name&gt;</code>.
+	 *
+	 * @param file file of the configuration (Karaf: <code>felix.fileinstall.filename</code>, a URL or a path), may be
+	 *             <code>null</code>
+	 * @return name, <code>null</code> if the file name has no name part
+	 */
+	static String fileName(Object file)
+	{
+		if (file == null) return null;
+
+		String path = String.valueOf(file);
+		String base = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+		if (base.endsWith(".cfg")) base = base.substring(0, base.length() - ".cfg".length());
+		else if (base.endsWith(".config")) base = base.substring(0, base.length() - ".config".length());
+
+		int dash = base.indexOf('-');
+		String name = dash > 0 && base.startsWith(ProviderRegistry.PID_PREFIX) ? base.substring(dash + 1).trim() : "";
+		return name.isEmpty() ? null : name;
+	}
+
 	@Override
 	public synchronized void updated(String pid, Dictionary<String, ?> properties) throws ConfigurationException
 	{
@@ -97,6 +123,14 @@ public final class ConnectorFactory implements ManagedServiceFactory
 		{
 			String key = keys.nextElement();
 			values.put(key, properties.get(key));
+		}
+
+		// without a name key, the name of the file: etc/org.smeasy.snow-pdi.cfg is the connector pdi (as on the command line)
+		Object name = values.get("name");
+		if (name == null || String.valueOf(name).trim().isEmpty())
+		{
+			String file = fileName(values.get(FILE_NAME));
+			if (file != null) values.put("name", file);
 		}
 
 		Object type = values.get("type");

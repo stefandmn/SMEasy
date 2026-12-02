@@ -14,7 +14,7 @@ with an OSGi model, but also keeping also the standalone and compact runtime for
 and simple integrations, to be able to run/initiate easy and in a simple manner tasks thats 
 needs to be reflected to the operational data layer (only) in target service management system.
 
-Version: 1.1.0 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
+Version: 1.2.0 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
 ## Modules
 
@@ -68,7 +68,7 @@ Configuration templates of the connectors and of the database sources are in [`r
 ## Karaf Deployment
 
 ```
-kar:install file:/path/to/smeasy-1.1.0.kar
+kar:install file:/path/to/smeasy-1.2.0.kar
 feature:install smeasy-snow smeasy-shell  
 ```
 Additionally, you can include optional packages `smeasy-helix`, `smeasy-remedy`
@@ -93,6 +93,7 @@ bin/smeasy search incident -config pdi -Q active=true -select number,short_descr
 bin/smeasy data -config pdi -item incident -op update -Q priority=5 -D urgency=3 -report
 bin/smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.login}'
 bin/smeasy export incident -config pdi -file open.csv -Q active=true
+bin/smeasy package export "My changes" -config pdi -file mychanges.xml   # update set / packing list to XML
 bin/smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" -state users -state.column SEQ -state.start 0 -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.LOGIN}'
 ```
 

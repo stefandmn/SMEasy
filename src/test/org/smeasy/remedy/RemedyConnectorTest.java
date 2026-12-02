@@ -444,6 +444,25 @@ class RemedyConnectorTest
 	}
 
 	@Test
+	void packingListsAreThePackages()
+	{
+		List<org.smeasy.core.spi.PackageSupport.Package> packages = remedy.packages("smeasy");
+		assertEquals(1, packages.size());
+		assertEquals("SMEasy Changes", packages.get(0).name());
+		assertEquals(2, remedy.packages(null).size());
+
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+		assertEquals(2, remedy.exportPackage("SMEasy Changes", out), "the objects, the packing list not counted");
+		assertTrue(out.toString(java.nio.charset.StandardCharsets.UTF_8).contains("count=\"3\""), "the objects and the packing list itself");
+		assertEquals(com.bmc.arsys.api.StructItemInfo.CONTAINER, session.exported.get(2).getType());
+
+		assertThrows(org.smeasy.core.api.exception.SMEasyException.class, () -> remedy.exportPackage("Nope", new java.io.ByteArrayOutputStream()));
+		assertEquals(com.bmc.arsys.api.StructItemInfo.ACTIVE_LINK, org.smeasy.remedy.impl.RemedySession.type(com.bmc.arsys.api.ReferenceType.ACTIVELINK));
+		assertEquals(com.bmc.arsys.api.StructItemInfo.CONTAINER, org.smeasy.remedy.impl.RemedySession.type(com.bmc.arsys.api.ReferenceType.PACKINGLIST_GUIDE));
+		assertEquals(-1, org.smeasy.remedy.impl.RemedySession.type(com.bmc.arsys.api.ReferenceType.GROUP_DATA), "data is not a definition");
+	}
+
+	@Test
 	void configurationIsChecked()
 	{
 		assertThrows(ConnectorConfigException.class, () -> RemedyConnector.create(ConnectorConfig.builder().name("x").type("remedy")
@@ -490,6 +509,7 @@ class RemedyConnectorTest
 	private static final class FakeSession implements RemedySession
 	{
 		final Map<String, Entry> entries = new LinkedHashMap<>();
+		List<com.bmc.arsys.api.StructItemInfo> exported;
 		final Map<String, List<String>> matches = new LinkedHashMap<>();
 		final Deque<ARException> failures = new ArrayDeque<>();
 		java.util.function.Consumer<Entry> overwrite;
@@ -596,6 +616,30 @@ class RemedyConnectorTest
 		{
 			blobs++;
 			return ((AttachmentValue) entries.get(id).get(fieldId).getValue()).getContent();
+		}
+
+		@Override
+		public List<String> packingLists()
+		{
+			return java.util.Arrays.asList("SMEasy Changes", "HPD Fixes");
+		}
+
+		@Override
+		public List<com.bmc.arsys.api.StructItemInfo> packingList(String name) throws ARException
+		{
+			if (!name.equals("SMEasy Changes")) throw error(303, "Container does not exist on server");
+			List<com.bmc.arsys.api.StructItemInfo> items = new ArrayList<>();
+			items.add(new com.bmc.arsys.api.StructItemInfo(com.bmc.arsys.api.StructItemInfo.SCHEMA, "HPD:Help Desk"));
+			items.add(new com.bmc.arsys.api.StructItemInfo(com.bmc.arsys.api.StructItemInfo.FILTER, "HPD:HD-Validate"));
+			items.add(new com.bmc.arsys.api.StructItemInfo(com.bmc.arsys.api.StructItemInfo.CONTAINER, name));
+			exported = items;
+			return items;
+		}
+
+		@Override
+		public byte[] exportDef(List<com.bmc.arsys.api.StructItemInfo> items)
+		{
+			return ("<?xml version=\"1.0\"?><definitions count=\"" + items.size() + "\"/>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
 		}
 
 		@Override

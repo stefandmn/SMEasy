@@ -23,6 +23,7 @@ import org.smeasy.shell.actions.HelpAction;
 import org.smeasy.shell.actions.ImportAction;
 import org.smeasy.shell.actions.InfoAction;
 import org.smeasy.shell.actions.ListAction;
+import org.smeasy.shell.actions.PackageAction;
 import org.smeasy.shell.actions.ReadAction;
 import org.smeasy.shell.actions.RunAction;
 import org.smeasy.shell.actions.SearchAction;
@@ -72,6 +73,7 @@ public final class Shell
 		register(new ImportAction());
 		register(new ExportAction());
 		register(new AttachmentAction());
+		register(new PackageAction());
 		register(new RunAction());
 		register(new FlowAction());
 		register(new HelpAction());

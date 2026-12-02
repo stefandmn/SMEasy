@@ -206,7 +206,9 @@ final class KarafCommands
 			for (Object argument : arguments) tokens.add(String.valueOf(argument));
 
 			ShellContext context = new ShellContext(shell, this::connector, this::names, name -> source(bundle, name), () -> dataSourceNames(bundle),
-					session.getConsole(), session.currentDir());
+					session.getConsole(), directory(session));
+			String etc = System.getProperty("karaf.etc");
+			if (etc != null) context.shared().put(ShellContext.JOBS, Paths.get(etc, "jobs"));
 			shell.run(context, action.name(), ShellOptions.parse(tokens));
 			return null;
 		}
@@ -242,6 +244,16 @@ final class KarafCommands
 			return names;
 		}
 
+	}
+
+	/**
+	 * Get the directory of relative file names: the Karaf base folder, so that a relative path does not depend on the
+	 * folder Karaf was started from (else the current directory of the session).
+	 */
+	private static java.nio.file.Path directory(Session session)
+	{
+		String base = System.getProperty("karaf.base");
+		return base != null ? Paths.get(base) : session.currentDir();
 	}
 
 	private static String escape(String value)

@@ -75,7 +75,7 @@ import javax.sql.DataSource;
  * <p>
  * Values are texts for the connectors: timestamps converted to UTC as <code>yyyy-MM-dd HH:mm:ss</code> (the internal
  * format of ServiceNow), dates as <code>yyyy-MM-dd</code>, numbers without exponent or trailing zeros, binary values
- * in Base64.
+ * in Base64; the "zero dates" of MySQL / MariaDB (<code>0000-00-00</code>) are no value.
  * <p>
  * <b>Data sources of a container.</b> In Karaf the definition has no <code>url</code> but a <code>datasource</code>
  * key: the name of a <code>javax.sql.DataSource</code> service (pax-jdbc), found by the lookup set with
@@ -509,8 +509,8 @@ public final class JdbcReader implements SourceReader
 			}
 			case Types.DATE:
 			{
-				java.sql.Date value = rows.getDate(column);
-				return value != null ? value.toLocalDate().toString() : null;
+				LocalDate value = localDate(column);
+				return value != null ? value.toString() : null;
 			}
 			case Types.NUMERIC:
 			case Types.DECIMAL:
@@ -551,7 +551,7 @@ public final class JdbcReader implements SourceReader
 
 		if (type == Types.DATE)
 		{
-			LocalDate value = rows.getObject(column, LocalDate.class);
+			LocalDate value = localDate(column);
 			return value != null ? value.toString() : null;
 		}
 
@@ -560,9 +560,47 @@ public final class JdbcReader implements SourceReader
 
 	private LocalDateTime localDateTime(int column) throws SQLException
 	{
-		Timestamp value = rows.getTimestamp(column);
+		try
+		{
+			Timestamp value = rows.getTimestamp(column);
+			return value != null ? value.toLocalDateTime() : null;
+		}
+		catch (SQLException e)
+		{
+			if (zeroDate(column)) return null;
+			throw e;
+		}
+	}
 
-		return value != null ? value.toLocalDateTime() : null;
+	private LocalDate localDate(int column) throws SQLException
+	{
+		try
+		{
+			java.sql.Date value = rows.getDate(column);
+			return value != null ? value.toLocalDate() : null;
+		}
+		catch (SQLException e)
+		{
+			if (zeroDate(column)) return null;
+			throw e;
+		}
+	}
+
+	/**
+	 * Tell whether a date the driver cannot read is a "zero date" of MySQL / MariaDB (<code>0000-00-00</code>, e.g.
+	 * the dates of WordPress drafts): it is read as no value.
+	 */
+	private boolean zeroDate(int column)
+	{
+		try
+		{
+			String text = rows.getString(column);
+			return text == null || text.startsWith("0000-00-00");
+		}
+		catch (SQLException e)
+		{
+			return false;
+		}
 	}
 
 	private static String plain(BigDecimal value)

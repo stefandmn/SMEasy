@@ -56,6 +56,7 @@ Every action below except `list`, `run` and `flow` takes `-config <conn>` (the c
 | `import -file \| -source -call ...` | nested action per row of a file, URL, connector API (csv / tsv / txt / xml / json / xls / xlsx), database or Kafka topic (`-source`) |
 | `export <item> -file` | matches to csv / tsv / json / xlsx |
 | `attachment <item> <id>` | list, `-get <name> -file`, `-add <path>`, `-remove <name>` |
+| `package list\|export ...` | packages of configuration changes: ServiceNow update sets, AR System packing lists (below) |
 | `run <job.properties> ...` | job files (below) |
 | `flow -steps a,b ...` | several actions in sequence, each step using the results of the previous ones (below) |
 
@@ -193,7 +194,11 @@ another database copy its driver jar there (e.g. IBM DB2 `jcc-*.jar`, not delive
   Shape the data in the query: aliases, `LOWER(...)`, `CASE`, joins.
 - **Values:** texts for the connector. Timestamps are converted to UTC as `yyyy-MM-dd HH:mm:ss` (the internal format of
   ServiceNow), dates are `yyyy-MM-dd`, numbers have no exponent or trailing zeros, booleans are `true` / `false`,
-  binary values are Base64, `NULL` is no value.
+  binary values are Base64, `NULL` is no value. The "zero dates" of MySQL / MariaDB (`0000-00-00 00:00:00`) are no
+  value.
+- **Time zone:** `timezone` of the source applies to all its timestamps without zone. Columns already stored in UTC
+  (e.g. `post_date_gmt` of WordPress) need a source with `timezone = UTC`: define a second source file on the same
+  database, or convert in the query.
 - **Parameters:** `:name` is the position of `-state.column`, else a variable of the shell, e.g. of a flow (the
   options of the flow, `<step>.set.<var>`): `WHERE DEPT = :dept` with `dept = IT` in the flow file.
 - **Position:** the value of the state column of the last processed row is saved after every `-batch` rows and at
@@ -465,10 +470,70 @@ smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op
 smeasy export incident -config pdi -file open.xlsx -Q active=true -select number,short_description,priority
 ```
 
+## Packages
+
+`package` lists and exports the packages of configuration changes of a platform, as XML files to keep, review,
+compare or move with the tools of the corresponding platform. The first argument is the operation.
+
+| Platform | A package is | The export is |
+|---|---|---|
+| ServiceNow (`snow`) | an update set | the XML file of the platform, as "Export to XML" of the update set gives: a remote update set and its `sys_update_xml` records (the XML of every change) |
+| AR System (`remedy`) | a packing list | one AR XML definition file with the definitions of the objects of the packing list (forms, active links, filters, escalations, menus, images, guides, applications, ...) and the packing list itself |
+| BMC Helix (`helix`) | not available | - |
+
+```sh
+# the packages, all or those whose name contains a text
+smeasy package list -config pdi
+smeasy package list ATF -config pdi
+
+# export one: by name (a name used twice is an error that lists the ids) or by id
+smeasy package export "My changes" -config pdi -file mychanges.xml
+smeasy package export 43f02403476413105ff744c0806d43d9 -config pdi -file raptor.xml
+smeasy package export "SMEasy Changes" -config itsm -file smeasy-changes.xml
+```
+
+- **`list [<text>]`:** name, state, application and id (ServiceNow); the names (AR System).
+- **`export <name|id> [-file <file>]`:** the default file is `<name>.xml` in the working directory. The file is
+  written completely or not at all. The summary gives the number of objects exported.
+- **ServiceNow:** the update set is read with the Table API (`sys_update_set`, `sys_update_xml`), so the account
+  needs to read these tables (admin). The file has a new remote update set (state `loaded`, `remote_sys_id` = the
+  exported update set) and the records with new ids, linked to it only: it can be loaded on any instance with "Import
+  Update Set from XML", also on the one it comes from, without changing the original update set. Child update sets
+  of a batch are not included: export each one.
+- **AR System:** the export runs on the server (AR Java API, the `remedy` connector); the file opens in Developer
+  Studio (import of definitions).
+- **No import:** SMEasy does not load packages into an instance. On ServiceNow the platform does not allow it
+  through its REST APIs; load the file with the tools of the platform (Retrieved Update Sets > Import Update Set from
+  XML, Developer Studio).
+- In a job file: `action = package`, `operation = list|export`, `name = <name|id>`, `file = <file>`.
+
 ## Job files
 
-`run job.properties [-option value ...]`: a properties file (UTF-8) with `action` and the options without the
-dash; pairs as `D.attr` / `Q.attr`, nested options as `call.op`. Options given to `run` override the file.
+A job file is a properties file (UTF-8) with `action` and the options of the action without the dash; pairs as
+`D.attr` / `Q.attr`, nested options as `call.op`; `description` is shown by the list. Options given to `run`
+override the file.
+
+Jobs live in the **job folder**, next to the connectors, and are called by name, the same way everywhere:
+
+| | Job folder | Run | List |
+|---|---|---|---|
+| Command line | `conf/jobs/` of the distribution | `smeasy run check` | `smeasy run` |
+| Karaf | `<karaf>/etc/jobs/` | `smeasy:run check` | `smeasy:run` |
+
+- **Name:** `run check` reads `check.properties` of the job folder (as with `-config pdi` and `conf/pdi.properties`).
+  A value with a folder is a path: `run /opt/jobs/migrate.properties`; a relative path is relative to the current
+  folder on the command line and to `<karaf>` in Karaf.
+- **One folder for both:** the system property `smeasy.jobs` sets the job folder (command line: in `SMEASY_OPTS`,
+  Karaf: in `etc/system.properties`), e.g. `smeasy.jobs = /opt/smeasy/conf/jobs` in Karaf runs the jobs of the
+  distribution. The same file works in both, because connectors and sources have the same names.
+- The distribution comes with `conf/jobs/check.properties`, a job that only reads (the known connectors and the
+  server information): `smeasy run check -config pdi`.
+
+```sh
+smeasy run                                    # the jobs of conf/jobs, with their action and description
+smeasy run migrate -limit 10                  # conf/jobs/migrate.properties; -limit overrides the file
+smeasy run /opt/jobs/migrate.properties       # a file elsewhere
+```
 
 ```properties
 action           = data

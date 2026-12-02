@@ -4,7 +4,7 @@
 platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. **SMEasy** could run as a standalone
 conatiner, in Spring or Camel applications, and also an Apache Karaf bundle.
 
-Current release is 1.1.0.
+Current release is 1.2.0.
 
 ## Origins
 
@@ -360,6 +360,26 @@ The position/cursor is saved after each batch of rows, only once they are writte
 the last batch is read again, and `merge` on a key makes that harmless (nothing is created twice). 
 For large volumes, `-match.cache` reads the target records once and unchanged values are never sent. 
 All the options and more examples are in [SHELL.md](SHELL.md), "Sources of `import`".
+
+
+### Packages
+
+`package` works with the packages of configuration changes of a platform: it lists them and exports one to an XML
+file, to keep, review, compare or move it with the tools of the platform. SMEasy does not import packages.
+
+| Platform | Package | Export |
+|---|---|---|
+| ServiceNow | update set | the XML of "Export to XML": a remote update set and its `sys_update_xml` records, read with the Table API |
+| AR System (`remedy`) | packing list | one AR XML definition file: the objects of the packing list and the packing list itself (AR Java API) |
+| BMC Helix | - | not available yet (to verify on a Helix server) |
+
+A connector offers it by implementing `org.smeasy.core.spi.PackageSupport` (`packages(filter)`,
+`exportPackage(name, out)`) besides `Connector`; the shell action only calls this interface.
+
+```sh
+smeasy package list -config pdi
+smeasy package export "My changes" -config pdi -file mychanges.xml
+```
 
 ## Mapping and Scripting
 

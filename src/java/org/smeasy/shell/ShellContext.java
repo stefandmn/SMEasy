@@ -51,6 +51,12 @@ public final class ShellContext
 	/** Name of the default connector */
 	public static final String DEFAULT_CONNECTOR = "default";
 
+	/**
+	 * System property, and key of {@link #shared()}, giving the folder of the job files (<code>run &lt;name&gt;</code>);
+	 * the system property wins, so that the command line and Karaf may share one folder
+	 */
+	public static final String JOBS = "smeasy.jobs";
+
 	private final Function<String, Connector> connectors;
 	private final Supplier<Collection<String>> names;
 	private final Function<String, Map<String, String>> sources;
@@ -207,6 +213,21 @@ public final class ShellContext
 	public Map<String, Object> shared()
 	{
 		return shared;
+	}
+
+	/**
+	 * Get the folder of the job files: the system property {@value #JOBS}, else the folder set by the runtime
+	 * (command line: <code>conf/jobs</code>, Karaf: <code>etc/jobs</code>), else <code>jobs</code> of the working directory.
+	 *
+	 * @return folder of the job files (it may not exist)
+	 */
+	public Path jobs()
+	{
+		String property = System.getProperty(JOBS);
+		if (property != null && !property.trim().isEmpty()) return file(property.trim());
+
+		Object folder = shared.get(JOBS);
+		return folder != null ? (Path) folder : directory.resolve("jobs");
 	}
 
 	/**

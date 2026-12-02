@@ -69,6 +69,9 @@ public final class SMEasyShell
 	/** Folder of the JDBC drivers in the SMEasy home */
 	static final String DRIVERS = "libs/jdbc";
 
+	/** Folder of the job files in the configuration folder (<code>run &lt;name&gt;</code>) */
+	static final String JOBS = "jobs";
+
 	/** Folder of the import states in the configuration folder */
 	static final String STATES = "state";
 
@@ -80,7 +83,8 @@ public final class SMEasyShell
 			+ "  Connectors: the files of conf/ (else ~/.config/smeasy), named after the file: conf/pdi.properties = pdi.\n"
 			+ "  -config pdi uses conf/pdi.properties; -config /path/x.properties a file elsewhere.\n"
 			+ "  Without -config: conf/default.properties, else the only connector of conf/.\n"
-			+ "  Data sources (import -source <name>): files of conf/ with type = jdbc (drivers in libs/jdbc) or kafka.";
+			+ "  Data sources (import -source <name>): files of conf/ with type = jdbc (drivers in libs/jdbc) or kafka.\n"
+			+ "  Jobs (run <name>): files of conf/jobs; run alone lists them.";
 
 	private final Map<String, Path> files = new LinkedHashMap<>();
 	private final Map<String, Path> sources = new LinkedHashMap<>();
@@ -152,6 +156,7 @@ public final class SMEasyShell
 
 			Shell shell = new Shell();
 			ShellContext context = new ShellContext(shell, main::connect, main.files::keySet, main::source, main.sources::keySet, out, Paths.get("").toAbsolutePath());
+			context.shared().put(ShellContext.JOBS, folder.resolve(JOBS));
 			shell.run(context, tokens);
 			if (tokens.size() == 1 && tokens.get(0).equals("help")) out.println(HELP);
 			if (tokens.get(0).equals("list") && main.files.isEmpty())

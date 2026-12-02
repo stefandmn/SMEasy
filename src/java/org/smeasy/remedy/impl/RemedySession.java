@@ -16,13 +16,23 @@ package org.smeasy.remedy.impl;
 import com.bmc.arsys.api.ARException;
 import com.bmc.arsys.api.ARServerUser;
 import com.bmc.arsys.api.Constants;
+import com.bmc.arsys.api.Container;
 import com.bmc.arsys.api.Entry;
 import com.bmc.arsys.api.Field;
 import com.bmc.arsys.api.OutputInteger;
 import com.bmc.arsys.api.QualifierInfo;
+import com.bmc.arsys.api.Reference;
+import com.bmc.arsys.api.ReferenceType;
 import com.bmc.arsys.api.SortInfo;
+import com.bmc.arsys.api.StructItemInfo;
 import com.bmc.arsys.api.Value;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +42,57 @@ import java.util.Map;
  */
 public interface RemedySession
 {
+	/**
+	 * Get the export items of a packing list: its references that are definitions, without duplicates, then the
+	 * packing list itself.
+	 *
+	 * @param container packing list
+	 * @return export items
+	 */
+	static List<StructItemInfo> items(Container container)
+	{
+		Map<String, StructItemInfo> items = new LinkedHashMap<>();
+		if (container.getReferences() != null)
+		{
+			for (Reference reference : container.getReferences())
+			{
+				int type = type(reference.getReferenceType());
+				if (type >= 0 && reference.getName() != null && !reference.getName().isEmpty())
+				{
+					items.putIfAbsent(type + ":" + reference.getName(), new StructItemInfo(type, reference.getName()));
+				}
+			}
+		}
+		items.put(StructItemInfo.CONTAINER + ":" + container.getName(), new StructItemInfo(StructItemInfo.CONTAINER, container.getName()));
+		return new ArrayList<>(items.values());
+	}
+
+	/**
+	 * Get the export type of a reference of a container, -1 for a reference that is not a definition (data, help
+	 * files, ...).
+	 *
+	 * @param type reference type
+	 * @return export type ({@link StructItemInfo} constant) or -1
+	 */
+	static int type(ReferenceType type)
+	{
+		if (type == null) return -1;
+		if (type.equals(ReferenceType.SCHEMA)) return StructItemInfo.SCHEMA;
+		if (type.equals(ReferenceType.FILTER)) return StructItemInfo.FILTER;
+		if (type.equals(ReferenceType.ESCALATION)) return StructItemInfo.ESCALATION;
+		if (type.equals(ReferenceType.ACTIVELINK)) return StructItemInfo.ACTIVE_LINK;
+		if (type.equals(ReferenceType.CHAR_MENU)) return StructItemInfo.CHAR_MENU;
+		if (type.equals(ReferenceType.IMAGE)) return StructItemInfo.IMAGE;
+		if (type.equals(ReferenceType.ASSOCIATION)) return StructItemInfo.ASSOCIATION;
+		if (type.equals(ReferenceType.PACKINGLIST_DSOPOOL)) return StructItemInfo.DIST_POOL;
+		if (type.equals(ReferenceType.CONTAINER) || type.equals(ReferenceType.PACKINGLIST_GUIDE) || type.equals(ReferenceType.PACKINGLIST_APP)
+				|| type.equals(ReferenceType.PACKINGLIST_PACK) || type.equals(ReferenceType.PACKINGLIST_FILTER_GUIDE))
+		{
+			return StructItemInfo.CONTAINER;
+		}
+		return -1;
+	}
+
 	/**
 	 * Get the data fields of a form.
 	 *
@@ -115,6 +176,33 @@ public interface RemedySession
 	 * @throws ARException on a server error
 	 */
 	Map<Integer, Value> serverInfo(int[] ids) throws ARException;
+
+	/**
+	 * Get the names of the packing lists of the server.
+	 *
+	 * @return names
+	 * @throws ARException on an error of the AR server
+	 */
+	List<String> packingLists() throws ARException;
+
+	/**
+	 * Get the objects of a packing list, as export items: the objects it references (forms, active links, filters,
+	 * escalations, menus, images, guides, applications, ...) and the packing list itself, last.
+	 *
+	 * @param name name of the packing list
+	 * @return export items
+	 * @throws ARException on an error of the AR server (e.g. no such packing list)
+	 */
+	List<StructItemInfo> packingList(String name) throws ARException;
+
+	/**
+	 * Export definitions in the AR XML format.
+	 *
+	 * @param items objects to export
+	 * @return content of the XML definition file
+	 * @throws ARException on an error of the AR server
+	 */
+	byte[] exportDef(List<StructItemInfo> items) throws ARException;
 
 	/**
 	 * Release the session on the server.
@@ -208,6 +296,51 @@ public interface RemedySession
 		{
 			login();
 			return user.getServerInfo(ids);
+		}
+
+		@Override
+		public synchronized List<String> packingLists() throws ARException
+		{
+			login();
+			return user.getListContainer(0, new int[]{Constants.ARCON_PACK}, true, null, null);
+		}
+
+		@Override
+		public synchronized List<StructItemInfo> packingList(String name) throws ARException
+		{
+			login();
+			return items(user.getContainer(name));
+		}
+
+		@Override
+		public synchronized byte[] exportDef(List<StructItemInfo> items) throws ARException
+		{
+			login();
+			Path file = null;
+			try
+			{
+				file = Files.createTempFile("smeasy-export-", ".xml");
+				user.exportDefToFile(items, true, file.toString(), true);
+				return Files.readAllBytes(file);
+			}
+			catch (IOException e)
+			{
+				throw new UncheckedIOException("Cannot write the definitions: " + e.getMessage(), e);
+			}
+			finally
+			{
+				if (file != null)
+				{
+					try
+					{
+						Files.deleteIfExists(file);
+					}
+					catch (IOException e)
+					{
+						// a temporary file
+					}
+				}
+			}
 		}
 
 		@Override

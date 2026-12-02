@@ -79,6 +79,8 @@ class ShellActionUtilityTest
 		assertThrows(ShellException.class, () -> run("nope"));
 		assertThrows(ShellException.class, () -> run("count", "incident", "-config", "nope"));
 		assertThrows(ShellException.class, () -> run("count", "src", "incident"), "the connector is never positional");
+		assertThrows(ShellException.class, () -> run("package", "list", "-config", "src"), "no packages on this connector");
+		assertTrue(run("help", "package").contains("export <name|id>"));
 	}
 
 	@Test
@@ -199,6 +201,24 @@ class ShellActionUtilityTest
 		assertTrue(out.contains("Job job.properties: data"), out);
 		assertEquals("from-job", src.records("incident").get("0002").get("group"));
 		assertNull(src.records("incident").get("0004").get("group"), "-limit given on the command line");
+	}
+
+	@Test
+	void jobsByNameFromTheJobFolder() throws IOException
+	{
+		Files.createDirectories(dir.resolve("jobs"));
+		Files.writeString(dir.resolve("jobs/close.properties"), "# Close the state 2 incidents\naction = data\nconfig = src\nitem = incident\nop = update\n"
+				+ "Q.state = 2\nD.group = closed-by-job\n");
+		Files.writeString(dir.resolve("jobs/count.properties"), "description = number of incidents\naction = count\nitem = incident\nconfig = src\n");
+
+		String list = run("run");
+		assertTrue(list.contains("close") && list.contains("Close the state 2 incidents"), "description from the first comment: " + list);
+		assertTrue(list.contains("number of incidents") && list.contains("2 job(s)"), list);
+
+		run("run", "close");
+		assertEquals("closed-by-job", src.records("incident").get("0002").get("group"), "close = jobs/close.properties");
+		assertTrue(run("run", "count.properties").contains("5"), "the name with its extension, description not given to the action");
+		assertThrows(java.io.UncheckedIOException.class, () -> run("run", "nope"));
 	}
 
 	@Test

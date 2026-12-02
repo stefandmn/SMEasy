@@ -696,6 +696,10 @@ Product-Years: ${project.years}
 		<copy todir="${dist.cfg.dir}">
 			<fileset dir="${res.dir}/conf" includes="*.properties" excludes="smeasy-*.properties"/>
 		</copy>
+		<!-- job files: conf/jobs (run <name>), with an example that only reads -->
+		<copy todir="${dist.cfg.dir}/jobs">
+			<fileset dir="${res.dir}/conf/jobs" includes="*.properties"/>
+		</copy>
 
 		<!-- Karaf: features.xml (from res/karaf) and smeasy-<version>.kar holding the SMEasy and Jackson bundles in 
 		Maven layout, so that "kar:install" needs no Maven repository. Features are not started by the kar 
@@ -948,6 +952,12 @@ Product-Years: ${project.years}
 		<copy todir="${deploy.cfg.dir}">
 			<fileset dir="${res.dir}/conf" includes="*.properties" excludes="smeasy-*.properties">
 				<present present="srconly" targetdir="${deploy.cfg.dir}"/>
+			</fileset>
+		</copy>
+		<!-- example jobs only when missing: the user's jobs are kept -->
+		<copy todir="${deploy.cfg.dir}/jobs">
+			<fileset dir="${res.dir}/conf/jobs" includes="*.properties">
+				<present present="srconly" targetdir="${deploy.cfg.dir}/jobs"/>
 			</fileset>
 		</copy>
 

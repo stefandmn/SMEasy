@@ -41,17 +41,20 @@ import org.smeasy.core.http.HttpConnector;
 import org.smeasy.core.http.HttpResult;
 import org.smeasy.core.http.Json;
 import org.smeasy.core.http.auth.AuthProviders;
+import org.smeasy.core.spi.PackageSupport;
 import org.smeasy.core.spi.TokenStore;
 import org.smeasy.snow.impl.ServiceNowAttachments;
 import org.smeasy.snow.impl.ServiceNowConditionalUpdate;
 import org.smeasy.snow.impl.ServiceNowErrorMapper;
 import org.smeasy.snow.impl.ServiceNowItemTypeLoader;
+import org.smeasy.snow.impl.ServiceNowPackages;
 import org.smeasy.snow.impl.ServiceNowQueryTranslator;
 import org.smeasy.snow.impl.ServiceNowRecords;
 import org.smeasy.snow.impl.ServiceNowServerInfo;
 import org.smeasy.snow.impl.ServiceNowSettings;
 import org.smeasy.snow.impl.ServiceNowValues;
 
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -91,7 +94,7 @@ import java.util.stream.StreamSupport;
  * 	<li>{@link #updateIf} is not atomic, see {@link ServiceNowConditionalUpdate}.</li>
  * </ul>
  */
-public final class ServiceNowConnector extends HttpConnector
+public final class ServiceNowConnector extends HttpConnector implements PackageSupport
 {
 	/** Connector type. */
 	public static final String TYPE = "snow";
@@ -109,6 +112,7 @@ public final class ServiceNowConnector extends HttpConnector
 	private final Map<String, ServiceNowItemTypeLoader.TableInfo> cache = new ConcurrentHashMap<>();
 	private final ServiceNowAttachments attachments;
 	private final ServiceNowConditionalUpdate conditional;
+	private final ServiceNowPackages packages = new ServiceNowPackages(this);
 
 	private ServiceNowConnector(ConnectorConfig config, TokenStore tokenStore)
 	{
@@ -613,5 +617,31 @@ public final class ServiceNowConnector extends HttpConnector
 	{
 		if (id == null || !ID.matcher(id).matches()) throw new ValidationException("Invalid record id '" + id + "'", List.of());
 		return id;
+	}
+
+	/**
+	 * Get the update sets of the instance (packages).
+	 *
+	 * @param filter text the names contain, <code>null</code> for all
+	 * @return update sets, sorted by name
+	 */
+	@Override
+	public List<PackageSupport.Package> packages(String filter)
+	{
+		return packages.packages(filter);
+	}
+
+	/**
+	 * Export an update set to the XML file of the platform ("Export to XML"): a remote update set and its
+	 * <code>sys_update_xml</code> records, read with the Table API.
+	 *
+	 * @param name sys_id or name of the update set (a name must be unique)
+	 * @param out  stream receiving the XML
+	 * @return number of <code>sys_update_xml</code> records exported
+	 */
+	@Override
+	public int exportPackage(String name, OutputStream out)
+	{
+		return packages.export(name, out);
 	}
 }

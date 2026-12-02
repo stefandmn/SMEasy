@@ -200,6 +200,20 @@ class OsgiBundlesTest
 	}
 
 	@Test
+	void nameFromTheFileName() throws Exception
+	{
+		Hashtable<String, Object> properties = snow("ignored");
+		properties.remove("name");
+		properties.put("felix.fileinstall.filename", "file:/opt/karaf/etc/org.smeasy.snow-fromfile.cfg");
+		Configuration configuration = configurationAdmin().createFactoryConfiguration("org.smeasy.snow", "?");
+		configuration.update(properties);
+
+		await("(&(objectClass=" + CONNECTOR + ")(name=fromfile))", true);
+		configuration.delete();
+		await("(&(objectClass=" + CONNECTOR + ")(name=fromfile))", false);
+	}
+
+	@Test
 	void wrongTypeGivesNoConnector() throws Exception
 	{
 		Hashtable<String, Object> properties = snow("wrong");

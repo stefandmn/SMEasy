@@ -9,6 +9,7 @@ smeasy/
 │                       smeasy.exe                       Windows console executable, one file
 ├── conf/               default.properties               default connector of the command line
 │   ├── templates/      smeasy-snow.properties, ...      connector templates, smeasy-jdbc / smeasy-kafka.properties (data sources)
+│   ├── jobs/           check.properties, ...            job files: smeasy run <name> (run alone lists them)
 │   ├── state/          <job>.properties                 positions of the database imports (created when used)
 │   └── karaf/          features.xml, smeasy-<v>.kar     Karaf delivery
 ├── libs/               smeasy-*.jar, jackson-*, slf4j-api
@@ -21,7 +22,8 @@ smeasy/
 
 Requirements:
 - Java 17 or later.
-- For Karaf: Apache Karaf 4.4.x. The features were verified and fully tested on Karaf 4.4.6.
+- For Karaf: Apache Karaf 4.4.x with Java 17 or later (Karaf: `JAVA_HOME`, or `bin/setenv`). The features were verified
+  and fully tested on Karaf 4.4.6; the database sources (4.4) on Karaf 4.4.13.
 - For the `remedy` adapter: the AR Java API of BMC (`arapi*.jar`) and log4j 1.2. The distribution includes them in
   `libs/remedy` **for testing and demonstration purposes only** (proprietary BMC software, not a release
   distribution, not covered by the SMEasy license); for any other use, replace them with the jars of your own
@@ -43,8 +45,8 @@ password  = ${env:SMEASY_SNOW_PASSWORD}
 
 - **Where:** on the command line, in the `conf/` folder of the distribution (section 3); in Karaf, in the `etc/`
   folder of Karaf, as a `.cfg` file (section 4.2); in Java, wherever the application reads it from (section 2).
-- **Name:** on the command line the connector is named after its file (`pdi.properties` = `pdi`). In Java
-  (`ConfigMapper`) and Karaf add a `name` key; the command line ignores it.
+- **Name:** on the command line and in Karaf the connector is named after its file (`pdi.properties` and
+  `org.smeasy.snow-pdi.cfg` = `pdi`); in Java (`ConfigMapper`) add a `name` key.
 - **Secrets:** it ois recomanded to not write them in clear text. Use `${env:NAME}` (environment variable) or `${sys:NAME}`
   (system property); they are resolved when the configuration is loaded. Otherwise you can specify the clear values but
   try toi secure the file to the operating system level
@@ -213,7 +215,7 @@ The commands are described in [SHELL.md](SHELL.md).
 Copy `conf/karaf/smeasy-<version>.kar` to the Karaf host and install it from the Karaf console:
 
 ```
-karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.1.0.kar
+karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.2.0.kar
 karaf@root()> feature:list | grep smeasy
 ```
 
@@ -231,7 +233,7 @@ karaf@root()> feature:install smeasy-helix smeasy-shell
 | `smeasy-osgi` | connectors created from configuration files (included by the adapters) |
 | `smeasy-snow` | ServiceNow adapter |
 | `smeasy-helix` | BMC Helix adapter (AR REST API) |
-| `smeasy-remedy` | Remedy adapter (AR Java API); needs the BMC jar, see 4.5 |
+| `smeasy-remedy` | Remedy adapter (AR Java API); needs the BMC jar, see 4.6 |
 | `smeasy-shell` | shell commands `smeasy:*` and JEXL; Excel files are not available in Karaf |
 
 SLF4J and Config Admin come from Karaf (pax-logging, Felix Config Admin).
@@ -242,50 +244,83 @@ to Karaf.
 
 ### 4.2 Configure the connectors
 
-Karaf has no `conf/` folder: the connectors are defined in the `etc/` folder of Karaf (`<karaf>/etc`), the folder
-Karaf watches for its own configuration (Config Admin). They are not inside the bundles: the bundles only read them.
+Karaf does not read the `conf/` folder of the SMEasy distribution. Its connectors are configuration files in the
+`etc/` folder of Karaf (`<karaf>/etc`), the folder Karaf watches for its own configuration (Config Admin). The
+bundles only read them; nothing is inside the bundles.
 
-One file per connector, named `org.smeasy.<type>-<name>.cfg`:
+**The file name.** One file per connector, named exactly `org.smeasy.<type>-<name>.cfg`:
+
+```
+<karaf>/etc/org.smeasy.snow-pdi.cfg
+            └──────┬──────┘ └┬┘ └┬┘
+                 type      name  extension
+```
 
 | Part | Meaning |
 |---|---|
 | `org.smeasy.<type>` | the adapter that creates the connector: `org.smeasy.snow`, `org.smeasy.helix` or `org.smeasy.remedy` |
-| `-<name>` | any text that tells the files apart; use the connector name |
-| `.cfg` | the Karaf configuration extension; the content is the same `key = value` format as a `.properties` file |
+| `-` | the separator between the type and the name: it must be a **dash** |
+| `<name>` | the name of the connector, used by `smeasy:* -config <name>` and by the bundles (`(name=pdi)`) |
+| `.cfg` | the extension Karaf reads (`.properties` files are ignored in `etc/`) |
 
-The content is the template of section 1, with the `name` key filled in (required in Karaf; it is the name used by
-`smeasy:* -config <name>` and by the bundles). For example, a ServiceNow connector `pdi`:
+Karaf (Felix FileInstall) cuts the file name at the **first dash**: before it, the configuration factory of the
+adapter; after it, the instance. So the name may contain more dashes or dots (`org.smeasy.snow-pdi-test.cfg` is
+the connector `pdi-test`), but the type and the name must be separated by a dash.
+
+| File | Connector |
+|---|---|
+| `org.smeasy.snow-pdi.cfg` | `pdi` (ServiceNow) |
+| `org.smeasy.snow-prod.cfg` | `prod` (ServiceNow) |
+| `org.smeasy.helix-itsm.cfg` | `itsm` (Helix) |
+| `org.smeasy.remedy-onprem.cfg` | `onprem` (Remedy) |
+| `org.smeasy.snow.pdi.cfg` | **none**: without the dash it is not a connector configuration; it is ignored without an error |
+| `org.smeasy.snow-pdi.properties` | **none**: Karaf reads only `.cfg` (and `.config`) files |
+| `org.smeasy.servicenow-pdi.cfg` | **none**: the type is `snow` |
+| `pdi.cfg` | **none**: the prefix `org.smeasy.<type>-` is missing |
+
+**The content** is the same `key = value` format as a connector file of the command line (section 1): copy the
+file or a template and rename it, nothing else changes.
 
 ```sh
+# from a connector file of the command line
+cp /opt/smeasy/conf/pdi.properties <karaf>/etc/org.smeasy.snow-pdi.cfg
+# or from a template, then fill it in
 cp /opt/smeasy/conf/templates/smeasy-snow.properties <karaf>/etc/org.smeasy.snow-pdi.cfg
 ```
 
 ```properties
-# <karaf>/etc/org.smeasy.snow-pdi.cfg
-name      = pdi
+# <karaf>/etc/org.smeasy.snow-pdi.cfg: the connector pdi
 url       = https://<instance>.service-now.com
 auth.type = basic
-username  = ${env:SMEASY_SNOW_USER}
-password  = ${env:SMEASY_SNOW_PASSWORD}
+username  = ${env:SMEASY_PDI_USER}
+password  = ${env:SMEASY_PDI_PASSWORD}
 ```
 
-A second connector is a second file, e.g. `etc/org.smeasy.helix-itsm.cfg` with `name = itsm`.
-
+- **Name:** taken from the file name, as on the command line (`conf/pdi.properties` and
+  `etc/org.smeasy.snow-pdi.cfg` are both the connector `pdi`). A `name` key, if given, overrides it.
+- **Commands:** `smeasy:info -config pdi`, never `-config snow-pdi`: the type is not part of the name.
+- **Type:** the `type` key may be left out, because the file name gives it. If it is given, it must match
+  (`type = helix` in `org.smeasy.snow-x.cfg` is an error in the Karaf log).
+- **Several connectors:** one file each, with different names; a name must be unique in the Karaf instance.
 - **Detection:** Karaf picks the files up at once. Each one becomes an OSGi service `org.smeasy.core.api.Connector`
   with the properties `name`, `type` and `smeasy.pid`.
 - **Changes:** editing a file replaces the connector, and deleting it closes the connector. No restart is needed.
-- **Type:** the `type` key may be left out, because it is given by the file name. If it is given, it must match.
-- **Secrets:** use `${env:NAME}` references, set in the environment of the Karaf process (for example in
-  `bin/setenv`).
-- **Default connector:** `smeasy:*` commands without `-config` use the connector named `default`, or else the only
-  one.
+- **Secrets:** use `${env:NAME}` references, with the variables set in the environment of the Karaf process (for
+  example `export SMEASY_PDI_PASSWORD=...` in `bin/setenv`), one variable per connector. Otherwise keep the values
+  in the file and restrict the access to `etc/`.
+- **Default connector:** `smeasy:*` commands without `-config` use the connector named `default`
+  (`etc/org.smeasy.snow-default.cfg`), or else the only one.
 
 Check:
 ```
-karaf@root()> service:list org.smeasy.core.api.Connector
-karaf@root()> smeasy:list                      (with smeasy-shell)
+karaf@root()> smeasy:list                      (with smeasy-shell: the connectors and the data sources)
 karaf@root()> smeasy:info -config pdi
+karaf@root()> service:list org.smeasy.core.api.Connector
+karaf@root()> config:list "(service.factoryPid=org.smeasy.snow)"
 ```
+
+A file that gives no connector: check its name against the table above, then the Karaf log (`log:display`), which
+reports a wrong type, a missing key or a connection setting that cannot be used.
 
 ### 4.3 Use the connectors from your bundles
 
@@ -319,16 +354,20 @@ data source.
    karaf@root()> feature:install jdbc pax-jdbc-config pax-jdbc-pool-dbcp2 pax-jdbc-postgresql
    ```
    For Oracle, install the `pax-jdbc-oracle` feature and the Oracle driver as a bundle (e.g.
-   `bundle:install wrap:file:/opt/smeasy/libs/jdbc/ojdbc11-<version>.jar`).
+   `bundle:install wrap:file:/opt/smeasy/libs/jdbc/ojdbc11-<version>.jar`). For MySQL and MariaDB servers with the
+   MySQL driver there is no `pax-jdbc-mysql` feature: install the driver of the distribution as a bundle
+   (`bundle:install -s file:/opt/smeasy/libs/jdbc/mysql-connector-j-<version>.jar`) and give its class in the data
+   source (`osgi.jdbc.driver.class = com.mysql.cj.jdbc.Driver`); the MariaDB driver has its feature
+   (`pax-jdbc-mariadb`, class `org.mariadb.jdbc.Driver`).
 2. Create the data source: a file `etc/org.ops4j.datasource-<name>.cfg`, or the `jdbc:ds-create` command:
    ```properties
    # etc/org.ops4j.datasource-hr.cfg
-   dataSourceName       = hr
-   osgi.jdbc.driver.name = PostgreSQL JDBC Driver
-   url                  = jdbc:postgresql://dbhost:5432/hr
-   user                 = smeasy_reader
-   password             = ${env:HR_DB_PASSWORD}
-   pool                 = dbcp2
+   dataSourceName         = hr
+   osgi.jdbc.driver.class = org.postgresql.Driver
+   url                    = jdbc:postgresql://dbhost:5432/hr
+   user                   = smeasy_reader
+   password               = ${env:HR_DB_PASSWORD}
+   pool                   = dbcp2
    ```
 3. Check and use it:
    ```
@@ -343,9 +382,44 @@ data source.
 - **Settings** of the command line source files (`fetch.size`, `timezone`, ...) are not available in Karaf: the
   defaults apply (fetch size 1000, the zone of the JVM); the pool settings belong to the data source.
 - **Kafka sources** are not available in Karaf yet (command line only).
+- **Check** the data source with `jdbc:ds-list` (status `OK`) before using it as a source.
 - The connection is opened read-only and given back to the pool as it was taken.
 
-### 4.5 Remedy in Karaf
+### 4.5 Job files in Karaf
+
+Job and flow files are the same properties files as on the command line ([SHELL.md](SHELL.md), "Job files" and
+"Flows"). In Karaf they live in `<karaf>/etc/jobs/`, as they live in `conf/jobs/` of the distribution, and are
+called by name in the same way:
+
+| | Job folder | Run | List |
+|---|---|---|---|
+| Command line | `conf/jobs/` | `smeasy run check` | `smeasy run` |
+| Karaf | `<karaf>/etc/jobs/` | `smeasy:run check` | `smeasy:run` |
+
+```
+karaf@root()> smeasy:run                                   (the jobs of etc/jobs)
+karaf@root()> smeasy:run check -config pdi                 (etc/jobs/check.properties; options override the file)
+karaf@root()> smeasy:run /opt/jobs/users-sync.properties   (a file elsewhere)
+```
+
+- **Not Karaf configurations:** Karaf reads only the `.cfg` files of `etc/`, so the `.properties` files of
+  `etc/jobs/` are left to SMEasy. Start from `conf/jobs/check.properties` of the distribution (it only reads).
+- **One folder for both:** set `smeasy.jobs = /opt/smeasy/conf/jobs` in `<karaf>/etc/system.properties` to run the
+  jobs of the distribution from Karaf; connectors and sources have the same names in both (`config = pdi`,
+  `source = hr`).
+- **Paths:** a relative path (`-file`, `-errorsout`, a job given by path) is relative to `<karaf>`, whatever the
+  folder Karaf was started from.
+- **Templates:** no quoting is needed in a file (`D.note = ${S.number}`), unlike on the console.
+- **From outside the console** (scripts, cron), send the command to a running Karaf with its client in batch mode:
+  ```sh
+  echo "smeasy:run users-sync" | <karaf>/bin/client -u <user> -p <password> -b
+  ```
+  The user is one of `etc/users.properties` (none is active by default in Karaf 4.4).
+- **Scheduling:** Karaf runs a job when you call it; a long `import -watch` keeps the console session busy. For
+  regular or permanent runs use the command line (cron, systemd) or the application that embeds SMEasy (Pontis,
+  Camel).
+
+### 4.6 Remedy in Karaf
 
 The AR Java API is not delivered with SMEasy. Copy the BMC jar into the Karaf system repository, under the
 version expected by the feature (9.1.0 by default):
@@ -357,7 +431,7 @@ version expected by the feature (9.1.0 by default):
 Then run `feature:install smeasy-remedy`. The feature wraps the jar as a bundle exporting `com.bmc.arsys.api`. The
 log4j 1.2 API it needs comes from pax-logging.
 
-### 4.6 Logging
+### 4.7 Logging
 
 SMEasy logs through SLF4J under `org.smeasy`:
 
@@ -366,12 +440,12 @@ karaf@root()> log:set DEBUG org.smeasy
 karaf@root()> log:tail
 ```
 
-### 4.7 Upgrade and removal
+### 4.8 Upgrade and removal
 
 ```
 karaf@root()> feature:uninstall smeasy-shell smeasy-snow
-karaf@root()> kar:uninstall smeasy-1.0.3
-karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.1.0.kar
+karaf@root()> kar:uninstall smeasy-1.1.0
+karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.2.0.kar
 ```
 
 The `etc/org.smeasy.*.cfg` files are kept. The connectors are created again when the adapter features are
@@ -382,9 +456,10 @@ installed.
 | Symptom | Cause and remedy |
 |---|---|
 | `No connector provider available for type 'x'` | the adapter jar is not on the class path / its feature is not installed |
-| no `Connector` service in Karaf | file name not `org.smeasy.<type>-<name>.cfg`, `type` different from the file name, or an error in the Karaf log |
+| no `Connector` service in Karaf | file name not exactly `org.smeasy.<type>-<name>.cfg` (a dot instead of the dash, `.properties` instead of `.cfg`, a wrong type), `type` different from the file name, or an error in the Karaf log (4.2) |
+| `Unknown connector 'snow-pdi'` in Karaf | the name is only the part after the dash: `-config pdi` |
 | `Unknown connector 'x'` (shell) | the connector name is the file name (`x` = `conf/x.properties`); check with `smeasy list` |
-| `needs the AR Java API of BMC` | BMC jars missing (see sections 3 and 4.5) |
+| `needs the AR Java API of BMC` | BMC jars missing (see sections 3 and 4.6) |
 | `Expressions need Apache JEXL` | `libs/optional` not on the class path (command line) or `smeasy-shell` not installed (Karaf) |
 | `Excel files need Apache POI` | `libs/optional` not on the class path; in Karaf use csv, xml or json |
 | `${...}` empty in the Karaf console | the console expands `${...}`; put templates in single quotes: `-D 'note=${S.number}'` |
