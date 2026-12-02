@@ -59,8 +59,18 @@ public final class ListAction implements ShellAction
 		}
 		for (String name : context.sourceNames())
 		{
-			Map<String, String> source = context.source(name);
-			rows.add(Arrays.asList(name, source.get("type"), "source " + (source.get("url") != null ? source.get("url") : "")));
+			try
+			{
+				Map<String, String> source = context.source(name);
+				String where = source.get("url") != null ? source.get("url")
+						: source.get("datasource") != null ? "DataSource " + source.get("datasource") : source.get("bootstrap.servers") + " " + source.get("topic");
+				rows.add(Arrays.asList(name, source.get("type"), "source " + where));
+			}
+			catch (RuntimeException e)
+			{
+				// e.g. a secret reference that cannot be resolved: the other sources are still listed
+				rows.add(Arrays.asList(name, "?", "source, error: " + e.getMessage()));
+			}
 		}
 
 		ActionUtility.table(context.out(), Arrays.asList("Name", "Type", "Connector"), rows);

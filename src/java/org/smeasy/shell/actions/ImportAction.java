@@ -19,6 +19,7 @@ import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellOptions;
 import org.smeasy.shell.ShellResult;
 import org.smeasy.shell.sources.JdbcReader;
+import org.smeasy.shell.sources.KafkaReader;
 import org.smeasy.shell.sources.SourceOptions;
 import org.smeasy.shell.sources.SourceReader;
 import org.smeasy.shell.sources.Sources;
@@ -27,6 +28,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
@@ -61,7 +63,7 @@ public final class ImportAction implements ShellAction
 
 	/** Options of a data source read, used by the import itself */
 	private static final Set<String> OWN_SOURCE = new HashSet<>(Arrays.asList("source", "sql", "table", "where", "state", "state.column", "state.start",
-			"window"));
+			"window", "topic"));
 
 	/** Rows processed between two commits of the position, by default */
 	static final int BATCH = 500;
@@ -75,7 +77,7 @@ public final class ImportAction implements ShellAction
 	@Override
 	public String description()
 	{
-		return "Run a nested action for every row of a file, URL, connector API or database (csv, tsv, xml, json, xls, xlsx, jdbc)";
+		return "Run a nested action for every row of a file, URL, connector API, database or Kafka topic (csv, tsv, xml, json, xls, xlsx, jdbc, kafka)";
 	}
 
 	@Override
@@ -84,7 +86,9 @@ public final class ImportAction implements ShellAction
 		return "import -file <file> -call <action> [options of the nested action]\n"
 				+ "import -source <source> -sql <query> | -table <table> [-where <condition>] -call <action> [options]\n"
 				+ "  -file <source>      file, URL http(s)://..., or connector API <conn>:/path?query (e.g. pdi:/api/now/table/incident)\n"
-				+ "  -source <source>    data source of conf/ (type = jdbc), or the path of a source file; rows of a query:\n"
+				+ "  -source <source>    data source of conf/ (type jdbc or kafka), or the path of a source file\n"
+				+ "  -topic <t,u>        kafka: topics to read (default: the topic key of the source)\n"
+				+ "  Database (jdbc): rows of a query:\n"
 				+ "  -sql <query>        query with named parameters :name (state column, else a variable); or:\n"
 				+ "  -table <t>          SELECT * FROM t, with -where <condition>\n"
 				+ "  -state <job>        keep the position between runs: conf/state/<job>.properties (or a file path)\n"
@@ -108,7 +112,9 @@ public final class ImportAction implements ShellAction
 				+ "  import -file users.csv -header -call data -config pdi -item sys_user -op merge -match user_name\n"
 				+ "         -D user_name=${F.login} -D email=${F.mail} -force\n"
 				+ "  import -source oradb -sql \"SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ\" -state users -state.column SEQ\n"
-				+ "         -state.start 0 -call data -config pdi -item sys_user -op merge -match user_name -D user_name=${F.LOGIN}";
+				+ "         -state.start 0 -call data -config pdi -item sys_user -op merge -match user_name -D user_name=${F.LOGIN}\n"
+				+ "  import -source gg-users -watch 30 -call data -config pdi -item sys_user -op ${= F.$op == 'D' ? 'delete' : 'merge'}\n"
+				+ "         -match user_name -match.cache -D user_name=${F.LOGIN} -D email=${F.EMAIL}";
 	}
 
 	@Override
@@ -116,6 +122,7 @@ public final class ImportAction implements ShellAction
 	{
 		int watch = options.getInt("watch", 0);
 		ShellResult total = ShellResult.NONE;
+		truncate(options.nested("call", OWN), context);
 
 		while (true)
 		{
@@ -137,6 +144,27 @@ public final class ImportAction implements ShellAction
 
 		context.out().println(name() + ": stopped");
 		return total;
+	}
+
+	/**
+	 * Empty the report files of the nested <code>data</code> (<code>-dataout</code>, <code>-errorsout</code>) once at
+	 * the start: the nested runs, one per row, add their lines to them.
+	 */
+	private static void truncate(ShellOptions nested, ShellContext context)
+	{
+		for (String key : Arrays.asList("dataout", "errorsout"))
+		{
+			String file = nested.get(key);
+			if (file == null) continue;
+			try
+			{
+				Files.write(context.file(file), new byte[0]);
+			}
+			catch (IOException e)
+			{
+				throw new UncheckedIOException("Cannot write " + file, e);
+			}
+		}
 	}
 
 	/**
@@ -241,7 +269,11 @@ public final class ImportAction implements ShellAction
 	{
 		Map<String, String> definition = context.source(context.text(options.get("source")));
 		String type = definition.get("type");
-		if (!JdbcReader.TYPE.equals(type)) throw new ShellException("Source " + definition.get("name") + " has type '" + type + "'; known: " + JdbcReader.TYPE);
+		if (KafkaReader.TYPE.equals(type)) return KafkaReader.open(definition, context.text(options.get("topic")), options.getInt("limit", 0));
+		if (!JdbcReader.TYPE.equals(type))
+		{
+			throw new ShellException("Source " + definition.get("name") + " has type '" + type + "'; known: " + JdbcReader.TYPE + ", " + KafkaReader.TYPE);
+		}
 
 		String sql = options.get("sql");
 		if (sql == null && options.has("table")) sql = JdbcReader.query(context.text(options.get("table")), options.get("where"));

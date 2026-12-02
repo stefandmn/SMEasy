@@ -36,6 +36,7 @@ import java.io.PrintWriter;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -198,6 +199,11 @@ public final class DataAction implements ShellAction
 			if (file == null) return null;
 			try
 			{
+				// a nested data (one run per row of an import or per record of a cursor) adds to the file of its parent run
+				if (context.isNested())
+				{
+					return new PrintWriter(Files.newBufferedWriter(context.file(file), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND));
+				}
 				return new PrintWriter(Files.newBufferedWriter(context.file(file), StandardCharsets.UTF_8));
 			}
 			catch (IOException e)

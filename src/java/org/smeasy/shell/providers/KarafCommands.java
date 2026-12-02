@@ -28,11 +28,17 @@ import org.smeasy.shell.Shell;
 import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellOptions;
+import org.smeasy.shell.sources.JdbcReader;
 
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
+
+import javax.sql.DataSource;
 
 /**
  * The shell actions as Karaf console commands <code>smeasy:&lt;action&gt;</code>, registered in the registry of the
@@ -42,6 +48,8 @@ import java.util.TreeSet;
 final class KarafCommands
 {
 	private static final String SCOPE = "smeasy";
+	private static final String DATASOURCE_NAME = "dataSourceName";
+	private static final String JNDI_NAME = "osgi.jndi.service.name";
 
 	private final Registry registry;
 	private final List<Command> commands = new ArrayList<>();
@@ -61,6 +69,7 @@ final class KarafCommands
 	static KarafCommands register(BundleContext bundle, Object factory)
 	{
 		KarafCommands registered = new KarafCommands(((SessionFactory) factory).getRegistry());
+		JdbcReader.dataSources(name -> dataSource(bundle, name));
 		Shell shell = new Shell();
 		for (ShellAction action : shell.actions())
 		{
@@ -78,6 +87,66 @@ final class KarafCommands
 	{
 		for (Command command : commands) registry.unregister(command);
 		commands.clear();
+		JdbcReader.dataSources(null);
+	}
+
+	/** Filter of the DataSource services with a name: pax-jdbc (dataSourceName) or JNDI (osgi.jndi.service.name) */
+	private static final String NAMED = "(|(" + DATASOURCE_NAME + "=*)(" + JNDI_NAME + "=*))";
+
+	/**
+	 * Get a <code>DataSource</code> service by name.
+	 */
+	static DataSource dataSource(BundleContext bundle, String name)
+	{
+		try
+		{
+			String filter = "(|(" + DATASOURCE_NAME + "=" + escape(name) + ")(" + JNDI_NAME + "=" + escape(name) + "))";
+			Collection<ServiceReference<DataSource>> references = bundle.getServiceReferences(DataSource.class, filter);
+			return references.isEmpty() ? null : bundle.getService(references.iterator().next());
+		}
+		catch (InvalidSyntaxException e)
+		{
+			return null;
+		}
+	}
+
+	/**
+	 * Get the names of the <code>DataSource</code> services.
+	 */
+	static Collection<String> dataSourceNames(BundleContext bundle)
+	{
+		Collection<String> names = new TreeSet<>();
+		try
+		{
+			for (ServiceReference<DataSource> reference : bundle.getServiceReferences(DataSource.class, NAMED))
+			{
+				Object name = reference.getProperty(DATASOURCE_NAME);
+				if (name == null) name = reference.getProperty(JNDI_NAME);
+				if (name != null) names.add(String.valueOf(name));
+			}
+		}
+		catch (InvalidSyntaxException e)
+		{
+			// constant filter, cannot happen
+		}
+		return names;
+	}
+
+	/**
+	 * Get the definition of a data source of Karaf: <code>type = jdbc</code> and the <code>datasource</code> to use;
+	 * the states of <code>-state</code> go to <code>${karaf.data}/smeasy/state</code>.
+	 */
+	static Map<String, String> source(BundleContext bundle, String name)
+	{
+		if (!dataSourceNames(bundle).contains(name)) return null;
+
+		Map<String, String> definition = new LinkedHashMap<>();
+		definition.put("name", name);
+		definition.put("type", JdbcReader.TYPE);
+		definition.put("datasource", name);
+		String data = System.getProperty("karaf.data");
+		if (data != null) definition.put("state.path", Paths.get(data, "smeasy", "state").toString());
+		return definition;
 	}
 
 	private static final class ActionCommand implements Command
@@ -136,7 +205,8 @@ final class KarafCommands
 			List<String> tokens = new ArrayList<>();
 			for (Object argument : arguments) tokens.add(String.valueOf(argument));
 
-			ShellContext context = new ShellContext(shell, this::connector, this::names, session.getConsole(), session.currentDir());
+			ShellContext context = new ShellContext(shell, this::connector, this::names, name -> source(bundle, name), () -> dataSourceNames(bundle),
+					session.getConsole(), session.currentDir());
 			shell.run(context, action.name(), ShellOptions.parse(tokens));
 			return null;
 		}
@@ -172,9 +242,10 @@ final class KarafCommands
 			return names;
 		}
 
-		private static String escape(String value)
-		{
-			return value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)").replace("*", "\\*");
-		}
+	}
+
+	private static String escape(String value)
+	{
+		return value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)").replace("*", "\\*");
 	}
 }

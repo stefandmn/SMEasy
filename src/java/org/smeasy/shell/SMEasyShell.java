@@ -19,6 +19,7 @@ import org.smeasy.core.api.config.ConfigMapper;
 import org.smeasy.core.api.exception.SMEasyException;
 import org.smeasy.core.spi.SecretResolver;
 import org.smeasy.shell.sources.JdbcReader;
+import org.smeasy.shell.sources.KafkaReader;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -31,7 +32,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,7 +64,7 @@ public final class SMEasyShell
 	public static final String DEFAULT_CONFIG = "default.properties";
 
 	/** Types of the data source files (read by <code>import -source</code>), not connectors */
-	static final Set<String> SOURCE_TYPES = Collections.singleton(JdbcReader.TYPE);
+	static final Set<String> SOURCE_TYPES = new HashSet<>(Arrays.asList(JdbcReader.TYPE, KafkaReader.TYPE));
 
 	/** Folder of the JDBC drivers in the SMEasy home */
 	static final String DRIVERS = "libs/jdbc";
@@ -79,7 +80,7 @@ public final class SMEasyShell
 			+ "  Connectors: the files of conf/ (else ~/.config/smeasy), named after the file: conf/pdi.properties = pdi.\n"
 			+ "  -config pdi uses conf/pdi.properties; -config /path/x.properties a file elsewhere.\n"
 			+ "  Without -config: conf/default.properties, else the only connector of conf/.\n"
-			+ "  Data sources (import -source <name>): files of conf/ with type = jdbc; drivers in libs/jdbc.";
+			+ "  Data sources (import -source <name>): files of conf/ with type = jdbc (drivers in libs/jdbc) or kafka.";
 
 	private final Map<String, Path> files = new LinkedHashMap<>();
 	private final Map<String, Path> sources = new LinkedHashMap<>();

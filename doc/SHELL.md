@@ -15,7 +15,7 @@ using all SMEasy connectors and all available data sources.
 | One jar | `java -jar smeasy-cli.jar <action> ... [-config <conn>]` | as the command line; `remedy` needs `remedy/arapi.jar` and `remedy/log4j.jar` next to the jar |
 | One file | `bin/smeasy.run ...` (Linux, macOS), `bin\smeasy.exe ...` (Windows) | as the command line; `smeasy-cli.jar` inside |
 | Command line | `bin/smeasy <action> ... [-config <conn>]` (or `bin\smeasy.cmd`) | the connector files (`type` key) of `conf/` (else `~/.config/smeasy`), named after the file: `-config pdi` = `conf/pdi.properties`; without `-config`, `conf/default.properties` |
-| Karaf | `feature:install smeasy-shell`, then `smeasy:<action> ...` | `Connector` services of `smeasy-osgi` (`etc/org.smeasy.<type>-<name>.cfg`), by `name` |
+| Karaf | `feature:install smeasy-shell`, then `smeasy:<action> ...` | `Connector` services of `smeasy-osgi` (`etc/org.smeasy.<type>-<name>.cfg`), by `name`; database sources: `DataSource` services (pax-jdbc), by name |
 | Java API | `new Shell().run(context, "data", ShellOptions.parse(...))` | any `Function<String, Connector>` |
 
 Command line class path: `libs/*`, `libs/optional/*` (JEXL, Apache POI, slf4j-simple, log4j-to-slf4j) and `libs/remedy/*` (BMC
@@ -53,7 +53,7 @@ Every action below except `list`, `run` and `flow` takes `-config <conn>` (the c
 | `search <item>` | page of items as a table (`-q`/`-Q`, `-select`, `-sort a,-b`, `-limit`, `-offset`, `-total`) |
 | `count <item>` | number of matches |
 | `data -item -op ...` | create / update / delete / merge (migrate) / validate, cursor (`-call`), migration (`-source`) |
-| `import -file \| -source -call ...` | nested action per row of a file, URL, connector API (csv / tsv / txt / xml / json / xls / xlsx) or database (`-source`) |
+| `import -file \| -source -call ...` | nested action per row of a file, URL, connector API (csv / tsv / txt / xml / json / xls / xlsx), database or Kafka topic (`-source`) |
 | `export <item> -file` | matches to csv / tsv / json / xlsx |
 | `attachment <item> <id>` | list, `-get <name> -file`, `-add <path>`, `-remove <name>` |
 | `run <job.properties> ...` | job files (below) |
@@ -62,7 +62,7 @@ Every action below except `list`, `run` and `flow` takes `-config <conn>` (the c
 ## Sources of data `import`
 
 `import` reads rows from a source and runs a nested action for every row (usually `data`, which writes the row
-into a connector). The row is the variable `F`. Five kinds of sources:
+into a connector). The row is the variable `F`. Six kinds of sources:
 
 | Source | Option | Configuration | Typical use |
 |---|---|---|---|
@@ -70,6 +70,7 @@ into a connector). The row is the variable `F`. Five kinds of sources:
 | URL | `-file https://host/x.json` | none (anonymous GET) | files published by a web server |
 | Connector API | `-file pdi:/api/now/table/...` | the connector (`conf/pdi.properties`) | data of a ServiceNow / AR instance through its REST API |
 | Database | `-source oradb -sql "..."` | a source file `conf/oradb.properties` (`type = jdbc`) and the driver jar in `libs/jdbc` | Oracle GoldenGate targets, IBM DataStage staging tables, any JDBC database, read live |
+| Kafka | `-source gg-users` | a source file `conf/gg-users.properties` (`type = kafka`) | change events of Oracle GoldenGate for Big Data, any JSON messages, read live |
 | Another connector | `data -source test` (not `import`) | the connector (`conf/test.properties`) | migration between instances, record to record |
 
 Every row of every source gives the same variables: `${F.Name}` (column by name), `${A}` / `${1}` (column by letter
@@ -85,7 +86,7 @@ Options of every source:
 | `-limit <n>` | rows to process |
 | `-force` | continue after an error (the error is printed, the row counted as failed) |
 | `-sleep <ms>` | pause between rows |
-| `-batch <n>` | rows between two saves of the position (database with `-state`; default 500) |
+| `-batch <n>` | rows between two saves of the position (database with `-state`, Kafka; default 500) |
 | `-watch <s>` | read the source again every s seconds until stopped (Ctrl-C, SIGTERM); a summary per cycle with rows |
 
 ### Files, URLs and connector APIs (`-file`)
@@ -276,7 +277,103 @@ errorsout         = users-errors.txt
 Notes:
 - With `-file`, `-source` is not read by `import`: it goes to the nested `data` (its source connector).
 - Every `smeasy:lookup` is one request per row; for large loads, shape the keys in the query when possible.
-- In Karaf the database sources are not available yet (planned: the pax-jdbc `DataSource` services of Karaf).
+- **Karaf:** the database sources are the `DataSource` services of Karaf (pax-jdbc, `etc/org.ops4j.datasource-<name>.cfg`),
+  by their name: `smeasy:import -source hr ...`; the states go to `data/smeasy/state`. See INSTALL.md, 4.4.
+
+### Kafka topics (`-source`, type `kafka`)
+
+The messages of Kafka topics, read live: typically the change events that Oracle GoldenGate for Big Data writes with
+its Kafka handler (JSON format), or any JSON messages. Each message is one row.
+
+**1. Define the source.** A file in `conf/`, like a connector; the name is the file name. Template:
+`conf/templates/smeasy-kafka.properties`. The Kafka client is delivered in `libs/optional`.
+
+```properties
+# conf/gg-users.properties  (chmod 600)
+type              = kafka
+bootstrap.servers = broker1:9092,broker2:9092
+group.id          = smeasy-users
+topic             = gg.HR.USERS
+format            = goldengate
+# security, passed as they are to the Kafka client
+security.protocol = SASL_SSL
+sasl.mechanism    = SCRAM-SHA-512
+sasl.jaas.config  = org.apache.kafka.common.security.scram.ScramLoginModule required username="${env:KAFKA_USER}" password="${env:KAFKA_PASSWORD}";
+```
+
+| Key | Meaning |
+|---|---|
+| `type` | `kafka` (required) |
+| `bootstrap.servers` | brokers (required) |
+| `group.id` | consumer group (required): it keeps the position; one group per import job |
+| `topic` | one or several topics, separated by commas (`-topic` overrides it) |
+| `format` | `goldengate` (default), `json` or `text` (below) |
+| `idle.timeout` | seconds without a new message after which a read ends (default 5) |
+| `start.timeout` | seconds to join the group and get partitions (default 60); then an error says what to check |
+| `auto.offset.reset` | where a new group starts: `earliest` (default) or `latest` |
+| any other key | given to the Kafka consumer as it is: `security.protocol`, `sasl.*`, `ssl.*`, `max.poll.records`, ... |
+
+**2. The columns of a row:**
+
+| Format | Columns |
+|---|---|
+| `goldengate` | the columns of `after` (of `before` for a delete), plus `$op` (`I`, `U`, `D`, `T`), `$table`, `$ts` (operation time), `$pos` |
+| `json` | the fields of the message, nested objects with dotted names (`${F.user.login}`), arrays as JSON text |
+| `text` | `$value`, the message as it is |
+| always | `$topic`, `$partition`, `$offset`, `$key`, `$timestamp` (UTC) |
+
+A message that is not valid JSON gives `$value` (its text) and `$error`; skip it with `-when "F.$error == null"` or
+let `data` fail on it with `-force -errorsout`. The header is the union of the names seen so far, so messages may
+have different columns; a column a message does not have is empty.
+
+**3. Read.** `import -source <name>` reads the messages that are new for the consumer group, until no message
+arrives for `idle.timeout`; with `-watch <s>` it starts again every s seconds, until stopped.
+
+- **Position:** the offsets of the consumer group, committed after every `-batch` rows and at the end, never
+  automatically. Delivery is at-least-once: after a failure or a stop the messages since the last commit are read
+  again, and `-op merge` on a key makes that harmless.
+- **Order and scale:** Kafka keeps the order within a partition; GoldenGate puts the changes of one row (same key)
+  in the same partition, so they arrive in order. To share the load, run the same job in several processes with the
+  same `group.id`: Kafka gives each one a part of the partitions.
+- **Updates of GoldenGate:** configure GoldenGate to write the full row in `after` (all the columns, not only the
+  changed ones), otherwise a missing column clears the attribute it is mapped to. Or keep the current value:
+  `-D "phone=\${= F.PHONE != null ? F.PHONE : T.phone}"`.
+- **Compression:** gzip, lz4 and snappy are supported; for zstd add `zstd-jni-*.jar` to `libs/optional`.
+- **Avro** (with a schema registry) is not supported; use the JSON format of the GoldenGate Kafka handler.
+
+```sh
+# the changes of the users, once: what is new for the group smeasy-users
+smeasy import -source gg-users -call data -config pdi -item sys_user -op '${= F.$op == "D" ? "delete" : "merge"}' \
+       -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}' -force -errorsout users-errors.txt
+
+# live: every 30 seconds; a delete in the source deactivates the user instead of deleting it
+smeasy import -source gg-users -watch 30 -call data -config pdi -item sys_user -op merge -match user_name -match.cache \
+       -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}' -D 'active=${= F.$op != "D"}' -force -errorsout users-errors.txt
+
+# several tables in one topic: one row per message, routed with -when
+smeasy import -source gg-hr -topic gg.HR.ALL -when 'F.$table == "HR.DEPARTMENTS"' -call data -config pdi \
+       -item cmn_department -op merge -match id -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
+```
+
+As a job file (`run users-live.properties`):
+
+```properties
+action        = import
+source        = gg-users
+watch         = 30
+call          = data
+config        = pdi
+item          = sys_user
+op            = ${= F.$op == 'D' ? 'delete' : 'merge'}
+match         = user_name
+match.cache   = true
+D.user_name   = ${F.LOGIN}
+D.email       = ${F.EMAIL}
+force         = true
+errorsout     = users-errors.txt
+```
+
+Kafka sources run on the command line; in Karaf they are not available yet.
 
 ### Another connector (`data -source`)
 

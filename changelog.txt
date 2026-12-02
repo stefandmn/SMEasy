@@ -1,3 +1,15 @@
+1.1.0
+=====
+3. Shell import in Karaf from databases: the DataSource services of Karaf (pax-jdbc, etc/org.ops4j.datasource-<name>.cfg,
+   named by dataSourceName or osgi.jndi.service.name) are the sources (smeasy:list, smeasy:import -source <name>);
+   pooled connections given back as taken; states in data/smeasy/state
+2. Shell import: -dataout / -errorsout of the nested data keep the lines of every row (they were rewritten at each
+   row; the files are emptied once when the import starts); list shows a source that cannot be read with its error
+1. Shell import from Kafka: data sources with type = kafka (template conf/templates/smeasy-kafka.properties; the
+   Kafka client 4.4.0 with lz4 and snappy in libs/optional), import -source <name> [-topic t]; formats goldengate
+   (Oracle GoldenGate for Big Data JSON: columns of after / before, $op, $table, $ts, $pos), json and text; the
+   position is the offsets of the consumer group, committed every -batch rows (at-least-once); -watch for live reads
+
 1.0.3
 =====
 5. Shell data updates: -op is a template (the operation may come from the row, e.g.

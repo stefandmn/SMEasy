@@ -8,11 +8,11 @@ smeasy/
 │                       smeasy.run                       Linux / macOS executable, one file
 │                       smeasy.exe                       Windows console executable, one file
 ├── conf/               default.properties               default connector of the command line
-│   ├── templates/      smeasy-snow.properties, ...      connector templates, smeasy-jdbc.properties (data source)
+│   ├── templates/      smeasy-snow.properties, ...      connector templates, smeasy-jdbc / smeasy-kafka.properties (data sources)
 │   ├── state/          <job>.properties                 positions of the database imports (created when used)
 │   └── karaf/          features.xml, smeasy-<v>.kar     Karaf delivery
 ├── libs/               smeasy-*.jar, jackson-*, slf4j-api
-│   ├── optional/       JEXL, Apache POI, slf4j-simple, log4j-to-slf4j (shell only)
+│   ├── optional/       JEXL, Apache POI, Kafka client, slf4j-simple, log4j-to-slf4j (shell only)
 │   └── jdbc/           JDBC drivers of the data sources: Oracle, SQL Server, PostgreSQL, MySQL (add others)
 ├── smeasy-cli.jar      the command line in one jar (java -jar)
 ├── docs/               INSTALL.pdf, SHELL.pdf, SOLUTION.pdf, api/ (javadoc)
@@ -162,6 +162,18 @@ username = ${env:ORADB_USER}
 password = ${env:ORADB_PASSWORD}
 ```
 
+**Data sources (Kafka):** `import -source <name>` reads the messages of Kafka topics, e.g. the change events of
+Oracle GoldenGate for Big Data. The source file has `type = kafka` (template `conf/templates/smeasy-kafka.properties`);
+the Kafka client is in `libs/optional/`.
+
+```properties
+# conf/gg-users.properties  (chmod 600): the source gg-users
+type              = kafka
+bootstrap.servers = broker1:9092,broker2:9092
+group.id          = smeasy-users
+topic             = gg.HR.USERS
+```
+
 The commands are described in [SHELL.md](SHELL.md).
 
 ## 4. Apache Karaf
@@ -171,7 +183,7 @@ The commands are described in [SHELL.md](SHELL.md).
 Copy `conf/karaf/smeasy-<version>.kar` to the Karaf host and install it from the Karaf console:
 
 ```
-karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.0.3.kar
+karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.1.0.kar
 karaf@root()> feature:list | grep smeasy
 ```
 
@@ -189,7 +201,7 @@ karaf@root()> feature:install smeasy-helix smeasy-shell
 | `smeasy-osgi` | connectors created from configuration files (included by the adapters) |
 | `smeasy-snow` | ServiceNow adapter |
 | `smeasy-helix` | BMC Helix adapter (AR REST API) |
-| `smeasy-remedy` | Remedy adapter (AR Java API); needs the BMC jar, see 4.4 |
+| `smeasy-remedy` | Remedy adapter (AR Java API); needs the BMC jar, see 4.5 |
 | `smeasy-shell` | shell commands `smeasy:*` and JEXL; Excel files are not available in Karaf |
 
 SLF4J and Config Admin come from Karaf (pax-logging, Felix Config Admin).
@@ -266,7 +278,44 @@ With Declarative Services:
 
 Do not close a connector obtained as a service: its lifecycle follows the configuration file.
 
-### 4.4 Remedy in Karaf
+### 4.4 Database sources in Karaf
+
+`smeasy:import -source <name>` reads a database through a `DataSource` service of Karaf (pax-jdbc), so the
+connection pool, the driver and the credentials are managed by Karaf. The name of the source is the name of the
+data source.
+
+1. Install the JDBC features and the driver of the database, for example PostgreSQL:
+   ```
+   karaf@root()> feature:install jdbc pax-jdbc-config pax-jdbc-pool-dbcp2 pax-jdbc-postgresql
+   ```
+   For Oracle, install the `pax-jdbc-oracle` feature and the Oracle driver as a bundle (e.g.
+   `bundle:install wrap:file:/opt/smeasy/libs/jdbc/ojdbc11-<version>.jar`).
+2. Create the data source: a file `etc/org.ops4j.datasource-<name>.cfg`, or the `jdbc:ds-create` command:
+   ```properties
+   # etc/org.ops4j.datasource-hr.cfg
+   dataSourceName       = hr
+   osgi.jdbc.driver.name = PostgreSQL JDBC Driver
+   url                  = jdbc:postgresql://dbhost:5432/hr
+   user                 = smeasy_reader
+   password             = ${env:HR_DB_PASSWORD}
+   pool                 = dbcp2
+   ```
+3. Check and use it:
+   ```
+   karaf@root()> jdbc:ds-list
+   karaf@root()> smeasy:list                       (connectors and sources)
+   karaf@root()> smeasy:import -source hr -table HR.DEPARTMENTS -call data -config pdi -item cmn_department -op merge -match id -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
+   ```
+
+- **Names:** a `DataSource` service is a source when it has a `dataSourceName` (pax-jdbc) or an
+  `osgi.jndi.service.name` property.
+- **States** of `-state <job>` are kept in `data/smeasy/state/<job>.properties` of Karaf.
+- **Settings** of the command line source files (`fetch.size`, `timezone`, ...) are not available in Karaf: the
+  defaults apply (fetch size 1000, the zone of the JVM); the pool settings belong to the data source.
+- **Kafka sources** are not available in Karaf yet (command line only).
+- The connection is opened read-only and given back to the pool as it was taken.
+
+### 4.5 Remedy in Karaf
 
 The AR Java API is not delivered with SMEasy. Copy the BMC jar into the Karaf system repository, under the
 version expected by the feature (9.1.0 by default):
@@ -278,7 +327,7 @@ version expected by the feature (9.1.0 by default):
 Then run `feature:install smeasy-remedy`. The feature wraps the jar as a bundle exporting `com.bmc.arsys.api`. The
 log4j 1.2 API it needs comes from pax-logging.
 
-### 4.5 Logging
+### 4.6 Logging
 
 SMEasy logs through SLF4J under `org.smeasy`:
 
@@ -287,12 +336,12 @@ karaf@root()> log:set DEBUG org.smeasy
 karaf@root()> log:tail
 ```
 
-### 4.6 Upgrade and removal
+### 4.7 Upgrade and removal
 
 ```
 karaf@root()> feature:uninstall smeasy-shell smeasy-snow
-karaf@root()> kar:uninstall smeasy-1.0.2
-karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.0.3.kar
+karaf@root()> kar:uninstall smeasy-1.0.3
+karaf@root()> kar:install file:/opt/smeasy/conf/karaf/smeasy-1.1.0.kar
 ```
 
 The `etc/org.smeasy.*.cfg` files are kept. The connectors are created again when the adapter features are
@@ -305,7 +354,7 @@ installed.
 | `No connector provider available for type 'x'` | the adapter jar is not on the class path / its feature is not installed |
 | no `Connector` service in Karaf | file name not `org.smeasy.<type>-<name>.cfg`, `type` different from the file name, or an error in the Karaf log |
 | `Unknown connector 'x'` (shell) | the connector name is the file name (`x` = `conf/x.properties`); check with `smeasy list` |
-| `needs the AR Java API of BMC` | BMC jars missing (see sections 3 and 4.4) |
+| `needs the AR Java API of BMC` | BMC jars missing (see sections 3 and 4.5) |
 | `Expressions need Apache JEXL` | `libs/optional` not on the class path (command line) or `smeasy-shell` not installed (Karaf) |
 | `Excel files need Apache POI` | `libs/optional` not on the class path; in Karaf use csv, xml or json |
 | `${...}` empty in the Karaf console | the console expands `${...}`; put templates in single quotes: `-D 'note=${S.number}'` |
