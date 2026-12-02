@@ -130,7 +130,8 @@ ant 0.Clean 6.0.Dist     # jars, command line, docs, distribution in .out/dist/s
 ant 3.0.Bin              # jars only (one target per jar: 2.1.Core-JAR ... 2.6.Shell-JAR)
 ant 3.1.Bin-CLI          # smeasy-cli.jar, bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
 ant 5.0.Docs             # javadoc (5.1.Docs-Javadoc) and docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf (5.2.Docs-Man)
-ant 7.0.Deploy           # local deployment of the command line in deployment.path (build.properties)
+ant 7.0.Deploy           # local deployment in deployment.path (build.properties): the jars (built), plus the CLI binaries
+                         # and the docs when built before (e.g. ant 3.1.Bin-CLI 5.0.Docs 7.0.Deploy)
 ```
 
 Just to have smooth build, there is an optional file `build.properties` (should be only local in root folder but not in git),

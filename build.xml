@@ -788,20 +788,45 @@ Product-Years: ${project.years}
     </target>
 
 	<!--
-	  Local deployment of the command line in deployment.path (build.properties), for testing on this machine: only the
-	  builds run (jars, smeasy-cli.jar, bin/smeasy.exe, bin/smeasy.run), no tests, documentation, Karaf files or zip.
-	  Jars, launchers and texts are replaced; the templates conf/templates/smeasy-*.properties are refreshed, conf/default.properties is
-	  copied only when missing and the other local connector files are kept. The BMC jars of libs/remedy go to libs/remedy (local use only).
+	  Local deployment in deployment.path (build.properties), for testing on this machine. It depends only on the jars
+	  (3.0.Bin): the other parts are installed when the targets already run have built them in .out/dist, and the rest of
+	  the installation is left as it is, so that only a part of the build may be run (e.g. 3.1.Bin-CLI or 5.0.Docs before):
+	  - the SMEasy jars (always built by 3.0.Bin; the installed ones are replaced);
+	  - the libraries of libs, libs/optional, libs/jdbc and libs/remedy (always, from the project);
+	  - smeasy-cli.jar, bin/smeasy.exe, bin/smeasy.run (each one when built), the launchers and the texts;
+	  - the documentation of .out/dist/docs (PDF manuals and javadoc, when built);
+	  - the configuration: templates refreshed, conf/default.properties and the example jobs of conf/jobs copied only
+	    when missing, the other local files kept.
+	  No tests, Karaf files or zip.
 	  -->
-	<target name="7.0.Deploy" depends="3.1.Bin-CLI" description="Deploy the command line locally in deployment.path (build.properties), builds only">
+	<target name="7.0.Deploy" depends="3.0.Bin" description="Deploy locally in deployment.path (build.properties): the jars, and what else is built">
 		<fail unless="deployment.path" message="deployment.path is not set: add it to build.properties (deployment.path = ${user.home}/Programs/SMEasy)"/>
 
-		<!-- jars of a previous version are removed, so that the libs/* class path holds one version only -->
+		<!-- SMEasy jars: replaced only when the build has them, so that a partial build does not empty libs/ -->
+		<resourcecount property="deploy.module.count">
+			<fileset dir="${dist.libs.dir}" includes="${project.name}-*.jar" erroronmissingdir="false"/>
+		</resourcecount>
+		<if>
+			<not><equals arg1="${deploy.module.count}" arg2="0"/></not>
+			<then>
+				<delete quiet="true">
+					<fileset dir="${deploy.libs.dir}" includes="${project.name}-*.jar" erroronmissingdir="false"/>
+				</delete>
+				<copy todir="${deploy.libs.dir}">
+					<fileset dir="${dist.libs.dir}" includes="${project.name}-*.jar"/>
+				</copy>
+				<echo message="SMEasy jars: ${deploy.module.count} deployed"/>
+			</then>
+			<else>
+				<echo message="SMEasy jars: none built in ${dist.libs.dir}, the installed ones are kept"/>
+			</else>
+		</if>
+
+		<!-- libraries of the project: one version only on the libs/* class path (older versions removed) -->
 		<delete quiet="true">
-			<fileset dir="${deploy.libs.dir}" includes="*.jar,optional/*.jar" erroronmissingdir="false"/>
+			<fileset dir="${deploy.libs.dir}" includes="*.jar,optional/*.jar" excludes="${project.name}-*.jar" erroronmissingdir="false"/>
 		</delete>
 		<copy todir="${deploy.libs.dir}">
-			<fileset dir="${dist.libs.dir}" includes="${project.name}-*.jar"/>
 			<fileset dir="${libs.dir}" includes="*.jar"/>
 		</copy>
 		<copy todir="${deploy.libs.dir}/optional">
@@ -815,11 +840,12 @@ Product-Years: ${project.years}
 			<fileset dir="${libs.dir}/jdbc" includes="*.jar,*.txt"/>
 		</copy>
 		<copy todir="${deploy.libs.dir}/remedy" failonerror="false">
-			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
+			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar,README.txt" excludes="arapiext*.jar" erroronmissingdir="false"/>
 		</copy>
 
+		<!-- command line in one file: each one when built -->
 		<copy todir="${deploy.dir}" overwrite="true">
-			<fileset dir="${dist.dir}" includes="${project.name}-cli.jar,bin/${project.name}.exe,bin/${project.name}.run"/>
+			<fileset dir="${dist.dir}" includes="${project.name}-cli.jar,bin/${project.name}.exe,bin/${project.name}.run" erroronmissingdir="false"/>
 			<fileset dir="${basedir}" includes="LICENSE.txt,README.md,THIRD-PARTY.txt,changelog.txt"/>
 		</copy>
 		<copy todir="${deploy.bin.dir}" overwrite="true">
@@ -828,6 +854,28 @@ Product-Years: ${project.years}
 		<chmod perm="755">
 			<fileset dir="${deploy.dir}/bin" includes="${project.name},${project.name}.exe,${project.name}.run"/>
 		</chmod>
+
+		<!-- documentation: the PDF manuals and the javadoc, when built (5.0.Docs, 5.1.Docs-Javadoc, 5.2.Docs-Man) -->
+		<resourcecount property="deploy.pdf.count">
+			<fileset dir="${dist.doc.dir}" includes="*.pdf" erroronmissingdir="false"/>
+		</resourcecount>
+		<copy todir="${deploy.doc.dir}" overwrite="true">
+			<fileset dir="${dist.doc.dir}" includes="*.pdf" erroronmissingdir="false"/>
+		</copy>
+		<if>
+			<available file="${dist.doc.dir}/api/index.html"/>
+			<then>
+				<!-- the javadoc replaced as a whole: no page of an older version is left -->
+				<delete dir="${deploy.doc.dir}/api" quiet="true"/>
+				<copy todir="${deploy.doc.dir}/api">
+					<fileset dir="${dist.doc.dir}/api"/>
+				</copy>
+				<echo message="Documentation: ${deploy.pdf.count} PDF manual(s) and the javadoc deployed"/>
+			</then>
+			<else>
+				<echo message="Documentation: ${deploy.pdf.count} PDF manual(s) deployed, no javadoc built"/>
+			</else>
+		</if>
 
 		<!-- configuration: the templates conf/templates/smeasy-*.properties are refreshed; default.properties is copied only when it does
 		     not exist (overwrite="false" alone would still replace it with a newer template); other files are not touched -->

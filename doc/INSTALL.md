@@ -4,36 +4,37 @@ The distribution is the starting point for every way of using SMEasy.
 
 ```
 smeasy/
-├── bin/                smeasy, smeasy.cmd               command line launchers (use libs/)
-│                       smeasy.run                       Linux / macOS executable, one file
-│                       smeasy.exe                       Windows console executable, one file
-├── conf/               default.properties               default connector of the command line
-│   ├── templates/      smeasy-snow.properties, ...      connector templates, smeasy-jdbc / smeasy-kafka.properties (data sources)
-│   ├── jobs/           check.properties, ...            job files: smeasy run <name> (run alone lists them)
-│   ├── state/          <job>.properties                 positions of the database imports (created when used)
-│   └── karaf/          features.xml, smeasy-<v>.kar     Karaf delivery
-├── libs/               smeasy-*.jar, jackson-*, slf4j-api
-│   ├── optional/       JEXL, Apache POI, Kafka client, slf4j-simple, log4j-to-slf4j (shell only)
-│   └── jdbc/           JDBC drivers of the data sources: Oracle, SQL Server, PostgreSQL, MySQL (add others)
-├── smeasy-cli.jar      the command line in one jar (java -jar)
-├── docs/               INSTALL.pdf, SHELL.pdf, SOLUTION.pdf, api/ (javadoc)
+├── bin/             smeasy, smeasy.cmd            command line launchers
+│                    smeasy.run                    Linux / macOS executable
+│                    smeasy.exe                    Windows console executable
+├── conf/            default.properties            default connector of the cmd line
+│   ├── templates/   smeasy-snow.properties, ...   connector templates, jdbc/kafka src
+│   ├── jobs/        check.properties, ...         job config files
+│   ├── state/       <job>.properties              position of the db import (opt.)
+│   └── karaf/       features.xml, smeasy-<v>.kar  Karaf delivery
+├── libs/            smeasy-*.jar, jackson-*, slf4j-api
+│   ├── optional/    JEXL, Apache POI, Kafka, slf4j-simple, log4j-to-slf4j (shell only)
+│   └── jdbc/        JDBC drivers of the data sources: Oracle, MSSQL, Pg, MySQL (etc)
+├── smeasy-cli.jar   the command line in one jar (java -jar)
+├── docs/            INSTALL.pdf, SHELL.pdf, SOLUTION.pdf, api/ (javadoc)
 ├── LICENSE.txt, THIRD-PARTY.txt, README.md, changelog.txt
 ```
 
 Requirements:
 - Java 17 or later.
-- For Karaf: Apache Karaf 4.4.x with Java 17 or later (Karaf: `JAVA_HOME`, or `bin/setenv`). The features were verified
-  and fully tested on Karaf 4.4.6; the database sources (4.4) on Karaf 4.4.13.
-- For the `remedy` adapter: the AR Java API of BMC (`arapi*.jar`) and log4j 1.2. The distribution includes them in
-  `libs/remedy` **for testing and demonstration purposes only** (proprietary BMC software, not a release
-  distribution, not covered by the SMEasy license); for any other use, replace them with the jars of your own
+- For Karaf: Apache Karaf 4.4.x with Java 17 or later (Karaf: `JAVA_HOME`, or `bin/setenv`). 
+  The features were verified and fully tested on Karaf 4.4.6; the database sources on Karaf 4.4.13.
+- For the `remedy` adapter: the AR Java API of BMC (`arapi*.jar`) and log4j 1.2. 
+  The distribution includes them in `libs/remedy` **for testing and demonstration 
+  purposes only** (proprietary BMC software, not a release distribution, not covered 
+  by the SMEasy license); for any other use, replace them with the jars of your own
   licensed AR System installation.
 
 ## 1. Connector configuration
 
-Every connector is described by a properties file with the same keys everywhere: as a standalone file, in Karaf, or
-in Java. Start from a template in `conf/templates/` (`smeasy-snow.properties`, `smeasy-helix.properties`,
-`smeasy-remedy.properties`):
+Every connector is described by a properties file with the same keys everywhere: as a standalone file, 
+in Karaf, or in Java. Start from a template in `conf/templates/` (`smeasy-snow.properties`, 
+`smeasy-helix.properties`, `smeasy-remedy.properties`):
 
 ```properties
 type      = snow
@@ -47,7 +48,7 @@ password  = ${env:SMEASY_SNOW_PASSWORD}
   folder of Karaf, as a `.cfg` file (section 4.2); in Java, wherever the application reads it from (section 2).
 - **Name:** on the command line and in Karaf the connector is named after its file (`pdi.properties` and
   `org.smeasy.snow-pdi.cfg` = `pdi`); in Java (`ConfigMapper`) add a `name` key.
-- **Secrets:** it ois recomanded to not write them in clear text. Use `${env:NAME}` (environment variable) or `${sys:NAME}`
+- **Secrets:** it is recomanded to not write them in clear text. Use `${env:NAME}` (environment variable) or `${sys:NAME}`
   (system property); they are resolved when the configuration is loaded. Otherwise you can specify the clear values but
   try toi secure the file to the operating system level
 - **Access rights:** keep standalone files readable only by their owner (`chmod 600`), outside any source repository.
