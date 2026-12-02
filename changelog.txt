@@ -1,6 +1,6 @@
 1.2.0
 =====
-4. Shell `run` command for the jobs are called by name from the default `jobs` folder,
+4. Shell run command for the jobs are called by name from the default jobs folder,
     the same way on the command line (conf/jobs) and in Karaf (etc/jobs): run <name>;
     run alone lists the jobs (action, description); a path still works; the system property
     smeasy.jobs gives one folder to both; in Karaf relative paths are relative to <karaf>,
@@ -13,7 +13,7 @@
     (etc/org.smeasy.snow-pdi.cfg = connector pdi, as conf/pdi.properties on the command line); INSTALL.md
     describes now the full config rules of the file names (dash between type and name in .cfg)
 1. New shell implementation: package command: list and export the packages of configuration changes
-    of a platform into XML format (`package list [text]`, and `package export <name|id> -file <file>`):
+    of a platform into XML format (package list [text], and package export <name|id> -file <file>):
     ServiceNow manages the specified update set (the remote update set and its sys_update_xml records),
     importable anywhere with the platform tools), and AR System packing lists (remedy: one AR XML
     definition file with the objects and the packing list definition); not available for helix.
@@ -21,16 +21,19 @@
 1.1.0
 =====
 4. Launchers bin/smeasy and bin/smeasy.run follow symbolic links (e.g. /usr/local/bin/smeasy) to find the
-   distribution; INSTALL.md describes how to put the command in the PATH (macOS, Linux, Windows)
-3. Shell import in Karaf from databases: the DataSource services of Karaf (pax-jdbc, etc/org.ops4j.datasource-<name>.cfg,
-   named by dataSourceName or osgi.jndi.service.name) are the sources (smeasy:list, smeasy:import -source <name>);
-   pooled connections given back as taken; states in data/smeasy/state
-2. Shell import: -dataout / -errorsout of the nested data keep the lines of every row (they were rewritten at each
-   row; the files are emptied once when the import starts); list shows a source that cannot be read with its error
-1. Shell import from Kafka: data sources with type = kafka (template conf/templates/smeasy-kafka.properties; the
-   Kafka client 4.4.0 with lz4 and snappy in libs/optional), import -source <name> [-topic t]; formats goldengate
-   (Oracle GoldenGate for Big Data JSON: columns of after / before, $op, $table, $ts, $pos), json and text; the
-   position is the offsets of the consumer group, committed every -batch rows (at-least-once); -watch for live reads
+    distribution; INSTALL.md describes how to put the command in the PATH (macOS, Linux, Windows)
+3. Shell import in Karaf from databases: the DataSource services of Karaf (pax-jdbc, etc/org.ops4j
+    .datasource-<name>.cfg, named by dataSourceName or osgi.jndi.service.name) are the sources
+    (smeasy:list, smeasy:import -source <name>); pooled connections given back as taken;
+    states in data/smeasy/state
+2. Shell import -dataout / -errorsout of the nested data keep the lines of every row
+    (they were rewritten at each row; the files are emptied once when the import starts);
+    list shows a source that cannot be read with its error
+1. Shell import from Kafka: data sources with type = kafka (template conf/templates/smeasy-kafka
+    .properties; the Kafka client 4.4.0 with lz4 and snappy in libs/optional),
+    import -source <name> [-topic t]; formats goldengate (Oracle GoldenGate for Big Data JSON:
+    columns of after / before, $op, $table, $ts, $pos), json and text; the position is the offsets
+    of the consumer group, committed every -batch rows (at-least-once); -watch for live reads
 
 1.0.3
 =====
@@ -87,9 +90,10 @@
     connector authentication), JSON import (record array by -path, nested objects as dotted columns);
     package org.smeasy.shell.sources (SourceFormat, Sources),
     command line class org.smeasy.shell.SMEasyShell
-11. smeasy-shell data formats: SourceFormat interface with a reader template (AbstractReader) and a registry
-    (Sources: built-in formats, ServiceLoader providers, register), so that new formats can be added
-10. README.md; LICENSE.txt now holds the LGPL 2.1 text (the sources were always LGPL 2.1 or later);
+11. smeasy-shell data formats: SourceFormat interface with a reader template (AbstractReader) and a
+    registry (Sources: built-in formats, ServiceLoader providers, register), so that new formats
+    can be added
+10. README.md; LICENSE.txt now holds the LGPL 2.1  (the sources were always LGPL 2.1 or later);
     THIRD-PARTY.txt lists the distributed libraries and their licenses
 09. Connector.info() and ServerInfo: product, version, build and database of the instance (ServiceNow:
     system properties and xmlstats.do through a UI session; AR System: server information; Helix:
@@ -107,9 +111,9 @@
     import runs a nested action per row with the columns as ${A}, ${1}, ${F.Name}
 03. smeasy-shell data action: create, update, delete, merge/migrate, validate; source records by id,
     criteria or native query, read in chunks by ascending id; migration between two connectors (-source,
-     -match, copy of the writable values); cursor with nested actions (-call, call.* options);
-     templates ${S.attr}, ${T.attr}, ${= jexl}; -when conditions and -transform scripts in JEXL with
-     the lookup and count functions; -force, -report, -dataout, -errorsout; verified on a ServiceNow PDI
+    -match, copy of the writable values); cursor with nested actions (-call, call.* options);
+    templates ${S.attr}, ${T.attr}, ${= jexl}; -when conditions and -transform scripts in JEXL with
+    the lookup and count functions; -force, -report, -dataout, -errorsout; verified on a ServiceNow PDI
     with marked records
 02. smeasy-shell explore actions: list, describe, read, search (table, sort, paging, total), count,
     attachment (list, get, add, remove), help (also -help on every action)
