@@ -1,8 +1,8 @@
 @echo off
 rem Copyright (c) 2026-2027 SMEasy Runtime - GNU Lesser General Public License 2.1 or later
 rem
-rem SMEasy shell on the command line:  smeasy [-config <dir|file> ...] <action> [arguments] [options]
-rem Connector files: %USERPROFILE%\.config\smeasy\*.properties (default). BMC jars for the remedy adapter: libs\remedy.
+rem SMEasy shell on the command line:  smeasy <action> [arguments] [-config <conn>] [options]
+rem Connector and source files: conf\ of the distribution. BMC jars for the remedy adapter: libs\remedy.
 rem Environment: JAVA_HOME (Java 17+), SMEASY_OPTS (JVM options)
 
 setlocal

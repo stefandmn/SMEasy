@@ -12,7 +12,8 @@
 # or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
 #
 # SMEasy command line for Linux and macOS in one file: this shell script followed by smeasy-cli.jar.
-#   smeasy.run [-config <dir|file> ...] <action> [arguments] [options]
+#   smeasy.run <action> [arguments] [-config <conn>] [options]
+# May be called through a symbolic link (e.g. /usr/local/bin/smeasy): the link is followed to find the distribution.
 # Java 17 or later: JAVA_HOME, else a jre folder next to this file (or one level up), else java on the PATH.
 # SMEASY_OPTS: JVM options.
 
@@ -21,6 +22,13 @@ case "$SELF" in
 	*/*) ;;
 	*) SELF=$(command -v "$0") ;;
 esac
+while [ -h "$SELF" ]; do
+	LINK=$(readlink "$SELF")
+	case "$LINK" in
+		/*) SELF="$LINK" ;;
+		*) SELF="$(dirname "$SELF")/$LINK" ;;
+	esac
+done
 DIR=$(cd "$(dirname "$SELF")" && pwd)
 
 if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then JAVA="$JAVA_HOME/bin/java"

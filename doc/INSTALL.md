@@ -78,6 +78,35 @@ password  = ${env:SMEASY_SNOW_PASSWORD}
 
 **Install:** unpack the distribution, for example in `/opt/smeasy` or `C:\Programs\SMEasy`.
 
+**Command in the PATH:** so that `smeasy` runs from any folder, add the `bin` folder of the distribution to the
+`PATH`, or link the launcher into a folder that is already in it. The launchers find the distribution by
+themselves (also through a symbolic link), so `conf/` and `libs/` stay where they are.
+
+| System | Add `bin` to the PATH | Or a link |
+|---|---|---|
+| macOS (zsh) | `echo 'export PATH="/opt/smeasy/bin:$PATH"' >> ~/.zshrc`, then open a new terminal | `sudo ln -s /opt/smeasy/bin/smeasy.run /usr/local/bin/smeasy` |
+| Linux (bash) | `echo 'export PATH="/opt/smeasy/bin:$PATH"' >> ~/.bashrc`, then open a new terminal; for all users, the same line in `/etc/profile.d/smeasy.sh` | `sudo ln -s /opt/smeasy/bin/smeasy.run /usr/local/bin/smeasy` |
+| Windows | Settings > System > About > Advanced system settings > Environment Variables > `Path` > New: `C:\Programs\SMEasy\bin`; then open a new console | - |
+
+On Windows the same can be done in PowerShell, for the current user:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";C:\Programs\SMEasy\bin", "User")
+```
+
+(Avoid `setx PATH ...`: it cuts the value at 1024 characters.) Then, in a new terminal or console:
+
+```sh
+smeasy help
+smeasy list
+```
+
+- **Which launcher:** on Linux and macOS the link points to the executable `bin/smeasy.run` (one file, it also finds
+  a `jre` folder of the distribution) and is named `smeasy`. With `bin` in the `PATH`, `smeasy` is the script
+  `bin/smeasy` (it uses `libs/`) and `smeasy.run` the executable; both give the same commands. On Windows, `smeasy`
+  starts `bin\smeasy.exe` (an `.exe` comes before `.cmd` in `PATHEXT`); `smeasy.cmd` works the same.
+- **Java:** check it with `java -version` (17 or later), or set `JAVA_HOME`.
+
 **Connector files:** each connector is one properties file (section 1) in `conf/` of the distribution, named
 after the file: `conf/pdi.properties` is the connector `pdi`. A command chooses it with `-config`:
 
@@ -95,7 +124,7 @@ after the file: `conf/pdi.properties` is the connector `pdi`. A command chooses 
   (`smeasy -config pdi info` is accepted too).
 - **Distribution folder:** the launchers of `bin/` pass it to Java (`-Dsmeasy.home`). `smeasy-cli.jar` uses the folder
   it is in. A `smeasy.run` copied elsewhere (for example to `/usr/local/bin`) uses the `conf/` folder one level above
-  it, and without one `~/.config/smeasy/`.
+  it, and without one `~/.config/smeasy/`; a symbolic link to a launcher uses the distribution it links to.
 
 For example, `conf/pdi.properties`:
 
@@ -117,7 +146,8 @@ java -jar smeasy-cli.jar search incident -config pdi -Q active=true
 ```
 
 On Linux and macOS, `bin/smeasy.run` is the same command in one executable file. It is a shell script followed by
-`smeasy-cli.jar`, so it can be copied alone, for example to `/usr/local/bin/smeasy`:
+`smeasy-cli.jar`, so it can be copied alone (it then uses the `conf/` folder one level above it, else
+`~/.config/smeasy`), or linked, for example to `/usr/local/bin/smeasy` (it then uses the distribution it links to):
 
 ```sh
 bin/smeasy.run info -config pdi

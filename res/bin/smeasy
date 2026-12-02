@@ -11,11 +11,24 @@
 # including but not limited to, the implied warranty of MERCHANTABILITY, NONINFRINGEMENT,
 # or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
 #
-# SMEasy shell on the command line:  smeasy [-config <dir|file> ...] <action> [arguments] [options]
-# Connector files: ~/.config/smeasy/*.properties (default). BMC jars for the remedy adapter: libs/remedy.
+# SMEasy shell on the command line:  smeasy <action> [arguments] [-config <conn>] [options]
+# Connector and source files: conf/ of the distribution. BMC jars for the remedy adapter: libs/remedy.
 # Environment: JAVA_HOME (Java 17+), SMEASY_OPTS (JVM options, e.g. -Dorg.slf4j.simpleLogger.defaultLogLevel=debug)
+# May be called through a symbolic link (e.g. /usr/local/bin/smeasy): the link is followed to find the distribution.
 
-HOME_DIR=$(cd "$(dirname "$0")/.." && pwd)
+SELF="$0"
+case "$SELF" in
+	*/*) ;;
+	*) SELF=$(command -v "$0") ;;
+esac
+while [ -h "$SELF" ]; do
+	LINK=$(readlink "$SELF")
+	case "$LINK" in
+		/*) SELF="$LINK" ;;
+		*) SELF="$(dirname "$SELF")/$LINK" ;;
+	esac
+done
+HOME_DIR=$(cd "$(dirname "$SELF")/.." && pwd)
 if [ -n "$JAVA_HOME" ]; then JAVA="$JAVA_HOME/bin/java"; else JAVA=java; fi
 
 exec "$JAVA" -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -Dsmeasy.home="$HOME_DIR" $SMEASY_OPTS \

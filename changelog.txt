@@ -1,5 +1,7 @@
 1.1.0
 =====
+4. Launchers bin/smeasy and bin/smeasy.run follow symbolic links (e.g. /usr/local/bin/smeasy) to find the
+   distribution; INSTALL.md describes how to put the command in the PATH (macOS, Linux, Windows)
 3. Shell import in Karaf from databases: the DataSource services of Karaf (pax-jdbc, etc/org.ops4j.datasource-<name>.cfg,
    named by dataSourceName or osgi.jndi.service.name) are the sources (smeasy:list, smeasy:import -source <name>);
    pooled connections given back as taken; states in data/smeasy/state
