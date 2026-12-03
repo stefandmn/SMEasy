@@ -1,16 +1,16 @@
 # SMEasy Architecture and Design
 
-**SMEasy** (Service Management Easy) is a Java library that gives one programming model for Service Management
-platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. **SMEasy** could run as a standalone
-conatiner, in Spring or Camel applications, and also an Apache Karaf bundle.
+**SMEasy** is a Java library that gives one programming model for Service Management platforms like 
+**ServiceNow**, **BMC Helix** and **BMC Remedy** - becoming a vendor-neutral integration layer and CLI, exposing a complete set of processes to manipulate operational data. 
+**SMEasy** could run as a standalone container, in Spring or Camel applications, and also as a Karaf bundle, deployed in Apache Karaf runtime instances.
 
 Current release is 1.3.0.
 
 ## Origins
 
-SMEasy grew out of **[AREasy](https://github.com/stefandmn/AREasy)**, a runtime and API for BMC Remedy AR System. 
-SMEasy reimplemented the entire container logic, simplifying the set of commands (keeping only the most productive ones), 
-and makeing it vendor-neutral API with:
+**SMEasy** grew out of **[AREasy](https://github.com/stefandmn/AREasy)**, a runtime and API for BMC Remedy AR System. 
+SMEasy reimplemented the entire container logic, simplifying the set of commands (keeping 
+only the most productive ones), and makeing it vendor-neutral API with:
 - REST adapters for the cloud platforms;
 - the AR Java API kept as one adapter among others;
 - OSGi / Karaf as an optional runtime.
@@ -18,12 +18,12 @@ and makeing it vendor-neutral API with:
 ## Principles
 
 - **Vendor-neutral API.** Application code uses `org.smeasy.core.api.*`; platform details stay in adapters.
-- **Standalone first.** `SMEasy.connect(config)` works in any Java application. OSGi is optional and lives in one
-  module only.
-- **Few dependencies.** Core and adapters need the JDK, Jackson and the SLF4J API. The logging backend is chosen by
-  the application.
-- **Native details are kept.** Raw values are kept as read and converted lazily. Errors carry the native code and
-  message of the platform.
+- **Standalone first.** `SMEasy.connect(config)` works in any Java application. OSGi is optional and lives
+- in one module only.
+- **Few dependencies.** Core and adapters need the JDK, Jackson and the SLF4J API. The logging backend is
+- chosen by the application.
+- **Native details are kept.** Raw values are kept as read and converted lazily. Errors carry the native
+- code and message of the platform.
 
 ## Layers
 
@@ -46,7 +46,7 @@ flowchart TB
         direction LR
         api["API<br/>Connector, CoreItem, ItemQuery, Criteria, ItemType"]
         spi["SPI<br/>ConnectorProvider, AuthProvider, TokenStore, SecretResolver"]
-        http["HTTP layer<br/>transport, retry, TLS, proxy, Basic / OAuth 2.0"]
+        http["HTTP layer<br/>transport, retry, TLS, proxy, Basic / OAuth2"]
     end
 
     subgraph adapters["Adapters"]
@@ -78,12 +78,13 @@ flowchart TB
     remedy --> ar
 ```
 
-- **Applications** use the core API directly. Bundles in Karaf get the connectors as OSGi services from
-  `smeasy-osgi`, and operators work through `smeasy-shell`.
-- **Adapters** implement the API behind the SPI; the core finds them by connector type. The REST adapters (`snow`,
-  `helix`) share the HTTP layer of the core. `remedy` talks to the AR server through the BMC AR Java API.
-- **The core** depends on no adapter and no OSGi package. The same jars work on a plain class path and as OSGi
-  bundles.
+- **Applications** use the core API directly. Bundles in Karaf get the connectors as OSGi 
+  services from `smeasy-osgi`, and operators work through `smeasy-shell`.
+- **Adapters** implement the API behind the SPI; the core finds them by connector type. 
+  The REST adapters (`snow`,`helix`) share the HTTP layer of the core. `remedy` talks to 
+  the AR server through the BMC AR Java API.
+- **The Core** depends on no adapter and no OSGi package. The same jars work on a plain 
+  class path and as OSGi bundles.
 
 ## Modules
 
@@ -106,15 +107,16 @@ smeasy-osgi    <- smeasy-core, OSGi framework and Config Admin API
 smeasy-shell   <- smeasy-core; optional: Karaf shell API, Apache Commons JEXL, Apache POI
 ```
 
-Every jar is an OSGi bundle. The core exports all its packages, an adapter exports only `org.smeasy.<type>`, and the
-`impl` packages are never exported. The core never depends on an adapter.
+Every jar is an OSGi bundle. The core exports all its packages, an adapter exports only 
+`org.smeasy.<type>`, and the `impl` packages are never exported. The core never depends 
+on an adapter.
 
 ## Core API
 
 ### Connector
 
-`Connector` is the entry point to one platform instance. It is thread-safe, created once from a `ConnectorConfig`,
-and closed when no longer needed.
+`Connector` is the entry point to one platform instance. It is thread-safe, 
+created once from a `ConnectorConfig`, and closed when no longer needed.
 
 | Operation | Semantics |
 |---|---|
@@ -132,62 +134,69 @@ and closed when no longer needed.
 | `delete(type, id)` / `delete(item)` | removes the item |
 | `info()` | `SMEasy.ServerInfo`: product, version, build, database, native details |
 
-Finding nothing is not an error: `read` returns `null`, `search` an empty page. Misusing the API throws
-`IllegalStateException`.
+Finding nothing is not an error: `read` returns `null`, `search` an empty page. 
+Misusing the API throws `IllegalStateException`.
 
 ### CoreItem
 
 `CoreItem` is a record of a table (ServiceNow) or a form (AR System):
 - **Name:** the item type, i.e. the table or form name.
-- **System fields:** typed members `id`, `createdOn`, `createdBy`, `modifiedOn`, `modifiedBy`, `version`
-  (ServiceNow) and `actualType`. `exists()` is true only when the id came from the server; `setId()` only sets a
-  lookup key.
-- **Attributes:** values by name. Each attribute keeps the raw value as read, an optional display value and a
-  `modified` flag set by the public setter. Values loaded from the server do not set the flag, so `update` writes
-  only what the application changed. Typed getters (`getInstant`, `getDecimal`, `getLong`, `getCurrency`, ...)
-  convert on demand.
-- **Attachments:** `AttachmentAttribute`s, kept apart from the attributes. `addAttachment(file, content)` and
-  `removeAttachment(...)`, with the content read lazily.
+- **System fields:** typed members `id`, `createdOn`, `createdBy`, `modifiedOn`, 
+  `modifiedBy`, `version` (ServiceNow) and `actualType`. `exists()` is true only 
+  when the id came from the server; `setId()` only sets a lookup key.
+- **Attributes:** values by name. Each attribute keeps the raw value as read, 
+  an optional display value and a `modified` flag set by the public setter. 
+  Values loaded from the server do not set the flag, so `update` writes
+  only what the application changed. Typed getters (`getInstant`, `getDecimal`, 
+  `getLong`, `getCurrency`, ...) convert on demand.
+- **Attachments:** `AttachmentAttribute`s, kept apart from the attributes. 
+  `addAttachment(file, content)` and `removeAttachment(...)`, with the content read lazily.
 - **Keys (optional):**
   - `getDisplayKey()` is the human readable key (`INC0010001`);
-  - `getLinkedKeys()` are identifiers used to link items, for example AR `instance` (field 179) and `record`
-    (field 379).
+  - `getLinkedKeys()` are identifiers used to link items, for example AR `instance` 
+    (field 179) and `record` (field 379).
 
-  The keys point to ordinary attributes. They are read with `ItemQuery.withKeys()`, or for every item when the
-  connector configures them (`keys.display`, `keys.linked`). Each adapter finds the fields from the metadata (the
-  ServiceNow dictionary display field; AR field ids), so no configuration per table is needed.
-- **Thin operations.** The item also offers short forms that prepare a query and delegate to the connector: `create`,
-  `read`, `readFirst`, `update`, `save`, `merge`, `delete`, `search` and `count`, each taking a `Connector`.
+  The keys point to ordinary attributes. They are read with `ItemQuery.withKeys()`, 
+  or for every item when the connector configures them (`keys.display`, `keys.linked`). 
+  Each adapter finds the fields from the metadata (the ServiceNow dictionary display 
+  field; AR field ids), so no configuration per table is needed.
+- **Thin operations.** The item also offers short forms that prepare a query and delegate 
+  to the connector: `create`, `read`, `readFirst`, `update`, `save`, `merge`, `delete`, 
+  `search` and `count`, each taking a `Connector`.
 
-Two ways to create an item: `connector.newItem(type)` (validates the type, pre-populates the attributes) and
-`CoreItem.of(type)` (no metadata, no network).
+Two ways to create an item: `connector.newItem(type)` (validates the type, pre-populates 
+the attributes) and `CoreItem.of(type)` (no metadata, no network).
 
 ### Queries
 
-- **`ItemQuery`:** fluent and mutable. It holds the type, the criteria or a native query (encoded query, AR
-  qualification), the selected attributes (default: all), the sorts, the offset and limit (default 100, with a
-  maximum per connector), plus `withTotal()`, `withDisplayValues()`, `withAttachments()` and `withKeys()`.
-- **`Criteria`:** `eq`, `neq`, `in`, `like`, `startsWith`, `gt`, `ge`, `lt`, `le`, `between`, `isEmpty`,
-  `isNotEmpty`, `and`, `or`, `not`. Each adapter translates them into its native query language.
-- **`Criteria.parse(text)`:** the same criteria written as text, in a pseudo-SQL close to an AR qualification, so one
-  expression works on every platform:
+- **`ItemQuery`:** fluent and mutable. It holds the type, the criteria or a native query 
+  (encoded query, AR qualification), the selected attributes (default: all), the sorts, 
+  the offset and limit (default 100, with a maximum per connector), plus `withTotal()`,
+  `withDisplayValues()`, `withAttachments()` and `withKeys()`.
+- **`Criteria`:** `eq`, `neq`, `in`, `like`, `startsWith`, `gt`, `ge`, `lt`, `le`, 
+  `between`, `isEmpty`, `isNotEmpty`, `and`, `or`, `not`. 
+  Each adapter translates them into its native query language.
+- **`Criteria.parse(text)`:** the same criteria written as text, in a pseudo-SQL 
+  close to an AR qualification, so one expression works on every platform:
   `'active' = true AND ('priority' = 1 OR 'priority' = 2) AND '$createdOn' > "2026-01-01 00:00:00"`.
-- **`SysAttr`:** reserved names for the system fields in criteria and sorts: `$id`, `$createdOn`, `$createdBy`,
-  `$modifiedOn`, `$modifiedBy`.
+- **`SysAttr`:** reserved names for the system fields in criteria and sorts: 
+  `$id`, `$createdOn`, `$createdBy`, `$modifiedOn`, `$modifiedBy`.
 - **Sorting** always ends with the id as tie-breaker, so paging is stable.
 
 ### Metadata
 
-- **`ItemType`:** name, label, hierarchy (ServiceNow table inheritance) and attribute definitions.
-- **`AttributeDefinition`:** name, label, `AttributeType`, native type, size, mandatory, read-only, reference
-  target and options (`EnumSpec`).
-- **`AttributeType` values:** `TEXT`, `INTEGER`, `DECIMAL`, `BOOLEAN`, `DATE`, `TIME`, `DATETIME`, `DURATION`,
-  `REFERENCE`, `LIST`, `CURRENCY`, `JOURNAL`, `ATTACHMENT`, `UNKNOWN`.
+- **`ItemType`:** name, label, hierarchy (ServiceNow table inheritance) and 
+  attribute definitions.
+- **`AttributeDefinition`:** name, label, `AttributeType`, native type, size, mandatory, 
+  read-only, reference target and options (`EnumSpec`).
+- **`AttributeType` values:** `TEXT`, `INTEGER`, `DECIMAL`, `BOOLEAN`, `DATE`, `TIME`, 
+  `DATETIME`, `DURATION`, `REFERENCE`, `LIST`, `CURRENCY`, `JOURNAL`, `ATTACHMENT`, 
+  `UNKNOWN`.
 
 ### Configuration
 
-`ConnectorConfig` (a record with a builder) is read from a properties file, a map or an OSGi dictionary through
-`ConfigMapper`. Values can reference secrets: `${env:NAME}`, `${sys:NAME}`.
+`ConnectorConfig` (a record with a builder) is read from a properties file, a map or an OSGi 
+dictionary through `ConfigMapper`. Values can reference secrets: `${env:NAME}`, `${sys:NAME}`.
 
 | Keys | Meaning |
 |---|---|
@@ -205,8 +214,9 @@ Templates for the three adapters (and the database source `smeasy-jdbc.propertie
 
 ### Errors
 
-Every exception is unchecked and derives from `SMEasyException`. Each one carries `ErrorDetails`: connector type and
-name, operation, item type, HTTP status, and the native code, message and detail.
+Every exception is unchecked and derives from `SMEasyException`. 
+Each one carries `ErrorDetails`: connector type and  name, operation, item type, 
+HTTP status, and the native code, message and detail.
 
 | Category | Exceptions |
 |---|---|
@@ -215,7 +225,8 @@ name, operation, item type, HTTP status, and the native code, message and detail
 | Transient | `ConnectivityException`, `ConnectorTimeoutException`, `RateLimitException`, `ServerException` (some) |
 | Other | `PartialFailureException` (item written, attachment failed), `ConnectorConfigException` |
 
-A call is retried only if the error is retryable and the operation is safe to repeat. A create is never retried.
+A call is retried only if the error is retryable and the operation is safe to repeat. 
+A create is never retried.
 
 ## HTTP layer
 
@@ -226,19 +237,20 @@ A call is retried only if the error is retryable and the operation is safe to re
   through an `HttpErrorMapper`.
 - **Authentication** (`auth` package):
   - Basic;
-  - OAuth 2.0 client credentials and password grant, with a token cache (`TokenStore`, which can be shared) and
-    renewal on 401;
+  - OAuth2 client credentials and password grant, with a token cache 
+    (`TokenStore`, which can be shared) and renewal on 401;
   - Bearer tokens from any `TokenProvider`.
 
-Extension points are in `org.smeasy.core.spi`: `ConnectorProvider` (found with `ServiceLoader`), `AuthProvider`,
-`TokenProvider`, `TokenStore`, `SecretResolver`, `ItemTypeLoader` and `QueryTranslator`.
+Extension points are in `org.smeasy.core.spi`: `ConnectorProvider` 
+(found with `ServiceLoader`), `AuthProvider`, `TokenProvider`, `TokenStore`, 
+`SecretResolver`, `ItemTypeLoader` and `QueryTranslator`.
 
 ## Adapters
 
 | | ServiceNow (`snow`) | BMC Helix (`helix`) | Remedy (`remedy`) |
 |---|---|---|---|
 | API | Table and Attachment REST APIs | AR REST API (`/api/arsys/v1`) | AR Java API (RPC) |
-| Authentication | Basic, OAuth 2.0 | AR-JWT (user / password), OAuth 2.0 (Helix SSO) | AR user / password |
+| Authentication | Basic, OAuth2 | AR-JWT (user / password), OAuth 2.0 (Helix SSO) | AR user / password |
 | Item type / id | table / `sys_id` | form / Request ID (field 1) | form / Request ID (field 1) |
 | Metadata | `sys_db_object`, `sys_dictionary`, `sys_choice` | `/api/arsys/v1.0/fields/{form}` | `getListFieldObjects` |
 | Count, total | `X-Total-Count` | paging through the ids | match count of the server |
@@ -246,20 +258,23 @@ Extension points are in `org.smeasy.core.spi`: `ConnectorProvider` (found with `
 | Server information | system properties, `xmlstats.do` | AR configuration form | `getServerInfo` |
 | Status | verified on a developer instance | written from the public documentation | tested against the AR Java API classes |
 
-- **`helix` and `remedy`** give the same items for the same form, so an application can move between the REST and
-  the RPC access.
-- **`merge` and `updateIf`** are not atomic on these platforms: a search, then a write, then a check.
-- **BMC jars for `remedy`:** the AR Java API is proprietary BMC software. It is in `libs/remedy` and in the
-  distribution **for testing and demonstration purposes only**, not as a release distribution of BMC software;
-  applications use the jars of their own licensed AR System installation.
+- **`helix` and `remedy`** give the same items for the same form, so an application can move 
+  between the REST and the RPC access.
+- **`merge` and `updateIf`** are not atomic on these platforms: a search, then a write, 
+  then a check.
+- **BMC jars for `remedy`:** the AR Java API is proprietary BMC software. It is in
+  `libs/remedy` and in the distribution **for testing and demonstration purposes only**, 
+  not as a release distribution of BMC software; applications use the jars of their own 
+  licensed AR System installation.
 
 ## OSGi and Karaf
 
 `smeasy-osgi` adds OSGi support with a classic `BundleActivator`, without Declarative Services:
 - **Adapter discovery:** an extender tracks the adapter bundles and reads their `ConnectorProvider` registration.
 - **One factory per connector type:** a `ManagedServiceFactory` with PID `org.smeasy.<type>`.
-- **Connectors from configuration:** each Config Admin configuration (Karaf: `etc/org.smeasy.<type>-<name>.cfg`)
-  becomes a `Connector` service with the properties `name`, `type` and `smeasy.pid`. It is replaced when the
+- **Connectors from configuration:** each Config Admin configuration 
+  (Karaf: `etc/org.smeasy.<type>-<name>.cfg`) becomes a `Connector` service 
+  with the properties `name`, `type` and `smeasy.pid`. It is replaced when the
   configuration changes and closed when the configuration is deleted.
 
 The build produces `conf/karaf/features.xml` and `conf/karaf/smeasy-<version>.kar` in the distribution. The kar holds the SMEasy and Jackson bundles,
@@ -268,22 +283,25 @@ so no Maven repository is needed. Install it with `kar:install`, then `feature:i
 
 ## Shell
 
-`smeasy-shell` runs data commands on any connector: `list`, `info`, `describe`, `read`, `search`, `count`,
-`data` (create / update / delete / merge / validate, cursor, migration between instances), `import` (files, URLs,
-connector APIs, databases), `export`, `attachment`, `run` (job files), `flow` (several steps sharing their results) and `help`.
+`smeasy-shell` runs data commands on any connector: `list`, `info`, `describe`, `read`, 
+`search`, `count`, `data` (create / update / delete / merge / validate, cursor, 
+migration between instances), `import` (files, URLs, connector APIs, databases), 
+`export`, `attachment`, `run` (job files), `flow` (several steps sharing their results) and `help`.
 
 The same actions run in three ways:
 - from the Karaf console (`smeasy:<action>`);
-- from the command line (`bin/smeasy`, `bin/smeasy.run` on Linux / macOS, `bin/smeasy.exe` on
-  Windows);
+- from the command line (`bin/smeasy`, `bin/smeasy.run` on Linux / macOS, `bin/smeasy.exe` 
+  on Windows);
 - from Java (`new Shell().run(...)`).
 
-Conditions and transformations use Apache Commons JEXL; Excel files use Apache POI. See [SHELL.md](SHELL.md).
+Conditions and transformations use Apache Commons JEXL and Excel file transformations 
+use Apache POI libraries. See [SHELL.md](SHELL.md).
 
 ### Data Import
 
-`import` shell command loads data into a connector (for example ServiceNow) in three steps: it **reads** rows from a source,
-**maps** each row to the attributes of the target, and **writes** it with `data` shell command. Only the first step depends on
+`import` shell command loads data into a connector (for example ServiceNow) in three steps: 
+it **reads** rows from a source, **maps** each row to the attributes of the target, 
+and **writes** it with `data` shell command. Only the first step depends on
 the **source**, the mapping and the write are the same for all.
 
 ```mermaid
@@ -308,28 +326,31 @@ flowchart LR
 | Kafka | `-source gg-users` | live change events: Oracle GoldenGate for Big Data (Kafka handler, JSON), any JSON messages |
 | Another connector | `data -source test` | migration between two instances, record to record |
 
-A database source is a file in `conf/`, like a connector file (`conf/oradb.properties`, where `type = jdbc`, URL and
-account for connectivity); the drivers included in the distributions are Oracle, SQL Server, PostgreSQL and MySQL, and 
-are kept in `libs/jdbc`. 
-With `-state`, the import remembers the last row it processed, so the next run reads only the new rows; with `-watch` 
-it keeps running and reads the new rows every few seconds. In Karaf the database sources are the `DataSource`
-services of the container (pax-jdbc), named like the data source.
+A database source is a file in `conf/`, like a connector file (`conf/oradb.properties`, 
+where `type = jdbc`, URL and account for connectivity); the drivers included in the 
+distributions are Oracle, SQL Server, PostgreSQL and MySQL, and are kept in `libs/jdbc`. 
 
-A Kafka source is a file in `conf/` too (`conf/gg-users.properties`, where `type = kafka`, the brokers, the consumer
-group and the topic); the Kafka client is in `libs/optional`. Each message is a row: for GoldenGate the columns of
-the changed row plus the operation (`$op`: I, U, D). The consumer group keeps the position, so each run reads only
+With `-state`, the import remembers the last row it processed, so the next run reads 
+only the new rows; with `-watch` it keeps running and reads the new rows every few seconds. 
+In Karaf the database sources are the `DataSource` services of the container (pax-jdbc), 
+named like the data source.
+
+A Kafka source is a file in `conf/` too (`conf/gg-users.properties`, where `type = kafka`, 
+the brokers, the consumer group and the topic); the Kafka client is in `libs/optional`. 
+Each message is a row: for GoldenGate the columns of the changed row plus the operation 
+(`$op`: I, U, D). The consumer group keeps the position, so each run reads only
 the new messages, and several processes of the same group share the partitions.
 
 Few examples:
 
 ```sh
 # 1. an Excel file: users by login
-smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge -match user_name \
-       -D 'user_name=${F.login}' -D 'email=${F.mail}'
+smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge \ 
+        -match user_name -D 'user_name=${F.login}' -D 'email=${F.mail}'
 
 # 2. a database table, once
-smeasy import -source oradb -table HR.DEPARTMENTS -call data -config pdi -item cmn_department -op merge \
-       -match id -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
+smeasy import -source oradb -table HR.DEPARTMENTS -call data -config pdi -item cmn_department \
+       -op merge -match id -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
 
 # 3. live: the changes written by GoldenGate, every 60 seconds; a delete in the source deletes the record
 smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" \
@@ -343,16 +364,19 @@ smeasy import -source gg-users -watch 30 \
        -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
 ```
 
-The position/cursor is saved after each batch of rows, only once they are written; after a failure or a stop
-the last batch is read again, and `merge` on a key makes that harmless (nothing is created twice). 
-For large volumes, `-match.cache` reads the target records once and unchanged values are never sent. 
-All the options and more examples are in [SHELL.md](SHELL.md), "Sources of `import`".
+The position/cursor is saved after each batch of rows, only once they are written; 
+after a failure or a stop the last batch is read again, and `merge` on a key makes 
+that harmless (nothing is created twice). 
+For large volumes, `-match.cache` reads the target records once and unchanged values 
+are never sent. All the options and more examples are in [SHELL.md](SHELL.md), 
+"Sources of `import`".
 
 
 ### Packages
 
-`package` works with the packages of configuration changes of a platform: it lists them and exports one to an XML
-file, to keep, review, compare or move it with the tools of the platform. SMEasy does not import packages.
+`package` works with the packages of configuration changes of a platform: it lists them 
+and exports one to an XML file, to keep, review, compare or move it with the tools 
+of the platform. SMEasy does not import packages.
 
 | Platform | Package | Export |
 |---|---|---|
@@ -370,14 +394,15 @@ smeasy package export "My changes" -config pdi -file mychanges.xml
 
 ## Mapping and Scripting
 
-A mapping says which value from source corresponds to each attribute fom the target. In SMEasy it is possible 
-with the options of `data` (on the command line or in a job file).
+A mapping says which value from source corresponds to each attribute fom the target. 
+In SMEasy it is possible with the options of `data` (on the command line or in a job file).
 
-For computed valued, in [AREasy](https://github.com/stefandmn/AREasy) was used **Apache Velocity** - 
-a template language engine, where the attributes were exported into a Velocity context and a template
-(`$var`, `#if ... #end`) produced the text to write. **SMEasy** replaced it **Apache JEXL** - a lightweight 
-Java library that lets applications to run dynamic evaluation of expressions and scripts at runtime, so the 
-process was simplied as it is decribed below:
+For computed valued, in [AREasy](https://github.com/stefandmn/AREasy) was used **Apache Velocity** - a template language 
+engine, where the attributes were exported into a Velocity context and a template
+(`$var`, `#if ... #end`) produced the text to write. **SMEasy** replaced it 
+**Apache JEXL** - a lightweight Java library that lets applications to run dynamic 
+evaluation of expressions and scripts at runtime, so the process was simplified 
+as it is described below:
 
 | Need | AREasy | SMEasy |
 |---|---|---|
@@ -386,10 +411,12 @@ process was simplied as it is decribed below:
 | condition | Velocity / Java code | JEXL condition `-when` |
 | change the record | Velocity transformation | JEXL script `-transform` |
 
-So JEXL is an **expression** language, not a text template. A value keeps its type (a date stays a date, a
-number stays a number), conditions return a boolean, and a script can change the record before it is written. 
-This library is used by `ShellScripts` internal class processor, providing placeholders `${= ...}` in the data 
-context, conditions `-when` and transformations `-transform`.
+So JEXL is an **expression** language, not a text template. A value keeps its type 
+(a date stays a date, a number stays a number), conditions return a boolean, 
+and a script can change the record before it is written. 
+
+This library is used by `ShellScripts` internal class processor, providing 
+placeholders `${= ...}` in the data context, conditions `-when` and transformations `-transform`.
 
 ### How a value is resolved
 
@@ -416,7 +443,8 @@ Variables:
 | `R` | the record about to be written, in `-transform` scripts |
 | step names | in a flow, the results of the previous steps: `${caller.first.$id}` |
 
-Records also expose `$id`, `$createdOn`, `$modifiedOn`, `$display` (display key) and `$linked` (linked keys).
+Records also expose `$id`, `$createdOn`, `$modifiedOn`, `$display` (display key) and 
+`$linked` (linked keys).
 
 Forms of a value:
 
@@ -429,8 +457,8 @@ Forms of a value:
 | `NULL` or empty | no value (clears the attribute) | `-D manager=NULL` |
 
 Functions available in expressions (namespace `smeasy`):
-- `smeasy:lookup(connector, item, query, attribute)`: an attribute of the first record found, e.g. the id of a
-  reference (`'$id'`);
+- `smeasy:lookup(connector, item, query, attribute)`: an attribute of the first record 
+  found, e.g. the id of a reference (`'$id'`);
 - `smeasy:count(connector, item, query)`: the number of matches.
 
 ### Examples
@@ -473,11 +501,11 @@ D.department  = ${= smeasy:lookup('pdi', 'cmn_department', 'id=' + F.DEPT_CODE, 
 when          = F.COUNTRY == 'RO'
 ```
 
-Notes:
+_Notes_:
 - Choice fields take the internal value (`1`, not `Critical`); `describe <item>` lists them.
 - Each `smeasy:lookup` is one request per row; shape the keys in the source query when possible.
 - In the Karaf console put templates in single quotes, so that the console does not expand `${...}`.
-- On the command line, put templates in single quotes, or escape `$` inside double quotes (`\${= ...}`), so that the
-  shell does not expand them; job files need no quoting.
-- Scripts are written by the operator and are not sandboxed: they may call Java classes. Do not run job files
-  from untrusted sources.
+- On the command line, put templates in single quotes, or escape `$` inside double quotes 
+  (`\${= ...}`), so that the shell does not expand them; job files need no quoting.
+- Scripts are written by the operator and are not sandboxed: they may call Java classes. 
+  Do not run job files from untrusted sources.

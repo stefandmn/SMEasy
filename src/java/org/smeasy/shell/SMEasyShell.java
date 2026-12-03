@@ -143,7 +143,8 @@ public final class SMEasyShell
 		SMEasyShell main = new SMEasyShell();
 		List<String> tokens = new ArrayList<>(args);
 		Path folder = folder();
-		main.conf = folder;
+
+        main.conf = folder;
 
 		// "smeasy -config pdi info" = "smeasy info -config pdi": the connector may also come before the action
 		if (tokens.size() > 2 && tokens.get(0).equals("-config"))
@@ -152,6 +153,7 @@ public final class SMEasyShell
 			moved.addAll(tokens.subList(0, 2));
 			tokens = moved;
 		}
+
 		if (tokens.isEmpty()) tokens = Arrays.asList("help");
 		if (tokens.size() == 1 && (tokens.get(0).equals("-version") || tokens.get(0).equals("--version"))) tokens = Arrays.asList("version");
 
@@ -164,12 +166,15 @@ public final class SMEasyShell
 			ShellContext context = new ShellContext(shell, main::connect, main.files::keySet, main::source, main.sources::keySet, out, Paths.get("").toAbsolutePath());
 			context.shared().put(ShellContext.JOBS, folder.resolve(JOBS));
 			shell.run(context, tokens);
-			if (tokens.size() == 1 && tokens.get(0).equals("help")) out.println(HELP);
-			if (tokens.get(0).equals("list") && main.files.isEmpty())
+
+            if (tokens.size() == 1 && tokens.get(0).equals("help")) out.println("\n"+ HELP);
+
+            if (tokens.get(0).equals("list") && main.files.isEmpty())
 			{
 				out.println("No connector in " + folder + ": add a file <name>.properties with a \"type\" key (or fill in "
 						+ DEFAULT_CONFIG + "); templates in " + folder.resolve("templates"));
 			}
+
 			return 0;
 		}
 		catch (ShellException e)
@@ -309,7 +314,8 @@ public final class SMEasyShell
 		if (type == null) return;
 
 		if (SOURCE_TYPES.contains(type.trim())) sources.put(name(file), file);
-		else files.put(name(file), file);
+		    else files.put(name(file), file);
+
 		log.debug("{} '{}' ({}) from {}", SOURCE_TYPES.contains(type.trim()) ? "Source" : "Connector", name(file), type.trim(), file);
 	}
 

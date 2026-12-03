@@ -1,6 +1,6 @@
 # SMEasy
 
-SMEasy is a vendor-neutral Java library for Service Management platforms, one single API 
+**SMEasy** is a vendor-neutral Java library for Service Management platforms, one single API 
 (`Connector`, `CoreItem`,`ItemQuery`) works on **ServiceNow**, **BMC Helix** and also for 
 **Remedy / AR System**. It runs standalone, in Spring or Camel applications, and it is special 
 designed to run over Apache Karaf (OSGi). In addition, the project exposes a shell component 
@@ -54,7 +54,8 @@ try (Connector connector = SMEasy.connect(config))       // the adapter is found
 }
 ```
 
-The same code works with `type("helix")` (item = form name, attribute = field name) and `type("remedy")`.
+The same code works with `type("helix")` (item = form name, attribute = field name) 
+and `type("remedy")`.
 
 A connector can also be read from a properties file (secrets as `${env:NAME}` / `${sys:NAME}`):
 
@@ -74,15 +75,16 @@ feature:install smeasy-snow smeasy-shell
 Additionally, you can include optional packages `smeasy-helix`, `smeasy-remedy`
 
 Then add one `etc/org.smeasy.<type>-<name>.cfg` per connector. Each connector is registered as an 
-OSGi service `org.smeasy.core.api.Connector` with the property `name`. The kar and the features file are in
-`conf/karaf/` of the distribution (source: `res/karaf/features.xml`).
+OSGi service `org.smeasy.core.api.Connector` with the property `name`. The kar and the features 
+file are in `conf/karaf/` of the distribution (source: `res/karaf/features.xml`).
 
 
 ## Shell Usage
 
-Every command takes its connector with `-config` (e.g. `-config pdi` which is `conf/pdi.properties`) of the 
-distribution (the connector `pdi`), `-config /etc/smeasy/pdi.properties` a file elsewhere; 
-without `-config` is the default consifuration file which is `conf/default.properties`. 
+Every command takes its connector with `-config` (e.g. `-config pdi` which is 
+`conf/pdi.properties`) of the distribution (the connector `pdi`), 
+`-config /etc/smeasy/pdi.properties` a file elsewhere; 
+without `-config` is the default configuration file which is `conf/default.properties`. 
 After the action, arguments and options come in any order.
 
 ```sh
@@ -97,11 +99,14 @@ bin/smeasy package export "My changes" -config pdi -file mychanges.xml   # updat
 bin/smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" -state users -state.column SEQ -state.start 0 -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.LOGIN}'
 ```
 
-`import` reads files (csv, tsv, xml, json, xls, xlsx), URLs, connector APIs and databases (`-source`, a
-`conf/<name>.properties` with `type = jdbc`; drivers of Oracle, SQL Server, PostgreSQL and MySQL in `libs/jdbc`) and Kafka topics (`type = kafka`, e.g. GoldenGate change events), live and with a saved position.
+`import` reads files (csv, tsv, xml, json, xls, xlsx), URLs, connector APIs and 
+databases (`-source`, a `conf/<name>.properties` with `type = jdbc`; drivers 
+of Oracle, SQL Server, PostgreSQL and MySQL in `libs/jdbc`) and Kafka topics 
+(`type = kafka`, e.g. GoldenGate change events), live and with a saved position.
 
-All the launchers start the same small bootstrap, `bin/smeasy-boot.jar`. It loads every jar it finds in `libs/`
-and its sub-folders, so a library is used just by being there: add a JDBC driver in `libs/jdbc` and it works.
+All the launchers start the same small bootstrap, `bin/smeasy-boot.jar`. It loads every jar 
+it finds in `libs/` and its sub-folders, so a library is used just by being there: add a 
+JDBC driver in `libs/jdbc` and it works.
 
 ```sh
 bin/smeasy info -config pdi                                   # Linux, macOS (bin\smeasy.cmd on Windows)
@@ -132,26 +137,31 @@ ant 7.0.Deploy           # local deployment in deployment.path (build.properties
                          # and the docs when built before (e.g. ant 3.1.Bin-CLI 5.0.Docs 7.0.Deploy)
 ```
 
-Just to have smooth build, there is an optional file `build.properties` (should be only local in root folder but not in git),
-and it should contain 2 parameters: 
+Just to have smooth build, there is an optional file `build.properties` 
+(should be only local in root folder but not in git), and it should contain 2 parameters: 
    - `chrome.path` = browser printing the PDF manuals, and
-   - `deployment.path` = folder of `7.0.Deploy` - where your local distribution is going to be tested and deployed.
+   - `deployment.path` = folder of `7.0.Deploy` - where your local distribution is going 
+      to be tested and deployed.
 
 ### Used Libraries and Dependencies:
 - `libs` holds the runtime libraries (Jackson, SLF4J API).
-- `libs/osgi` holds the OSGi and Karaf APIs used to compile `smeasy-osgi` and the Karaf commands of `smeasy-shell`
-  (provided by Karaf at runtime, not distributed).
-- `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, the Kafka client (with lz4 and snappy), slf4j-simple.
-- `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, commonmark and Mermaid (PDF manuals), H2 (database of the tests).
-- `libs/jdbc` holds the JDBC drivers of the database sources of `import -source` (Oracle, SQL Server, PostgreSQL,
-  MySQL; each under its own license, see `THIRD-PARTY.txt`), distributed in `libs/jdbc`.
-- `libs/remedy` holds the BMC AR Java API and log4j 1.2, for testing and demo purposes only (see the disclaimer in
-  [`libs/remedy/README.txt`](libs/remedy/README.txt)); distributed in `libs/remedy`. Without them, `smeasy-remedy` is skipped.
+- `libs/osgi` holds the OSGi and Karaf APIs used to compile `smeasy-osgi` and the Karaf 
+   commands of `smeasy-shell` (provided by Karaf at runtime, not distributed).
+- `libs/optional` holds the optional shell libraries: Apache Commons JEXL, Apache POI, 
+   the Kafka client (with lz4 and snappy), slf4j-simple.
+- `libs/tools` holds the build tools: JUnit, bnd, Felix, Ant-Contrib, Launch4j, 
+   commonmark and Mermaid (PDF manuals), H2 (database of the tests).
+- `libs/jdbc` holds the JDBC drivers of the database sources of `import -source` 
+   (Oracle, SQL Server, PostgreSQL, MySQL; each under its own license, 
+   see `THIRD-PARTY.txt`), distributed in `libs/jdbc`.
+- `libs/remedy` holds the BMC AR Java API and log4j 1.2, for testing and demo purposes 
+   only (see the disclaimer in [`libs/remedy/README.txt`](libs/remedy/README.txt)); distributed in 
+   `libs/remedy`. Without them, `smeasy-remedy` is skipped.
 
 
 ## Documentation
 
-- [`doc/SOLUTION.md`](doc/SOLUTION.md): architecture and design, the API, the adapters, OSGi / Karaf, build
+- [`doc/SOLUTION.md`](doc/SOLUTION.md): architecture and design, the API, the adapters, OSGi / Karaf
 - [`doc/INSTALL.md`](doc/INSTALL.md): installation, command line, deployment in Apache Karaf
 - [`doc/SHELL.md`](doc/SHELL.md): shell commands, job files and flows
 
@@ -160,5 +170,6 @@ The distribution also has them as PDF in `docs/`.
 
 ## License
 
-GNU Lesser General Public License, version 2.1 or (at your option) any later version; see [`LICENSE.txt`](LICENSE.txt).
+GNU Lesser General Public License, version 2.1 or (at your option) any later version; 
+see [`LICENSE.txt`](LICENSE.txt).
 Third-party libraries of the distribution and their licenses: [`THIRD-PARTY.txt`](THIRD-PARTY.txt).

@@ -57,8 +57,8 @@ password  = ${env:SMEASY_SNOW_PASSWORD}
 
 | Adapter | `type` | `url` | Authentication |
 |---|---|---|---|
-| ServiceNow | `snow` | `https://<instance>.service-now.com` | `basic`, or OAuth 2.0 with `oauth_client_credentials`, `oauth_password` |
-| BMC Helix (AR REST) | `helix` | `https://<instance>.onbmc.com` | `basic` (AR-JWT login) or OAuth 2.0 with `token.url = https://<sso>/rsso/oauth2/token` |
+| ServiceNow | `snow` | `https://<instance>.service-now.com` | `basic`, or OAuth2 with `oauth_client_credentials`, `oauth_password` |
+| BMC Helix (AR REST) | `helix` | `https://<instance>.onbmc.com` | `basic` (AR-JWT login) or OAuth2 with `token.url = https://<sso>/rsso/oauth2/token` |
 | Remedy (AR Java API) | `remedy` | `arsys://<server>:<port>` | `classic` |
 
 ## 2. As a library in a Java application
