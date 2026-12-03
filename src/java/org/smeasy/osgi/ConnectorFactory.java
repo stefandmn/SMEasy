@@ -102,6 +102,18 @@ public final class ConnectorFactory implements ManagedServiceFactory
 		if (file == null) return null;
 
 		String path = String.valueOf(file);
+		// Karaf gives a URL (file:/.../org.smeasy.snow-pdi%20copy.cfg): decoded, so that the name is "pdi copy"
+		if (path.startsWith("file:"))
+		{
+			try
+			{
+				path = java.nio.file.Paths.get(java.net.URI.create(path)).toString();
+			}
+			catch (IllegalArgumentException | java.nio.file.FileSystemNotFoundException e)
+			{
+				// not a file URL: the text as it is
+			}
+		}
 		String base = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
 		if (base.endsWith(".cfg")) base = base.substring(0, base.length() - ".cfg".length());
 		else if (base.endsWith(".config")) base = base.substring(0, base.length() - ".config".length());
@@ -133,11 +145,13 @@ public final class ConnectorFactory implements ManagedServiceFactory
 			if (file != null) values.put("name", file);
 		}
 
+		log.debug("Configuration {} received for connector '{}' (type {})", pid, values.get("name"), provider.type());
 		Object type = values.get("type");
 
 		if (type == null) values.put("type", provider.type());
 		else if (!provider.type().equals(String.valueOf(type).trim()))
 		{
+			log.error("Configuration {} has type '{}', expected '{}': no connector", pid, type, provider.type());
 			throw new ConfigurationException("type", "Configuration " + pid + " has type '" + type + "', expected '" + provider.type() + "'");
 		}
 
@@ -150,6 +164,7 @@ public final class ConnectorFactory implements ManagedServiceFactory
 		}
 		catch (SMEasyException | IllegalArgumentException e)
 		{
+			log.error("Configuration {}: no connector, {}", pid, e.getMessage());
 			throw new ConfigurationException(null, "Configuration " + pid + ": " + e.getMessage(), e);
 		}
 

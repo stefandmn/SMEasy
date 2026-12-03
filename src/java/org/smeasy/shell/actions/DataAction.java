@@ -68,10 +68,10 @@ import java.util.stream.Stream;
  */
 public final class DataAction implements ShellAction
 {
-	private static final Logger LOG = LoggerFactory.getLogger(DataAction.class);
+	private static final Logger log = LoggerFactory.getLogger(DataAction.class);
 
 	/** Options used by this action (not inherited by a nested action). */
-	static final Set<String> OWN = new HashSet<>(Arrays.asList("op", "id", "q", "Q", "D", "source", "match", "select", "limit", "chunk",
+	static final Set<String> OWN = new HashSet<>(Arrays.asList("op", "id", "q", "Q", "where", "D", "source", "match", "select", "limit", "chunk",
 			"keys", "nocopy", "when", "transform", "call", "createifnotexist", "updateifexists", "identifiedonly", "firstmatch", "report",
 			"dataout", "errorsout", "display", "separator", "sleep"));
 
@@ -220,7 +220,7 @@ public final class DataAction implements ShellAction
 
 		void execute()
 		{
-			boolean identified = options.has("id") || options.has("q") || !options.pairs("Q.").isEmpty() || options.has("source");
+			boolean identified = options.has("id") || options.has("q") || !options.pairs("Q.").isEmpty() || options.has("where") || options.has("source");
 			Iterator<CoreItem> records = identified ? records() : Collections.<CoreItem>emptyIterator();
 			int sleep = options.getInt("sleep", 0);
 
@@ -271,7 +271,7 @@ public final class DataAction implements ShellAction
 				if (!force) throw e;
 
 				context.out().println("Error on record " + id + ": " + e.getMessage());
-				LOG.debug("Error on record {}", id, e);
+				log.debug("Error on record {}", id, e);
 			}
 		}
 
@@ -296,7 +296,7 @@ public final class DataAction implements ShellAction
 
 			if (!scope.test(options.get("when")))
 			{
-				LOG.debug("Record {} skipped by -when", record != null ? record.getId() : null);
+				log.debug("Record {} skipped by -when", record != null ? record.getId() : null);
 				return;
 			}
 
@@ -307,6 +307,7 @@ public final class DataAction implements ShellAction
 				return;
 			}
 
+			log.trace("data {}: source {}, target {}, operation {}", item, record != null ? record.getId() : "-", existing != null ? existing.getId() : "none", op);
 			CoreItem write = existing != null ? existing : CoreItem.of(item);
 			if (record != null && record != existing && !options.flag("nocopy") && (source != target || !sourceItem.equals(item))) copy(record, write);
 			for (Map.Entry<String, String> pair : options.pairs("D.").entrySet()) assign(write, pair.getKey(), scope.value(pair.getValue()));
@@ -314,7 +315,14 @@ public final class DataAction implements ShellAction
 			String transform = options.get("transform");
 			if (transform != null) scope.with("R", write).scripts().execute(transform, scope.with("R", write).variables());
 
+			if (log.isTraceEnabled())
+			{
+				List<String> changed = new ArrayList<>();
+				for (Attribute attribute : write.getModifiedAttributes()) changed.add(attribute.getName());
+				log.trace("data {}: values to write {}", item, changed);
+			}
 			String done = write(write);
+			log.trace("data {} {}: {}", item, write.getId(), done != null ? done : "nothing to write");
 			if (done != null && index != null) remember(done, write);
 			if (done != null)
 			{
@@ -437,6 +445,7 @@ public final class DataAction implements ShellAction
 			}
 
 			List<CoreItem> found = target.search(query.limit(2).withKeys()).items();
+			log.trace("data {}: match {} -> {} record(s)", item, options.has("match.q") ? options.get("match.q") : options.get("match"), found.size());
 			if (found.size() > 1 && !options.flag("firstmatch"))
 			{
 				throw new ShellException("More than one " + item + " matches " + (options.has("match.q") ? options.get("match.q") : options.get("match"))
@@ -504,7 +513,7 @@ public final class DataAction implements ShellAction
 					if (key != null) loaded.computeIfAbsent(key, k -> new ArrayList<>()).add(found);
 				});
 			}
-			LOG.debug("-match.cache: {} {} record(s) of {} read", loaded.size(), item, target.name());
+			log.debug("-match.cache: {} {} record(s) of {} read", loaded.size(), item, target.name());
 
 			context.shared().put(name, loaded);
 			return loaded;
@@ -538,6 +547,7 @@ public final class DataAction implements ShellAction
 				ItemQuery read = ItemQuery.of(sourceItem).withKeys();
 				if (!select.isEmpty()) read.select(select.toArray(new String[0]));
 				CoreItem found = source.read(read, context.text(options.get("id")));
+				log.debug("data {}: source record {} {}", item, context.text(options.get("id")), found != null ? "found" : "not found");
 				return found != null ? Collections.singletonList(found).iterator() : Collections.<CoreItem>emptyIterator();
 			}
 
@@ -554,6 +564,7 @@ public final class DataAction implements ShellAction
 					}
 					if (!page.hasNext() || limit > 0 && ids.size() >= limit) break;
 				}
+				log.debug("data {}: {} source record(s) of {} match the native query {}", item, ids.size(), sourceItem, query);
 
 				return new Iterator<CoreItem>()
 				{
@@ -605,6 +616,7 @@ public final class DataAction implements ShellAction
 					if (!select.isEmpty()) query.select(select.toArray(new String[0]));
 
 					List<CoreItem> items = source.search(query).items();
+					log.debug("data {}: chunk of {} source record(s) of {}{}", item, items.size(), sourceItem, last != null ? " after " + last : "");
 					done = items.size() < chunk;
 					if (!items.isEmpty()) last = items.get(items.size() - 1).getId();
 					page = items.iterator();

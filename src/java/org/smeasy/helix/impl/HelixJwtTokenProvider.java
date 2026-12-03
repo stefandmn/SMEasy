@@ -13,6 +13,8 @@ package org.smeasy.helix.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.config.AuthConfig;
 import org.smeasy.core.api.config.ConnectorConfig;
 import org.smeasy.core.api.exception.AuthenticationException;
@@ -39,6 +41,8 @@ import java.util.Map;
  */
 public final class HelixJwtTokenProvider extends AbstractOAuthTokenProvider
 {
+	private static final Logger log = LoggerFactory.getLogger(HelixJwtTokenProvider.class);
+
 	/** Token type of the authorization header. */
 	public static final String TOKEN_TYPE = "AR-JWT";
 
@@ -86,6 +90,7 @@ public final class HelixJwtTokenProvider extends AbstractOAuthTokenProvider
 		form.put("password", auth.password() != null ? auth.password() : "");
 		form.put("authString", settings.authString());
 
+		log.debug("[{}] AR-JWT login of user {}{}", transport.config().name(), auth.username(), previous != null ? " (token expired or rejected)" : "");
 		HttpResult result = transport.execute(transport.call("POST", "/api/jwt/login")
 				.header("Accept", "text/plain, */*")
 				.body(HttpBody.ofForm(form))
@@ -112,6 +117,7 @@ public final class HelixJwtTokenProvider extends AbstractOAuthTokenProvider
 	{
 		AccessToken token = store.get(key).orElse(null);
 		if (token == null) return;
+		log.debug("[{}] AR-JWT logout", transport.config().name());
 
 		try
 		{

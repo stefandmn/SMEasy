@@ -24,15 +24,19 @@ import java.util.Map;
  * 	<caption>ServiceNow settings</caption>
  * 	<tr><td><b>language</b></td><td>language of the choice labels loaded by <code>describe</code> (default <code>en</code>)</td></tr>
  * 	<tr><td><b>strict.tables</b></td><td><code>true</code> to reject configuration tables (extending <code>sys_metadata</code>) in <code>newItem</code> (default <code>false</code>)</td></tr>
+ * 	<tr><td><b>check.attributes</b></td><td><code>true</code> (default) to check the attributes of criteria and sorts before a
+ * 	search or count: ServiceNow ignores a condition on an unknown field without an error, so a typing error would give
+ * 	wrong results; one small call (the fields asked for, one record), or the table description when already loaded</td></tr>
  * </table>
  *
  * Keys of the items: see {@link org.smeasy.core.api.config.KeyConfig} (<code>keys.display</code>,
  * <code>keys.linked</code>).
  *
  * @param language      choice language
- * @param strictTables  reject configuration tables
+ * @param strictTables    reject configuration tables
+ * @param checkAttributes check the attributes of criteria and sorts
  */
-public record ServiceNowSettings(String language, boolean strictTables)
+public record ServiceNowSettings(String language, boolean strictTables, boolean checkAttributes)
 {
 	/**
 	 * Read the settings of a connector.
@@ -44,6 +48,7 @@ public record ServiceNowSettings(String language, boolean strictTables)
 	{
 		Map<String, String> extra = config.extra();
 
-		return new ServiceNowSettings(extra.getOrDefault("language", "en"), Boolean.parseBoolean(extra.getOrDefault("strict.tables", "false")));
+		return new ServiceNowSettings(extra.getOrDefault("language", "en"), Boolean.parseBoolean(extra.getOrDefault("strict.tables", "false")),
+				!"false".equalsIgnoreCase(extra.getOrDefault("check.attributes", "true").trim()));
 	}
 }

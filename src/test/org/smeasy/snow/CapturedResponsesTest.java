@@ -61,7 +61,7 @@ class CapturedResponsesTest
 	{
 		server = new TestServer();
 		connector = ServiceNowConnector.create(ConnectorConfig.builder().name("pdi").type("snow").url(server.url())
-				.auth(AuthConfig.basic("user", "pw")).timeout(Duration.ofSeconds(5)).retry(RetryPolicy.disabled()).build());
+				.auth(AuthConfig.basic("user", "pw")).timeout(Duration.ofSeconds(5)).retry(RetryPolicy.disabled()).extra("check.attributes", "false").build());
 	}
 
 	@AfterEach

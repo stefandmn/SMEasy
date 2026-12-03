@@ -83,7 +83,7 @@ public final class KafkaReader implements SourceReader
 	/** Type of a Kafka source in its definition file */
 	public static final String TYPE = "kafka";
 
-	private static final Logger LOG = LoggerFactory.getLogger(KafkaReader.class);
+	private static final Logger log = LoggerFactory.getLogger(KafkaReader.class);
 	private static final ObjectMapper JSON = new ObjectMapper();
 	private static final DateTimeFormatter UTC_TEXT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneOffset.UTC);
 
@@ -233,7 +233,7 @@ public final class KafkaReader implements SourceReader
 			@Override
 			public void onPartitionsAssigned(Collection<TopicPartition> partitions)
 			{
-				LOG.debug("Source {}: partitions {} assigned", name(), partitions);
+				log.debug("Source {}: partitions {} assigned", name(), partitions);
 			}
 		});
 	}
@@ -314,7 +314,7 @@ public final class KafkaReader implements SourceReader
 			}
 			catch (IOException e)
 			{
-				LOG.warn("Source {}: message {}-{}@{} is not JSON: {}", name(), record.topic(), record.partition(), record.offset(), e.getMessage());
+				log.warn("Source {}: message {}-{}@{} is not JSON: {}", name(), record.topic(), record.partition(), record.offset(), e.getMessage());
 				values.put("$value", text);
 				values.put("$error", "not JSON: " + e.getMessage());
 			}

@@ -13,6 +13,8 @@ package org.smeasy.helix.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.exception.NotSupportedException;
 import org.smeasy.core.api.model.Currency;
 import org.smeasy.core.api.query.Criteria;
@@ -42,6 +44,8 @@ import java.util.List;
  */
 public final class HelixQualification
 {
+	private static final Logger log = LoggerFactory.getLogger(HelixQualification.class);
+
 	private HelixQualification()
 	{
         //nothing hto be done here
@@ -57,7 +61,9 @@ public final class HelixQualification
 	 */
 	public static String criteria(Criteria criteria, HelixFormLoader.FormInfo form)
 	{
-		return criteria != null ? condition(criteria, form) : null;
+		String qualification = criteria != null ? condition(criteria, form) : null;
+		log.debug("Criteria {} on form {} -> {}", criteria != null ? criteria : "(all)", form.type().name(), qualification != null ? qualification : "(all)");
+		return qualification;
 	}
 
 	/**
@@ -81,7 +87,9 @@ public final class HelixQualification
 		}
 		if (!hasId) parts.add(id + ".asc");
 
-		return String.join(",", parts);
+		String sort = String.join(",", parts);
+		log.trace("Sorts {} on form {} -> {}", sorts, form.type().name(), sort);
+		return sort;
 	}
 
 	/**
@@ -114,6 +122,13 @@ public final class HelixQualification
 	}
 
 	private static String condition(Criteria criteria, HelixFormLoader.FormInfo form)
+	{
+		String condition = conditionOf(criteria, form);
+		if (!criteria.isGroup()) log.trace("Condition {} -> {}", criteria, condition);
+		return condition;
+	}
+
+	private static String conditionOf(Criteria criteria, HelixFormLoader.FormInfo form)
 	{
 		Criteria.Operator operator = criteria.getOperator();
 		switch (operator)

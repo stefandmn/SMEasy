@@ -274,8 +274,7 @@ public record HttpCall(String method, URI uri, Map<String, List<String>> headers
 
 			boolean safe = idempotent != null ? idempotent : IDEMPOTENT_METHODS.contains(method);
 
-			return new HttpCall(method, URI.create(uri.toString()), headers, body, timeout, safe, retryEnabled,
-					throwOnError, operation, itemType);
+			return new HttpCall(method, URI.create(uri.toString()), headers, body, timeout, safe, retryEnabled, throwOnError, operation, itemType);
 		}
 
 		private static String encode(String text)

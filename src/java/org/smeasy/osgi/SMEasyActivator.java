@@ -17,6 +17,8 @@ import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceRegistration;
 import org.smeasy.core.spi.ConnectorRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Activator of the <code>smeasy-osgi</code> bundle. It starts a {@link ProviderRegistry} that finds the adapters
@@ -34,6 +36,8 @@ import org.smeasy.core.spi.ConnectorRegistry;
  */
 public final class SMEasyActivator implements BundleActivator
 {
+	private static final Logger log = LoggerFactory.getLogger(SMEasyActivator.class);
+
 	private ProviderRegistry registry;
 	private ServiceRegistration<ConnectorRegistry> registration;
 
@@ -44,6 +48,7 @@ public final class SMEasyActivator implements BundleActivator
 		registry.open();
 
 		registration = context.registerService(ConnectorRegistry.class, registry, null);
+		log.info("SMEasy {} started: connector types are taken from the adapter bundles", context.getBundle().getVersion());
 	}
 
 	@Override
@@ -54,5 +59,6 @@ public final class SMEasyActivator implements BundleActivator
 
 		registration = null;
 		registry = null;
+		log.info("SMEasy stopped: connectors closed");
 	}
 }

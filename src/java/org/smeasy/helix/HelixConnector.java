@@ -13,6 +13,8 @@ package org.smeasy.helix;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.smeasy.core.api.SMEasy;
@@ -97,6 +99,8 @@ import java.util.stream.StreamSupport;
  */
 public final class HelixConnector extends HttpConnector
 {
+	private static final Logger log = LoggerFactory.getLogger(HelixConnector.class);
+
 	/** Connector type. */
 	public static final String TYPE = "helix";
 
@@ -207,10 +211,12 @@ public final class HelixConnector extends HttpConnector
 
             if (keys != null) item.setKeys(keys.display(), keys.linked());
 
+			log.debug("[{}] read {} {}: found", name(), name, id);
             return item;
 		}
 		catch (ItemNotFoundException e)
 		{
+			log.debug("[{}] read {} {}: not found", name(), name, id);
 			return null;
 		}
 	}
@@ -300,6 +306,7 @@ public final class HelixConnector extends HttpConnector
 		if (id == null) throw new ConflictException("Entry created, but the server returned no entry id", details("create", name).build());
 
 		for (AttachmentAttribute file : files.values()) item.dropAttachment(file.getName());
+		log.debug("[{}] create {}: {} ({} field(s))", name(), name, id, written.size());
 
         return reload(item, form, id, !files.isEmpty(), "create");
 	}
@@ -327,6 +334,7 @@ public final class HelixConnector extends HttpConnector
 		Map<String, AttachmentAttribute> files = assign(item, form, freed);
 		if (written.isEmpty() && files.isEmpty() && freed.isEmpty()) return item;
 
+		log.debug("[{}] update {} {}: {} field(s)", name(), name, item.getId(), written.size());
 		ObjectNode values = HelixEntries.values(written);
 		for (String field : freed) values.putNull(field);
 		for (Map.Entry<String, AttachmentAttribute> file : files.entrySet()) values.put(file.getKey(), file.getValue().getFileName());
@@ -357,6 +365,7 @@ public final class HelixConnector extends HttpConnector
 		for (String key : keyAttributes) keys.add(Criteria.eq(key, item.get(key)));
 
 		List<CoreItem> found = search(ItemQuery.of(item.getName()).where(Criteria.and(keys.toArray(new Criteria[0]))).select().limit(2)).items();
+		log.debug("[{}] merge {} on {}: {} match(es)", name(), item.getName(), List.of(keyAttributes), found.size());
 		if (found.isEmpty()) return create(item);
 		if (found.size() > 1)
 		{
@@ -416,6 +425,7 @@ public final class HelixConnector extends HttpConnector
 	{
 		checkOpen();
 		transport().execute(transport().call("DELETE", entryPath(checkName(name), id)).header(REQUESTED_BY, XML_HTTP_REQUEST).context("delete", name).build());
+		log.debug("[{}] delete {} {}", name(), name, id);
 	}
 
 	/**
@@ -463,6 +473,7 @@ public final class HelixConnector extends HttpConnector
 			}
 		}
 
+		log.debug("[{}] info: {} setting(s) of {}", name(), settings.size(), form);
 		return new SMEasy.ServerInfo("AR System (BMC Helix)", settings.get("Server-Version"), null, settings.get("Db-Type"), null, settings);
 	}
 
@@ -494,6 +505,7 @@ public final class HelixConnector extends HttpConnector
 		{
 			form = loader.load(name);
 			forms.put(name, form);
+			log.debug("[{}] describe {}: {} field(s)", name(), name, form.type().attributes().size());
 		}
 
 		return form;
@@ -533,6 +545,7 @@ public final class HelixConnector extends HttpConnector
 			items.add(item);
 		}
 
+		log.debug("[{}] search {} [{}] offset {}: {} item(s)", name(), name, qualification, query.getOffset(), items.size());
 		return new ItemPage<>(items, query, null);
 	}
 
@@ -554,7 +567,11 @@ public final class HelixConnector extends HttpConnector
 					.build()).json().path("entries");
 
 			count += entries.size();
-			if (entries.size() < limit) return count;
+			if (entries.size() < limit)
+			{
+				log.debug("[{}] count {} [{}]: {}", name(), name, qualification, count);
+				return count;
+			}
 		}
 	}
 

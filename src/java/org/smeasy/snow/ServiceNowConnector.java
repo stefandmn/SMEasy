@@ -53,11 +53,14 @@ import org.smeasy.snow.impl.ServiceNowRecords;
 import org.smeasy.snow.impl.ServiceNowServerInfo;
 import org.smeasy.snow.impl.ServiceNowSettings;
 import org.smeasy.snow.impl.ServiceNowValues;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +99,8 @@ import java.util.stream.StreamSupport;
  */
 public final class ServiceNowConnector extends HttpConnector implements PackageSupport
 {
+	private static final Logger log = LoggerFactory.getLogger(ServiceNowConnector.class);
+
 	/** Connector type. */
 	public static final String TYPE = "snow";
 
@@ -160,7 +165,9 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 	{
 		checkOpen();
 
-		return ServiceNowServerInfo.read(transport(), config());
+		SMEasy.ServerInfo info = ServiceNowServerInfo.read(transport(), config());
+		log.debug("[{}] info: {} {} ({})", name(), info.product(), info.version(), info.build());
+		return info;
 	}
 
 	@Override
@@ -215,10 +222,12 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
             if (keys != null) item.setKeys(keys.display(), keys.linked());
 			if (select.isWithAttachments()) loadAttachments(name, Collections.singletonList(item));
 
+			log.debug("[{}] read {} {}: found", name(), name, id);
 			return item;
 		}
 		catch (ItemNotFoundException e)
 		{
+			log.debug("[{}] read {} {}: not found", name(), name, id);
 			return null;
 		}
 	}
@@ -274,7 +283,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 
 		if (criteria == null)
 		{
-			checkAttributes(query);
+			checkAttributes(query, "count");
 			criteria = translator.criteria(query.getCriteria());
 		}
 
@@ -285,7 +294,9 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 				.build());
 
 		String count = Json.text(result.json().path("result").path("stats"), "count");
-		return count != null ? Long.parseLong(count) : 0;
+		long value = count != null ? Long.parseLong(count) : 0;
+		log.debug("[{}] count {} [{}]: {}", name(), query.getName(), criteria, value);
+		return value;
 	}
 
 	@Override
@@ -306,6 +317,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 
 		ServiceNowRecords.load(item, result.json().path("result"), cachedType(name));
 		loadKeys(item, name);
+		log.debug("[{}] create {}: {} ({} attribute(s))", name(), name, item.getId(), values.size());
 
 		return writeAttachments(item, "create", added, new ArrayList<AttachmentAttribute>());
 	}
@@ -324,6 +336,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 
 		if (!item.getModifiedAttributes().isEmpty())
 		{
+			log.debug("[{}] update {} {}: {} attribute(s)", name(), name, item.getId(), item.getModifiedAttributes().size());
 			HttpResult result = transport().execute(write(transport().call("PATCH", "/api/now/table/" + name + "/" + checkId(item.getId())), item.getModifiedAttributes()).context("update", name).build());
 
 			ServiceNowRecords.load(item, result.json().path("result"), cachedType(name));
@@ -346,6 +359,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		ItemQuery query = ItemQuery.of(item.getName()).where(Criteria.and(keys.toArray(Criteria[]::new))).limit(2);
 		List<CoreItem> found = search(query.select()).items();
 
+		log.debug("[{}] merge {} on {}: {} match(es)", name(), item.getName(), List.of(keyAttributes), found.size());
 		if (found.isEmpty()) return create(item);
 		if (found.size() > 1) throw new ConflictException("More than one record matches the merge keys " + List.of(keyAttributes), details("merge", item.getName()).build());
 
@@ -372,6 +386,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		checkOpen();
 
 		transport().execute(transport().call("DELETE", "/api/now/table/" + checkName(name) + "/" + checkId(id)).context("delete", name).build());
+		log.debug("[{}] delete {} {}", name(), name, id);
 	}
 
 	private ServiceNowItemTypeLoader.TableInfo describeInfo(String name)
@@ -382,6 +397,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		{
 			info = loader.loadInfo(name);
 			cache.put(name, info);
+			log.debug("[{}] describe {}: {} attribute(s)", name(), name, info.type().attributes().size());
 		}
 
 		return info;
@@ -393,7 +409,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 
 		if (nativeQuery == null)
 		{
-			checkAttributes(query);
+			checkAttributes(query, "search");
 			return translator.translate(query.getCriteria(), query.getSorts());
 		}
 
@@ -436,6 +452,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		if (query.isWithAttachments()) loadAttachments(name, items);
 
 		Long total = query.isWithTotal() ? result.header("X-Total-Count").map(Long::parseLong).orElse(null) : null;
+		log.debug("[{}] search {} [{}] offset {}: {} item(s){}", name(), name, encodedQuery, query.getOffset(), items.size(), total != null ? " of " + total : "");
 
         return new ItemPage<>(items, query, total);
 	}
@@ -571,28 +588,63 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		return item;
 	}
 
-	private void checkAttributes(ItemQuery query)
+	private void checkAttributes(ItemQuery query, String operation)
 	{
 		String name = query.getName();
-		ItemType type = cachedType(name);
-		if (type == null) return;
-
 		List<String> attributes = new ArrayList<>();
 
 		if (query.getCriteria() != null) collect(query.getCriteria(), attributes);
 		for (ItemQuery.Sort sort : query.getSorts()) attributes.add(sort.attribute());
+		if (attributes.isEmpty()) return;
 
+		// fields to check: the first part of a dot-walk, system fields left out (always there)
+		Map<String, String> fields = new LinkedHashMap<>();
 		for (String attribute : attributes)
 		{
 			String field = ServiceNowQueryTranslator.field(attribute);
 			String root = field.contains(".") ? field.substring(0, field.indexOf('.')) : field;
-
-			if (SysAttr.fromAttribute(attribute) == null && !ServiceNowRecords.SYSTEM_FIELDS.contains(root) && type.attribute(root) == null)
-			{
-				throw new ValidationException("Unknown attribute '" + attribute + "' for table '" + name + "'", details("search", name).build(),
-						List.of(new FieldError(attribute, FieldError.Reason.POLICY, "Unknown attribute")));
-			}
+			if (SysAttr.fromAttribute(attribute) == null && !ServiceNowRecords.SYSTEM_FIELDS.contains(root)) fields.putIfAbsent(root, attribute);
 		}
+		if (fields.isEmpty()) return;
+
+		// ServiceNow ignores a condition on an unknown field (no error, wrong results)
+		ItemType type = cachedType(name);
+		if (type != null)
+		{
+			for (Map.Entry<String, String> field : fields.entrySet())
+			{
+				if (type.attribute(field.getKey()) == null) throw unknownAttribute(field.getValue(), name, operation);
+			}
+			return;
+		}
+		if (!settings.checkAttributes()) return;
+
+		// without the table description: one small call, the fields asked for come back, an unknown one does not
+		HttpResult probe = transport().execute(transport().call("GET", "/api/now/table/" + checkName(name))
+				.query("sysparm_fields", String.join(",", fields.keySet()))
+				.query("sysparm_limit", 1)
+				.query("sysparm_exclude_reference_link", true)
+				.context("check", name)
+				.build());
+		JsonNode records = probe.json().path("result");
+		if (records.size() == 0)
+		{
+			log.debug("[{}] {} {}: no record, the fields {} are not checked", name(), operation, name, fields.keySet());
+			return;
+		}
+
+		JsonNode record = records.get(0);
+		for (Map.Entry<String, String> field : fields.entrySet())
+		{
+			if (!record.has(field.getKey())) throw unknownAttribute(field.getValue(), name, operation);
+		}
+		log.debug("[{}] {} {}: fields {} checked", name(), operation, name, fields.keySet());
+	}
+
+	private ValidationException unknownAttribute(String attribute, String name, String operation)
+	{
+		return new ValidationException("Unknown attribute '" + attribute + "' for table '" + name + "'", details(operation, name).build(),
+				List.of(new FieldError(attribute, FieldError.Reason.POLICY, "Unknown attribute")));
 	}
 
 	private static void collect(Criteria criteria, List<String> attributes)
@@ -642,6 +694,8 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 	@Override
 	public int exportPackage(String name, OutputStream out)
 	{
-		return packages.export(name, out);
+		int count = packages.export(name, out);
+		log.info("[{}] update set '{}' exported: {} record(s)", name(), name, count);
+		return count;
 	}
 }

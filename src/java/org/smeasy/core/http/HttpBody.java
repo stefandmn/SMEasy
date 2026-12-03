@@ -120,8 +120,7 @@ public final class HttpBody
 	public static HttpBody ofContent(AttachmentContent content, String contentType)
 	{
 		Objects.requireNonNull(content, "content");
-		return new HttpBody(contentType != null ? contentType : content.contentType(), content.length(),
-				content.isRepeatable(), content::openStream);
+		return new HttpBody(contentType != null ? contentType : content.contentType(), content.length(), content.isRepeatable(), content::openStream);
 	}
 
 	/**
@@ -152,6 +151,26 @@ public final class HttpBody
 	public boolean isRepeatable()
 	{
 		return repeatable;
+	}
+
+	/**
+	 * Read the start of the content, for the logs: only a repeatable body is read (a stream is never consumed).
+	 *
+	 * @param max bytes to read at most
+	 * @return start of the content, <code>null</code> if the body is not repeatable or cannot be read
+	 */
+	byte[] peek(int max)
+	{
+		if (!repeatable) return null;
+
+		try (InputStream in = source.open())
+		{
+			return in.readNBytes(max);
+		}
+		catch (IOException | UncheckedIOException e)
+		{
+			return null;
+		}
 	}
 
 	/**

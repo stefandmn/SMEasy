@@ -13,6 +13,8 @@ package org.smeasy.snow.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.exception.ItemNotFoundException;
 import org.smeasy.core.api.exception.ServerException;
@@ -53,6 +55,8 @@ import java.util.stream.Stream;
  */
 public final class ServiceNowPackages
 {
+	private static final Logger log = LoggerFactory.getLogger(ServiceNowPackages.class);
+
 	private static final String SETS = "sys_update_set";
 	private static final String UPDATES = "sys_update_xml";
 	private static final Pattern SYS_ID = Pattern.compile("[0-9a-f]{32}");
@@ -100,6 +104,7 @@ public final class ServiceNowPackages
 	{
 		CoreItem set = find(name);
 		String remote = guid();
+		log.debug("[{}] export of update set '{}' ({}) as remote update set {}", connector.name(), text(set, "name"), set.getId(), remote);
 		int count = 0;
 
 		try

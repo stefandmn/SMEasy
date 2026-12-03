@@ -13,6 +13,8 @@ package org.smeasy.snow.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.exception.NotSupportedException;
 import org.smeasy.core.api.exception.ValidationException;
 import org.smeasy.core.api.query.Criteria;
@@ -37,6 +39,8 @@ import java.util.regex.Pattern;
  */
 public final class ServiceNowQueryTranslator implements QueryTranslator
 {
+	private static final Logger log = LoggerFactory.getLogger(ServiceNowQueryTranslator.class);
+
 	/** Native names of the system fields. */
 	public static final Map<SysAttr, String> SYSTEM_FIELDS = Map.of(
 			SysAttr.ID, "sys_id", SysAttr.CREATED_ON, "sys_created_on", SysAttr.CREATED_BY, "sys_created_by",
@@ -50,7 +54,7 @@ public final class ServiceNowQueryTranslator implements QueryTranslator
 	{
 		List<String> parts = new ArrayList<>();
 
-		String condition = criteria(criteria);
+		String condition = encode(criteria);
 		if (!condition.isEmpty()) parts.add(condition);
 
 		boolean byId = false;
@@ -63,7 +67,9 @@ public final class ServiceNowQueryTranslator implements QueryTranslator
 
 		if (!byId) parts.add("ORDERBYsys_id");
 
-		return String.join("^", parts);
+		String query = String.join("^", parts);
+		log.debug("Query {} sorted by {} -> {}", criteria != null ? criteria : "(all)", sorts, query);
+		return query;
 	}
 
 	/**
@@ -73,6 +79,13 @@ public final class ServiceNowQueryTranslator implements QueryTranslator
 	 * @return encoded query, empty for all records
 	 */
 	public String criteria(Criteria criteria)
+	{
+		String query = encode(criteria);
+		log.debug("Criteria {} -> {}", criteria != null ? criteria : "(all)", query.isEmpty() ? "(all)" : query);
+		return query;
+	}
+
+	private String encode(Criteria criteria)
 	{
 		if (criteria == null) return "";
 
@@ -98,6 +111,7 @@ public final class ServiceNowQueryTranslator implements QueryTranslator
 		if (nativeQuery == null || nativeQuery.trim().isEmpty()) return "ORDERBYsys_id";
 		if (ORDER_BY_ID.matcher(nativeQuery).find()) return nativeQuery;
 
+		log.debug("Native query {}: sorted by sys_id too", nativeQuery);
 		return nativeQuery + "^ORDERBYsys_id";
 	}
 
@@ -156,6 +170,13 @@ public final class ServiceNowQueryTranslator implements QueryTranslator
 	}
 
 	private String condition(Criteria criteria)
+	{
+		String condition = conditionOf(criteria);
+		log.trace("Condition {} -> {}", criteria, condition);
+		return condition;
+	}
+
+	private String conditionOf(Criteria criteria)
 	{
 		if (criteria.getOperator() == Criteria.Operator.NOT) return negation(criteria);
 		if (criteria.isGroup()) throw unsupported(criteria);

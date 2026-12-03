@@ -1,3 +1,29 @@
+1.3.0
+=====
+11. Shell version (also smeasy -version): version and build time of SMEasy, Java, system, home,
+    Karaf, connectors
+10. ServiceNow connector: the fields of -Q / -where are checked against the table before
+    a search or count (ServiceNow ignores an unknown field without an error); setting
+    check.attributes = false to switch it off
+09. -where "<query>" implementation for pseudo-SQL, the same on every platform
+    (Criteria.parse in the API); -q stays the native query, -Q the simple equalities and
+    -where with SQL style expression.
+08. Setting uop the log level at runtime -loglevel <level> or -loglevel part=level,...: log
+    levels of one command, on the command line and in Karaf
+07. Logging of the basic operations in the API, the adapters, the shell and the OSGi modules
+    (INFO, DEBUG, TRACE);
+06. Karaf: a .cfg file name with spaces gives the right connector name (it was URL encoded)
+05. Command line logging configured in conf/logging.properties (level, levels per package, log file)
+04. Full URL at DEBUG, headers and bodies at TRACE, secrets masked; logs in the adapter
+    implementations too (tables and forms loaded, attachments, logins, errors)
+03. Logging of the queries built (criteria -> native query), of the shell steps (options,
+    rows read and written, matches, values written, expressions and their result) and of
+    the action results
+02. Command line logs written to logs/smeasy.log (appended, not replaced at each command), level info
+    (conf/logging.properties)
+01. Command line started by a bootstrap (bin/smeasy-boot.jar, from AREasy): it loads all the
+    jars of libs/ and its sub-folders; smeasy-cli.jar removed, the distribution goes to 62 MB now
+
 1.2.0
 =====
 4. Shell run command for the jobs are called by name from the default jobs folder,

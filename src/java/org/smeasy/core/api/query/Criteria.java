@@ -111,6 +111,36 @@ public final class Criteria
 	}
 
 	/**
+	 * Parse criteria written as text, the same for every platform (translated by each adapter), close to an AR
+	 * System qualification:
+	 * <pre>
+	 * 'active' = true AND ('priority' = 1 OR 'priority' = 2) AND '$createdOn' &gt; "2026-01-01 00:00:00"
+	 * 'Status' &lt; "Resolved" AND 'Short Description' LIKE "%printer%" AND 'Priority' IN ("Critical", "High")
+	 * </pre>
+	 * <ul>
+	 * 	<li>fields: <code>'name with spaces'</code> or <code>name</code>; system fields <code>'$id'</code>,
+	 * 	<code>'$createdOn'</code>, <code>'$createdBy'</code>, <code>'$modifiedOn'</code>, <code>'$modifiedBy'</code>;</li>
+	 * 	<li>values: <code>"text"</code> (<code>""</code> or <code>\"</code> for a quote), numbers, <code>true</code>,
+	 * 	<code>false</code>, <code>NULL</code>;</li>
+	 * 	<li>operators: <code>= != &lt;&gt; &lt; &lt;= &gt; &gt;=</code>, <code>[NOT] LIKE "%text%"</code> (contains;
+	 * 	<code>"text%"</code> starts with), <code>[NOT] IN (v1, v2)</code>, <code>BETWEEN v1 AND v2</code>,
+	 * 	<code>IS [NOT] NULL</code>;</li>
+	 * 	<li>logic: <code>AND</code>, <code>OR</code>, <code>NOT</code>, parentheses; AND binds tighter than OR;
+	 * 	keywords in any case.</li>
+	 * </ul>
+	 * Field names and values are those of the platform (e.g. the priority is <code>1</code> on ServiceNow and
+	 * <code>"Critical"</code> on Helix); only the system fields are common.
+	 *
+	 * @param expression criteria as text
+	 * @return criteria
+	 * @throws IllegalArgumentException if the expression is not valid (the message gives the position)
+	 */
+	public static Criteria parse(String expression)
+	{
+		return QueryParser.parse(expression);
+	}
+
+	/**
 	 * The attribute equals the value; a <code>null</code> value means {@link #isEmpty(String)}.
 	 *
 	 * @param attribute attribute name

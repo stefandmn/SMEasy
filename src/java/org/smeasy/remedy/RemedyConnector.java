@@ -51,6 +51,8 @@ import org.smeasy.remedy.impl.RemedyQualification;
 import org.smeasy.remedy.impl.RemedySession;
 import org.smeasy.remedy.impl.RemedySettings;
 import org.smeasy.remedy.impl.RemedyValues;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -107,6 +109,8 @@ import java.util.stream.StreamSupport;
  */
 public final class RemedyConnector implements Connector, PackageSupport
 {
+	private static final Logger log = LoggerFactory.getLogger(RemedyConnector.class);
+
 	/** Connector type. */
 	public static final String TYPE = "remedy";
 
@@ -338,6 +342,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 		OutputInteger matches = new OutputInteger(0);
 
 		call("count", name, true, () -> session.list(name, qualification, 0, 1, sorts, new int[] { RemedyFormLoader.REQUEST_ID }, matches));
+		log.debug("[{}] count {} [{}]: {}", config.name(), name, qualification, matches.longValue());
 		return matches.longValue();
 	}
 
@@ -361,6 +366,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 
 		String id = call("create", name, false, () -> session.create(name, entry));
 		if (id == null || id.isEmpty()) throw new ConflictException("Entry created, but the server returned no entry id", details("create", name));
+		log.debug("[{}] create {}: {}", config.name(), name, id);
 
 		for (AttachmentAttribute file : files.values()) item.dropAttachment(file.getName());
 		return reload(item, form, id, !files.isEmpty(), "create");
@@ -422,6 +428,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 
 		List<CoreItem> found = search(ItemQuery.of(item.getName()).where(Criteria.and(keys.toArray(new Criteria[0]))).select().limit(2)).items();
 
+        log.debug("[{}] merge {} on {}: {} match(es)", config.name(), item.getName(), List.of(keyAttributes), found.size());
         if (found.isEmpty()) return create(item);
 		if (found.size() > 1)
 		{
@@ -559,6 +566,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 		{
 			throw new UncheckedIOException("Cannot write the definitions of " + name + ": " + e.getMessage(), e);
 		}
+		log.info("[{}] packing list '{}' exported: {} object(s)", config.name(), name, items.size() - 1);
 		return items.size() - 1;
 	}
 
@@ -568,6 +576,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 	@Override
 	public void close()
 	{
+		if (!closed) log.info("Connector '{}' ({}) closed", config.name(), TYPE);
 		closed = true;
 		session.close();
 	}
@@ -599,13 +608,17 @@ public final class RemedyConnector implements Connector, PackageSupport
 
 		for (int attempt = 1; ; attempt++)
 		{
+			long start = System.nanoTime();
 			try
 			{
-				return call.run();
+				T result = call.run();
+				log.debug("[{}] {} {}: {} ms", config.name(), operation, form != null ? form : "", (System.nanoTime() - start) / 1000000);
+				return result;
 			}
 			catch (ARException e)
 			{
 				SMEasyException failure = errors.map(e, operation, form);
+				log.debug("[{}] {} {}: attempt {} failed ({})", config.name(), operation, form != null ? form : "", attempt, failure.getMessage());
 				if (!failure.isRetryable() || attempt >= maxAttempts) throw failure;
 
 				try

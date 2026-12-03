@@ -7,7 +7,9 @@ smeasy/
 ├── bin/             smeasy, smeasy.cmd            command line launchers
 │                    smeasy.run                    Linux / macOS executable
 │                    smeasy.exe                    Windows console executable
+│                    smeasy-boot.jar               bootloader: loads the jars of libs/
 ├── conf/            default.properties            default connector of the cmd line
+│                    logging.properties            logging of the stanalone container
 │   ├── templates/   smeasy-snow.properties, ...   connector templates, jdbc/kafka src
 │   ├── jobs/        check.properties, ...         job config files
 │   ├── state/       <job>.properties              position of the db import (opt.)
@@ -15,7 +17,6 @@ smeasy/
 ├── libs/            smeasy-*.jar, jackson-*, slf4j-api
 │   ├── optional/    JEXL, Apache POI, Kafka, slf4j-simple, log4j-to-slf4j (shell only)
 │   └── jdbc/        JDBC drivers of the data sources: Oracle, MSSQL, Pg, MySQL (etc)
-├── smeasy-cli.jar   the command line in one jar (java -jar)
 ├── docs/            INSTALL.pdf, SHELL.pdf, SOLUTION.pdf, api/ (javadoc)
 ├── LICENSE.txt, THIRD-PARTY.txt, README.md, changelog.txt
 ```
@@ -125,9 +126,8 @@ after the file: `conf/pdi.properties` is the connector `pdi`. A command chooses 
 - **Name:** the file name without `.properties`; a `name` key is ignored on the command line.
 - **Order:** only the action comes first; `-config`, the other options and the arguments follow in any order
   (`smeasy -config pdi info` is accepted too).
-- **Distribution folder:** the launchers of `bin/` pass it to Java (`-Dsmeasy.home`). `smeasy-cli.jar` uses the folder
-  it is in. A `smeasy.run` copied elsewhere (for example to `/usr/local/bin`) uses the `conf/` folder one level above
-  it, and without one `~/.config/smeasy/`; a symbolic link to a launcher uses the distribution it links to.
+- **Distribution folder:** the launchers find it by themselves (also through a symbolic link) and pass it to Java
+  (`-Dsmeasy.home`); `conf/` and `libs/` are read from there.
 
 For example, `conf/pdi.properties`:
 
@@ -141,16 +141,21 @@ password  = ${env:SMEASY_SNOW_PASSWORD}
 defines the connector `pdi`: `smeasy info -config pdi`. Saved as `conf/default.properties`, the same connector is
 used by the commands without `-config`: `smeasy info`.
 
-**Run**, with the launcher or with the single jar:
+**Run** it with any launcher; they all start the same bootstrap, `bin/smeasy-boot.jar`:
 ```sh
 bin/smeasy list
 bin/smeasy info -config pdi
-java -jar smeasy-cli.jar search incident -config pdi -Q active=true
+java -jar bin/smeasy-boot.jar search incident -config pdi -Q active=true
 ```
 
-On Linux and macOS, `bin/smeasy.run` is the same command in one executable file. It is a shell script followed by
-`smeasy-cli.jar`, so it can be copied alone (it then uses the `conf/` folder one level above it, else
-`~/.config/smeasy`), or linked, for example to `/usr/local/bin/smeasy` (it then uses the distribution it links to):
+The bootstrap loads every jar of `libs/` and its sub-folders. Nothing to configure: drop a jar in `libs/` (a JDBC
+driver in `libs/jdbc`, `zstd-jni` in `libs/optional`, ...) and it is used. Run with
+`SMEASY_OPTS=-Dsmeasy.boot.verbose=true` to see what was loaded. Extra folders or jars can be added in
+`conf/boot.properties` (`boot.classpath.location.0 = /opt/plugins`, `.1`, ...).
+
+On Linux and macOS, `bin/smeasy.run` is the same command as one executable file (a shell script followed by the
+bootstrap). It needs the distribution next to it, so link it rather than copy it, for example to
+`/usr/local/bin/smeasy`:
 
 ```sh
 bin/smeasy.run info -config pdi
@@ -169,16 +174,40 @@ bin\smeasy.exe info -config pdi
   level up, then on the `PATH`.
 - **Not a service:** it is a console program for scripts and the Task Scheduler.
 - **Antivirus:** the exe is not signed, so some antivirus products may flag it. Sign it with your organisation's
-  certificate, or use `smeasy.cmd` / `smeasy-cli.jar`.
+  certificate, or use `smeasy.cmd`.
 
 - **Java:** the launchers use `JAVA_HOME` when it is set, else the `java` command.
-- **JVM options:** pass them in `SMEASY_OPTS`, for example `-Dorg.slf4j.simpleLogger.defaultLogLevel=debug` for
-  debug logging.
+- **JVM options:** pass them in `SMEASY_OPTS`.
+- **Logging:** the logs of the command line go to `logs/smeasy.log` of the SMEasy folder, at level `info`, so the
+  console shows only the results of the commands (and the errors). Change it in `conf/logging.properties`: the level,
+  a level for one part, the log file (`System.err` sends the logs to the console).
+
+  ```properties
+  # conf/logging.properties
+  org.slf4j.simpleLogger.defaultLogLevel = info
+  org.slf4j.simpleLogger.logFile         = logs/smeasy.log        # in the SMEasy folder
+  ```
+
+  For one command only, add `-loglevel` (SHELL.md, Syntax); it wins over the file:
+
+  ```sh
+  bin/smeasy count incident -config pdi -loglevel debug
+  bin/smeasy count incident -config pdi -loglevel snow=debug,core.http=trace
+  ```
+
+  | Level | What you see |
+  |---|---|
+  | `info` | connectors opened and closed, every command with its result (records, errors, time), jobs, `-watch` cycles, packages exported |
+  | `debug` | each operation: read, search, count, create, update, merge, delete, describe; every HTTP call with its full URL (query decoded), status and time, and the error it gave; tables and forms loaded, attachments, AR-JWT and AR logins, OAuth tokens obtained or renewed, connector and source files found, positions saved |
+  | `trace` | the HTTP requests and responses in full: headers and bodies (cut at 4000 characters, binary files by their size); the nested actions too, e.g. the `data` run for every row of an import |
+
+  Too much? Set the level for one part only, e.g. `org.slf4j.simpleLogger.log.org.smeasy.core.http = trace` for the
+  HTTP calls.
+
+  Passwords, client secrets and tokens are never written, at any level.
 - **Remedy:**
-  - the BMC jars are in `libs/remedy/` (used by `bin/smeasy`) and inside `smeasy-cli.jar`, `smeasy.exe` and
-    `smeasy.run`, for testing and demo purposes only (see the `Notice` line of the jar manifest);
-  - to use your own: replace the jars of `libs/remedy/`; for a `smeasy-cli.jar` without them, put them next to the
-    jar as `remedy/arapi.jar` and `remedy/log4j.jar`.
+  - the BMC jars are in `libs/remedy/`, for testing and demo purposes only;
+  - to use your own: replace the jars of `libs/remedy/`.
 - **Exit codes:** 0 done, 1 error, 2 wrong usage, so the commands can run in scripts and schedulers.
 
 **Data sources (databases):** `import -source <name>` reads rows directly from a database, e.g. the tables of
@@ -434,12 +463,32 @@ log4j 1.2 API it needs comes from pax-logging.
 
 ### 4.7 Logging
 
-SMEasy logs through SLF4J under `org.smeasy`:
+SMEasy writes its logs in the Karaf log (`data/log/karaf.log`), under `org.smeasy`. By default you see the
+important events: connectors registered or removed, a wrong `.cfg` file and why, the commands with their result.
+For the details of every operation, switch to DEBUG:
 
 ```
 karaf@root()> log:set DEBUG org.smeasy
 karaf@root()> log:tail
+karaf@root()> log:set INFO org.smeasy            (back to normal)
 ```
+
+For one command only, add `-loglevel`: the level is set for the time of the command and put back after it (the
+Karaf configuration is left as it was):
+
+```
+karaf@root()> smeasy:count incident -config pdi -loglevel debug
+```
+
+To keep the level after a restart, put it in `<karaf>/etc/org.ops4j.pax.logging.cfg`:
+
+```properties
+log4j2.logger.smeasy.name  = org.smeasy
+log4j2.logger.smeasy.level = DEBUG
+```
+
+`conf/logging.properties` of the distribution is for the command line only; in Karaf the Karaf logging is used.
+See the command line, section 3, for what each level shows.
 
 ### 4.8 Upgrade and removal
 

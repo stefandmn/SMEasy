@@ -14,6 +14,8 @@ package org.smeasy.shell.sources;
  */
 
 import org.smeasy.shell.ShellException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -88,6 +90,8 @@ import javax.sql.DataSource;
  */
 public final class JdbcReader implements SourceReader
 {
+	private static final Logger log = LoggerFactory.getLogger(JdbcReader.class);
+
 	/** Type of a JDBC source in its definition file */
 	public static final String TYPE = "jdbc";
 
@@ -334,6 +338,7 @@ public final class JdbcReader implements SourceReader
 		}
 
 		committed = position;
+		log.debug("Source {}: position {} = {} saved in {}", name(), state.column(), position, file);
 	}
 
 	@Override
@@ -430,6 +435,7 @@ public final class JdbcReader implements SourceReader
 		for (int i = 0; i < parameters.size(); i++) bind(i + 1, parameters.get(i));
 
 		rows = statement.executeQuery();
+		log.debug("Source {}: query run{}", name(), position != null ? " from position " + position : "");
 		windowStart = position;
 		inWindow = 0;
 	}

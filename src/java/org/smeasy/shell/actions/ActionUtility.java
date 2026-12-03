@@ -38,7 +38,10 @@ public final class ActionUtility
 	/** Options identifying items: <code>q</code> (native query) and <code>Q attr=value</code> (criteria). */
 	public static final String QUERY_HELP = ""
 			+ "  -q <query>          native query of the platform (encoded query, AR qualification)\n"
-			+ "  -Q <attr=value>     criterion attr = value (repeatable, all must hold; NULL for an empty value)\n";
+			+ "  -Q <attr=value>     criterion attr = value (repeatable, all must hold; NULL for an empty value)\n"
+			+ "  -where <criteria>   criteria in pseudo-SQL, the same on every platform, e.g.\n"
+			+ "                      'active' = true AND ('priority' = 1 OR 'priority' = 2) AND '$createdOn' > \"2026-01-01\"\n"
+			+ "                      operators = != < <= > >= LIKE \"%x%\" IN (a, b) BETWEEN a AND b IS [NOT] NULL, AND OR NOT ( )\n";
 
 	private ActionUtility()
 	{
@@ -78,6 +81,18 @@ public final class ActionUtility
 			list.add(value == null ? Criteria.isEmpty(pair.getKey()) : Criteria.eq(pair.getKey(), value));
 		}
 
+		if (options.has("where"))
+		{
+			try
+			{
+				list.add(Criteria.parse(context.text(options.get("where"))));
+			}
+			catch (IllegalArgumentException e)
+			{
+				throw new ShellException(e.getMessage());
+			}
+		}
+
 		if (list.isEmpty()) return null;
 		return list.size() == 1 ? list.get(0) : Criteria.and(list.toArray(new Criteria[0]));
 	}
@@ -98,15 +113,19 @@ public final class ActionUtility
 
 		List<String> select = options.getList("select");
 		if (!select.isEmpty()) query.select(select.toArray(new String[0]));
-		for (String sort : options.getList("sort"))
+
+        for (String sort : options.getList("sort"))
 		{
 			if (sort.startsWith("-")) query.orderByDesc(sort.substring(1));
 			else query.orderBy(sort);
 		}
+
 		query.limit(options.getInt("limit", defaultLimit)).offset(options.getInt("offset", 0));
-		if (options.flag("total")) query.withTotal();
+
+        if (options.flag("total")) query.withTotal();
 		if (options.flag("attachments")) query.withAttachments();
-		query.withKeys();
+
+        query.withKeys();
 
 		return query;
 	}
@@ -121,11 +140,13 @@ public final class ActionUtility
 	{
 		if (value == null) return "";
 		if (value instanceof BigDecimal) return ((BigDecimal) value).toPlainString();
-		if (value instanceof Currency)
+
+        if (value instanceof Currency)
 		{
 			Currency currency = (Currency) value;
 			return currency.amount().toPlainString() + (currency.code() != null ? " " + currency.code() : "");
 		}
+
 		return String.valueOf(value);
 	}
 
@@ -139,7 +160,8 @@ public final class ActionUtility
 	public static Object value(CoreItem item, String attribute)
 	{
 		SysAttr core = SysAttr.fromAttribute(attribute);
-		if (core == null)
+
+        if (core == null)
 		{
 			if (attribute.equals("$display")) return item.getDisplayKey();
 			if (attribute.startsWith("$linked.")) return item.getLinkedKey(attribute.substring("$linked.".length()));

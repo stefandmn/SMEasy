@@ -56,7 +56,7 @@ import java.util.Set;
  */
 public final class ImportAction implements ShellAction
 {
-	private static final Logger LOG = LoggerFactory.getLogger(ImportAction.class);
+	private static final Logger log = LoggerFactory.getLogger(ImportAction.class);
 
 	private static final Set<String> OWN = new HashSet<>(Arrays.asList("file", "type", "header", "separator", "charset", "sheet", "path", "skip",
 			"limit", "when", "sleep", "call", "batch", "watch"));
@@ -139,10 +139,12 @@ public final class ImportAction implements ShellAction
 				return total;
 			}
 			if (result.records() > 0) ActionUtility.summary(context, name(), result, start);
+			if (result.records() > 0) log.info("import -watch cycle: {} record(s) read, {} processed, {} error(s)", result.records(), result.processed(), result.errors());
 			if (!pause(watch * 1000L, context)) break;
 		}
 
 		context.out().println(name() + ": stopped");
+		log.info("import -watch stopped: {} record(s) read, {} processed, {} error(s) in all cycles", total.records(), total.processed(), total.errors());
 		return total;
 	}
 
@@ -211,9 +213,14 @@ public final class ImportAction implements ShellAction
 		ShellResult result = ShellResult.NONE;
 		try (SourceReader rows = database ? database(options, context) : Sources.reader(Sources.resolve(context.text(options.required("file")), context), SourceOptions.from(options)))
 		{
+			log.debug("import: reading {}", location);
+			boolean first = true;
 			for (List<String> row = rows.next(); row != null; row = rows.next())
 			{
 				int index = rows.row();
+				if (first) log.debug("import: columns {}", rows.header());
+				first = false;
+				log.trace("import: row {} {}", index, row);
 				result = result.plus(new ShellResult(1, 0, 0));
 				ShellContext scope = context.with("F", variables(rows.header(), row));
 				try
@@ -226,7 +233,7 @@ public final class ImportAction implements ShellAction
 					if (!force) throw new ShellException("Row " + index + ": " + e.getMessage(), e);
 
 					context.out().println("Error on row " + index + ": " + e.getMessage());
-					LOG.debug("Error on row {}", index, e);
+					log.debug("Error on row {}", index, e);
 				}
 
 				if (context.interrupted())

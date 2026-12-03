@@ -31,6 +31,14 @@ class ServiceNowQueryTranslatorTest
 	private final ServiceNowQueryTranslator translator = new ServiceNowQueryTranslator();
 
 	@Test
+	void pseudoSqlCriteria()
+	{
+		Criteria criteria = Criteria.parse("'active' = true AND ('priority' = 1 OR 'priority' = 2) AND '$createdOn' > \"2026-01-01 00:00:00\"");
+		assertEquals("active=true^priority=1^ORpriority=2^sys_created_on>2026-01-01 00:00:00^ORDERBYsys_id", translator.translate(criteria, java.util.Collections.emptyList()));
+		assertEquals("short_descriptionLIKEprinter^priorityIN1,2", translator.criteria(Criteria.parse("short_description LIKE \"%printer%\" AND priority IN (1, 2)")));
+	}
+
+	@Test
 	void conditionsAndTieBreaker()
 	{
 		Criteria criteria = and(eq("active", true), neq("state", 7), in("priority", 1, 2), like("short_description", "printer"),

@@ -17,6 +17,8 @@ import org.smeasy.core.api.exception.AuthenticationException;
 import org.smeasy.core.spi.AccessToken;
 import org.smeasy.core.spi.TokenProvider;
 import org.smeasy.core.spi.TokenStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -29,6 +31,8 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public abstract class AbstractOAuthTokenProvider implements TokenProvider
 {
+	private static final Logger log = LoggerFactory.getLogger(AbstractOAuthTokenProvider.class);
+
 	/** Default margin before expiry at which the token is renewed. */
 	public static final Duration DEFAULT_RENEWAL_MARGIN = Duration.ofSeconds(60);
 
@@ -69,6 +73,7 @@ public abstract class AbstractOAuthTokenProvider implements TokenProvider
 
 			AccessToken token = obtain(last);
 			store.put(key, token);
+			log.debug("OAuth token {} for {}, expires at {}", last == null ? "obtained" : "renewed", key, token.expiresAt());
 			last = token;
 
 			return token;
@@ -82,6 +87,7 @@ public abstract class AbstractOAuthTokenProvider implements TokenProvider
 	@Override
 	public void invalidate()
 	{
+		log.debug("OAuth token for {} invalidated", key);
 		store.remove(key);
 	}
 

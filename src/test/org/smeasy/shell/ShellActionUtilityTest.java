@@ -81,6 +81,8 @@ class ShellActionUtilityTest
 		assertThrows(ShellException.class, () -> run("count", "src", "incident"), "the connector is never positional");
 		assertThrows(ShellException.class, () -> run("package", "list", "-config", "src"), "no packages on this connector");
 		assertTrue(run("help", "package").contains("export <name|id>"));
+		String version = run("version");
+		assertTrue(version.startsWith("SMEasy Runtime ") && version.contains("built") && version.contains("Java"), version);
 	}
 
 	@Test

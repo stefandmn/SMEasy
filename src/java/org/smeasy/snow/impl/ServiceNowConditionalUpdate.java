@@ -13,6 +13,8 @@ package org.smeasy.snow.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.exception.ConflictException;
 import org.smeasy.core.api.exception.ErrorDetails;
@@ -43,6 +45,8 @@ import java.util.Objects;
  */
 public final class ServiceNowConditionalUpdate implements ConditionalUpdateStrategy
 {
+	private static final Logger log = LoggerFactory.getLogger(ServiceNowConditionalUpdate.class);
+
 	private final Connector connector;
 
 	/**
@@ -64,7 +68,11 @@ public final class ServiceNowConditionalUpdate implements ConditionalUpdateStrat
 
 		ItemQuery precheck = ItemQuery.of(name).where(Criteria.and(Criteria.eq(SysAttr.ID.attribute(), item.getId()), condition));
 		ItemPage<CoreItem> found = connector.search(precheck.select().limit(1));
-		if (found.items().isEmpty()) return null;
+		if (found.items().isEmpty())
+		{
+			log.debug("[{}] updateIf {} {}: condition not met, no update", connector.name(), name, item.getId());
+			return null;
+		}
 
 		Long before = found.items().get(0).getVersion();
 
@@ -94,11 +102,13 @@ public final class ServiceNowConditionalUpdate implements ConditionalUpdateStrat
 			}
 		}
 
+		log.debug("[{}] updateIf {} {}: updated, {} attribute(s) checked", connector.name(), name, item.getId(), written.size());
 		return item;
 	}
 
 	private ConflictException conflict(String name, String message, Long expected, Long actual)
 	{
+		log.debug("[{}] updateIf {}: conflict, {} (version expected {}, found {})", connector.name(), name, message, expected, actual);
 		return new ConflictException(message, ErrorDetails.builder().connectorType(connector.type()).connectorName(connector.name())
 				.operation("updateIf").itemType(name).build(), expected, actual, null);
 	}

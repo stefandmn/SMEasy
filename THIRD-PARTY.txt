@@ -1,9 +1,9 @@
 SMEasy Runtime - third-party libraries
 ======================================
 
-SMEasy is licensed under the GNU Lesser General Public License, version 2.1 or (at your option) any later
-version (see LICENSE.txt). The distribution also contains the following libraries, unmodified, each under its
-own license. Their license and notice files are inside the jars (META-INF).
+SMEasy is licensed under the GNU Lesser General Public License, version 2.1 or (at your option)
+any later version (see LICENSE.txt). The distribution also contains the following libraries,
+unmodified, each under its own license. Their license and notice files are inside the jars (META-INF).
 
 Runtime libraries (libs)
 ------------------------
@@ -47,13 +47,11 @@ slf4j-simple 2.0.16             QOS.ch                             MIT License
 
 The Karaf archive (karaf/smeasy-<version>.kar) contains the Jackson jars and commons-jexl3 listed above.
 
-smeasy-cli.jar contains all the jars listed above (their license and notice files gathered in
-META-INF/THIRD-PARTY-LICENSES.txt).
+bin/smeasy.exe is the bootstrap (bin/smeasy-boot.jar, SMEasy code) wrapped by Launch4j;
+it contains the Launch4j launcher head, under the MIT License (notice below). Launch4j
+itself is a build tool, not distributed.
 
-bin/smeasy.exe is smeasy-cli.jar wrapped by Launch4j; it contains the Launch4j launcher head, under the MIT
-License (notice below). Launch4j itself is a build tool, not distributed.
-
-BMC AR Java API (libs/remedy; also inside smeasy-cli.jar, smeasy.exe, smeasy.run) - testing and demo only
+BMC AR Java API (libs/remedy) - testing and demo only
 --------------------------------------------------------------------------------------------------------
 arapi 9.1 (arapi91_build004)    BMC Software, Inc.                 proprietary
 log4j 1.2.16                    The Apache Software Foundation     Apache License 2.0

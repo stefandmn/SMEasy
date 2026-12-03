@@ -1,7 +1,7 @@
 AR Java API of BMC (smeasy-remedy)
 
 Included: arapi91_build004.jar and log4j-1.2.16.jar (from AREasy), in the repository and in the distribution
-(libs/remedy, and inside smeasy-cli.jar / smeasy.exe / smeasy.run).
+(libs/remedy, loaded by the launchers of the command line).
 
 DISCLAIMER
 The BMC AR Java API (arapi*.jar) is proprietary software of BMC Software, Inc.; log4j 1.2 is under the Apache

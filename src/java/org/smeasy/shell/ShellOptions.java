@@ -13,6 +13,8 @@ package org.smeasy.shell;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Options of a shell command: <code>-key value</code>, flags without value (<code>-force</code>), repeated keys and
@@ -41,6 +44,11 @@ import java.util.Set;
  */
 public final class ShellOptions
 {
+	private static final Logger log = LoggerFactory.getLogger(ShellOptions.class);
+
+	/** Keys whose values are never shown (logs): a password, a secret, a token */
+	private static final Pattern SECRET = Pattern.compile("(?i)(password|passwd|secret|token|apikey|api_key)");
+
 	/** Options without value: the token after them is not taken as their value */
 	public static final Set<String> FLAGS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("attachments", "cache", "createifnotexist",
 			"details", "firstmatch", "force", "header", "help", "identifiedonly", "nocopy", "report", "total", "updateifexists")));
@@ -92,6 +100,7 @@ public final class ShellOptions
 			options.add(key, value);
 		}
 
+		log.trace("Options of the command line: {}", options);
 		return options;
 	}
 
@@ -107,6 +116,7 @@ public final class ShellOptions
 
 		for (String key : properties.stringPropertyNames()) options.add(key, properties.getProperty(key));
 
+		log.trace("Options of the job file: {}", options);
 		return options;
 	}
 
@@ -369,6 +379,11 @@ public final class ShellOptions
 	@Override
 	public String toString()
 	{
-		return "ShellOptions" + values + (arguments.isEmpty() ? "" : " " + arguments);
+		Map<String, Object> shown = new LinkedHashMap<>();
+		for (Map.Entry<String, List<String>> entry : values.entrySet())
+		{
+			shown.put(entry.getKey(), SECRET.matcher(entry.getKey()).find() ? "****" : (entry.getValue().size() == 1 ? entry.getValue().get(0) : entry.getValue()));
+		}
+		return "ShellOptions" + shown + (arguments.isEmpty() ? "" : " " + arguments);
 	}
 }

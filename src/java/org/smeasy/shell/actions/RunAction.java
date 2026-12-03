@@ -18,6 +18,8 @@ import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellOptions;
 import org.smeasy.shell.ShellResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -53,6 +55,8 @@ import java.util.Properties;
  */
 public final class RunAction implements ShellAction
 {
+	private static final Logger log = LoggerFactory.getLogger(RunAction.class);
+
 	@Override
 	public String name()
 	{
@@ -101,7 +105,9 @@ public final class RunAction implements ShellAction
 			for (String key : options.keys()) job.set(key, options.get(key));
 
 			context.out().println("Job " + file.getFileName() + ": " + action);
-			result = result.plus(context.shell().run(context, action, job));
+			log.info("Job {} ({}): {}", file.getFileName(), file, action);
+
+            result = result.plus(context.shell().run(context, action, job));
 		}
 		return result;
 	}

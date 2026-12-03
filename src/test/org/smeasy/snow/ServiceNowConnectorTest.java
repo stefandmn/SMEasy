@@ -75,7 +75,7 @@ class ServiceNowConnectorTest
 	private ConnectorConfig.Builder config(AuthConfig auth)
 	{
 		ConnectorConfig.Builder builder = ConnectorConfig.builder().name("pdi").type("snow").url(server.url())
-				.timeout(Duration.ofSeconds(5)).retry(new RetryPolicy(2, Duration.ZERO, 1.0));
+				.timeout(Duration.ofSeconds(5)).retry(new RetryPolicy(2, Duration.ZERO, 1.0)).extra("check.attributes", "false");
 		builder.auth(auth);
 		return builder;
 	}
@@ -357,6 +357,28 @@ class ServiceNowConnectorTest
 
 		assertThrows(ItemTypeNotFoundException.class, () -> connector.newItem("unknown_table"));
 		assertThrows(NotSupportedException.class, () -> connector.newItem("sys_hidden"));
+	}
+
+	@Test
+	void unknownAttributesAreRejectedBeforeTheSearch()
+	{
+		// the probe asks for the fields of the criteria: ServiceNow returns the known ones only
+		server.on("/api/now/table/incident", request -> Reply.json(200, "{\"result\":[{\"state\":\"2\",\"active\":\"true\"}]}"));
+		ServiceNowConnector checked = ServiceNowConnector.create(ConnectorConfig.builder().name("pdi").type("snow").url(server.url())
+				.auth(AuthConfig.basic("admin", "pw")).timeout(Duration.ofSeconds(5)).build());
+
+		ValidationException e = assertThrows(ValidationException.class, () -> checked.count(ItemQuery.of("incident").where(Criteria.or(Criteria.eq("stateI", 1), Criteria.eq("state", 2)))));
+		assertTrue(e.getMessage().contains("stateI"), e.getMessage());
+		assertTrue(server.requests("/api/now/stats/incident").isEmpty(), "ServiceNow would ignore the unknown field: not sent");
+		assertTrue(server.requests("/api/now/table/sys_dictionary").isEmpty(), "no table description: one small call");
+		Map<String, String> probe = query(server.requests("/api/now/table/incident").get(0));
+		assertEquals("stateI,state", probe.get("sysparm_fields"));
+		assertEquals("1", probe.get("sysparm_limit"));
+
+		server.on("/api/now/stats/incident", request -> Reply.json(200, "{\"result\":{\"stats\":{\"count\":\"7\"}}}"));
+		assertEquals(7, checked.count(ItemQuery.of("incident").where(Criteria.and(Criteria.eq("active", true), Criteria.eq("$createdBy", "admin")))),
+				"known fields (system fields are not checked)");
+		checked.close();
 	}
 
 	@Test

@@ -13,6 +13,8 @@ package org.smeasy.remedy.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.bmc.arsys.api.ARException;
 import com.bmc.arsys.api.Constants;
 import com.bmc.arsys.api.StatusInfo;
@@ -49,6 +51,8 @@ import java.util.List;
  */
 public final class RemedyErrors
 {
+	private static final Logger log = LoggerFactory.getLogger(RemedyErrors.class);
+
 	private final String connector;
 
 	/**
@@ -84,6 +88,7 @@ public final class RemedyErrors
 				.nativeMessage(text)
 				.nativeDetail(status != null ? status.getAppendedText() : null)
 				.build();
+		log.debug("[{}] {} {}: AR error {} {}", connector, operation, form != null ? form : "", number, text);
 
 		if (number == 302) return new ItemNotFoundException("Entry not found", details, e);
 		if (number == 303) return new ItemTypeNotFoundException("Form not found", details, e);

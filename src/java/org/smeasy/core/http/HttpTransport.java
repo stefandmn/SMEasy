@@ -48,7 +48,7 @@ import java.util.Objects;
  */
 public final class HttpTransport
 {
-	private static final Logger LOG = LoggerFactory.getLogger(HttpTransport.class);
+	private static final Logger log = LoggerFactory.getLogger(HttpTransport.class);
 
 	/** Pause between attempts; replaced in tests. */
 	@FunctionalInterface
@@ -131,7 +131,9 @@ public final class HttpTransport
 		if (outcome.error() != null) return outcome.error();
 
 		HttpResponse<InputStream> response = outcome.response();
-		return new HttpResult(response.statusCode(), response.headers().map(), readAll(call, response.body()));
+		HttpResult result = new HttpResult(response.statusCode(), response.headers().map(), readAll(call, response.body()));
+		trace(call, result);
+		return result;
 	}
 
 	/**
@@ -147,6 +149,11 @@ public final class HttpTransport
 				call.timeout(), call.idempotent(), call.retryEnabled(), true, call.operation(), call.itemType());
 
 		HttpResponse<InputStream> response = send(checked).response();
+		if (log.isTraceEnabled())
+		{
+			log.trace("[{}] {} {} <- {} {} body {}", config.name(), call.method(), HttpLog.url(call.uri()), response.statusCode(),
+					HttpLog.headers(response.headers().map()), "[stream, not shown]");
+		}
 		return new HttpStreamResult(response.statusCode(), response.headers().map(), response.body());
 	}
 
@@ -169,16 +176,19 @@ public final class HttpTransport
 
 			try
 			{
-				HttpResponse<InputStream> response = client.send(request(call), HttpResponse.BodyHandlers.ofInputStream());
+				HttpRequest request = request(call);
+				if (log.isTraceEnabled()) trace(call, request);
+
+				HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
 				int status = response.statusCode();
 
-				LOG.debug("{} {} -> {} ({} ms)", call.method(), call, status, (System.nanoTime() - start) / 1_000_000);
+				log.debug("[{}] {} {} -> {} ({} ms)", config.name(), call.method(), HttpLog.url(call.uri()), status, (System.nanoTime() - start) / 1_000_000);
 
 				if (status >= 200 && status < 300) return new Outcome(response, null);
 
 				if (status == 401 && !authRenewed && auth instanceof BearerAuthProvider && (call.body() == null || call.body().isRepeatable()))
 				{
-					LOG.debug("{} {}: 401, renewing token and repeating the call once", call.method(), call);
+					log.debug("{} {}: 401, renewing token and repeating the call once", call.method(), call);
 					response.body().close();
 					auth.invalidate();
 					authRenewed = true;
@@ -187,7 +197,10 @@ public final class HttpTransport
 				}
 
 				HttpResult result = new HttpResult(status, response.headers().map(), readAll(call, response.body()));
+				trace(call, result);
 				failure = mapper.map(call, result);
+				log.debug("[{}] {} {}: HTTP {} -> {}: {}", config.name(), call.method(), HttpLog.url(call.uri()), status,
+						failure.getClass().getSimpleName(), failure.getMessage());
 
 				if (!failure.isRetryable() || attempt >= maxAttempts)
 				{
@@ -213,12 +226,35 @@ public final class HttpTransport
 
 			Duration retryAfter = failure instanceof RateLimitException ? ((RateLimitException) failure).getRetryAfter() : null;
 			Duration delay = retryAfter != null ? retryAfter : backoff;
-			LOG.warn("{} {}: attempt {}/{} failed ({}), retrying in {} ms", call.method(), call, attempt, maxAttempts,
+			log.warn("{} {}: attempt {}/{} failed ({}), retrying in {} ms", call.method(), call, attempt, maxAttempts,
 					failure.getBaseMessage(), delay.toMillis());
 
 			pause(call, delay);
 			backoff = Duration.ofMillis((long) (backoff.toMillis() * policy.multiplier()));
 		}
+	}
+
+	/**
+	 * Log a request at TRACE: URL, headers as sent (the authorization added) and body, secrets masked.
+	 */
+	private void trace(HttpCall call, HttpRequest request)
+	{
+		String body = "[none]";
+		if (call.body() != null) body = HttpLog.body(call.body().peek(HttpLog.MAX_BODY + 1), call.body().length(), call.body().contentType());
+
+		log.trace("[{}] {} {} -> headers {} body {}", config.name(), call.method(), HttpLog.url(call.uri()), HttpLog.headers(request.headers().map()), body);
+	}
+
+	/**
+	 * Log a response read at TRACE: status, headers and body, secrets masked.
+	 */
+	private void trace(HttpCall call, HttpResult result)
+	{
+		if (!log.isTraceEnabled()) return;
+
+		String type = result.header("Content-Type").orElse(null);
+		log.trace("[{}] {} {} <- {} headers {} body {}", config.name(), call.method(), HttpLog.url(call.uri()), result.status(),
+				HttpLog.headers(result.headers()), HttpLog.body(result.body(), result.body().length, type));
 	}
 
 	private HttpRequest request(HttpCall call)

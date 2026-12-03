@@ -11,7 +11,8 @@
 # including but not limited to, the implied warranty of MERCHANTABILITY, NONINFRINGEMENT,
 # or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
 #
-# SMEasy command line for Linux and macOS in one file: this shell script followed by smeasy-cli.jar.
+# SMEasy command line for Linux and macOS in one file: this shell script followed by smeasy-boot.jar, which loads
+# the libraries of libs/ of the installation (one level up from this file, following symbolic links).
 #   smeasy.run <action> [arguments] [-config <conn>] [options]
 # May be called through a symbolic link (e.g. /usr/local/bin/smeasy): the link is followed to find the distribution.
 # Java 17 or later: JAVA_HOME, else a jre folder next to this file (or one level up), else java on the PATH.
@@ -39,4 +40,4 @@ fi
 
 exec "$JAVA" -Dsmeasy.home="$(cd "$DIR/.." && pwd)" $SMEASY_OPTS -jar "$SELF" "$@"
 exit 1
-# ----- smeasy-cli.jar follows -----
+# ----- smeasy-boot.jar follows -----

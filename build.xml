@@ -70,7 +70,6 @@
 
     <property name="kar.dir" value="${build.temp.dir}/kar"/>
     <property name="kar.repository.dir" value="${kar.dir}/repository"/>
-    <property name="cli.dir" value="${build.temp.dir}/cli"/>
     <property name="pdf.dir" value="${build.temp.dir}/pdf"/>
 
     <!-- PDF manuals (5.2.Docs-Man): commonmark and Mermaid of libs/tools, and the browser printing the PDFs:
@@ -305,6 +304,16 @@ Product-Years: ${project.years}
 				<include name="META-INF/**"/>
 			</fileset>
 		</copy>
+
+		<!-- version of SMEasy, read at run time (shell action version) from smeasy-core -->
+		<tstamp>
+			<format property="build.time" pattern="yyyy-MM-dd HH:mm"/>
+		</tstamp>
+		<propertyfile file="${build.classes.dir}/org/smeasy/core/api/version.properties" comment="SMEasy version">
+			<entry key="name" value="${project.fullname}"/>
+			<entry key="version" value="${project.version}"/>
+			<entry key="built" value="${build.time}"/>
+		</propertyfile>
 	</target>
 
 	<!-- smeasy-core: public API, SPI, HTTP transport (retry, TLS, authentication providers) and JSON (Jackson) -->
@@ -377,7 +386,7 @@ Product-Years: ${project.years}
 	  -->
 	<target name="2.6.Shell-JAR" depends="2.1.Core-JAR" description="Build smeasy-shell.jar">
 		<module-jar module="${project.name}-shell" automatic-name="org.smeasy.shell" exports="org.smeasy.shell;version=${project.version}"
-					instructions="Bundle-Activator: org.smeasy.shell.providers.KarafShellActivator&#10;Main-Class: org.smeasy.shell.SMEasyShell&#10;Import-Package: org.apache.karaf.shell.api.console;resolution:=optional,org.apache.commons.jexl3.*;resolution:=optional,org.apache.poi.*;resolution:=optional,org.apache.kafka.*;resolution:=optional,*">
+					instructions="Bundle-Activator: org.smeasy.shell.providers.KarafShellActivator&#10;Main-Class: org.smeasy.shell.SMEasyShell&#10;Import-Package: org.apache.karaf.shell.api.console;resolution:=optional,org.apache.karaf.log.core;resolution:=optional,org.osgi.service.cm;resolution:=optional,org.apache.commons.jexl3.*;resolution:=optional,org.apache.poi.*;resolution:=optional,org.apache.kafka.*;resolution:=optional,*">
 			<packages>
 				<include name="org/smeasy/shell/**"/>
 			</packages>
@@ -387,114 +396,27 @@ Product-Years: ${project.years}
 
 	<target name="3.0.Bin" depends="2.1.Core-JAR, 2.2.Snow-JAR, 2.3.Helix-JAR, 2.4.Remedy-JAR, 2.5.OSGi-JAR, 2.6.Shell-JAR" description="Compile library and build all module jars"/>
 
-	<!-- smeasy-cli.jar: concatenate one services file of all jars (path cli.jars) into the jar being built -->
-	<macrodef name="cli-service">
-		<attribute name="name"/>
-		<sequential>
-			<concat destfile="${cli.dir}/classes/META-INF/services/@{name}" fixlastline="yes">
-				<restrict>
-					<archives>
-						<zips>
-							<path refid="cli.jars"/>
-						</zips>
-					</archives>
-					<name name="META-INF/services/@{name}"/>
-				</restrict>
-			</concat>
-		</sequential>
-	</macrodef>
-
 	<!--
-	  smeasy-cli.jar: the shell for the command line in one jar (java -jar smeasy-cli.jar <action> ...), with the
-	  SMEasy jars (without smeasy-osgi; the Karaf classes of the shell are never loaded) and all libraries of libs and libs/optional (JEXL,
-	  Apache POI, logging). Every jar is unpacked once (first class wins), signatures and module-info dropped, the
-	  META-INF/services files declared by several jars concatenated, license and notice files of all jars gathered in
-	  META-INF/THIRD-PARTY-LICENSES.txt. Plain Ant tasks, no loop.
-	  When libs/remedy holds the BMC jars they are included too, for testing and demo purposes only, with a notice in
-	  the manifest (proprietary BMC software, not a release distribution). Without them the remedy adapter finds the BMC jars next
-	  to the jar (Class-Path remedy/arapi.jar remedy/log4j.jar).
+	  The command line: bin/smeasy-boot.jar, the bootstrap (org.smeasy.boot, after the boot loader of AREasy) that builds
+	  the class path at run time from libs/ and its sub-folders (libs/optional, libs/jdbc, libs/remedy, ...) and starts
+	  the shell, so that a library is used when it is there; bin/smeasy.exe (Windows) and bin/smeasy.run (Linux, macOS)
+	  wrap it. The libraries are never copied into one big jar: each one is in libs/ once.
 	  -->
-	<target name="3.1.Bin-CLI" depends="3.0.Bin" description="Build smeasy-cli.jar, bin/smeasy.exe and bin/smeasy.run (command line in one file)">
-		<mkdir dir="${cli.dir}/classes/META-INF/services"/>
-		<mkdir dir="${cli.dir}/services"/>
-
-		<path id="cli.jars">
-			<fileset dir="${dist.libs.dir}" includes="${project.name}-core.jar,${project.name}-snow.jar,${project.name}-helix.jar,${project.name}-remedy.jar,${project.name}-shell.jar"/>
-			<fileset dir="${libs.dir}" includes="*.jar"/>
-			<fileset dir="${libs.optional.dir}" includes="*.jar"/>
-			<!-- BMC AR Java API of libs/remedy: for testing and demo purposes only (see libs/remedy/README.txt) -->
-			<fileset dir="${libs.remedy.dir}" includes="arapi*.jar,log4j-1.*.jar" excludes="arapiext*.jar" erroronmissingdir="false"/>
-		</path>
-
-		<!-- all jars unpacked once: the first class wins; signatures, module-info and license files left out -->
-		<unzip dest="${cli.dir}/classes" overwrite="false">
-			<path refid="cli.jars"/>
-			<patternset>
-				<exclude name="META-INF/MANIFEST.MF"/>
-				<exclude name="META-INF/*.SF"/>
-				<exclude name="META-INF/*.DSA"/>
-				<exclude name="META-INF/*.RSA"/>
-				<exclude name="META-INF/*.EC"/>
-				<exclude name="**/module-info.class"/>
-				<exclude name="META-INF/LICENSE*"/>
-				<exclude name="META-INF/NOTICE*"/>
-				<exclude name="META-INF/DEPENDENCIES*"/>
-				<exclude name="META-INF/maven/**"/>
-			</patternset>
-		</unzip>
-
-		<!-- services declared by more than one jar: the files of all jars concatenated (the unzip kept only the first) -->
-		<cli-service name="org.smeasy.core.spi.ConnectorProvider"/>
-		<cli-service name="org.apache.poi.ss.usermodel.WorkbookProvider"/>
-		<cli-service name="org.apache.poi.extractor.ExtractorProvider"/>
-		<cli-service name="org.apache.poi.sl.draw.ImageRenderer"/>
-
-		<!-- license and notice files of all jars, one after the other -->
-		<concat destfile="${cli.dir}/classes/META-INF/THIRD-PARTY-LICENSES.txt" fixlastline="yes">
-			<restrict>
-				<archives>
-					<zips>
-						<path refid="cli.jars"/>
-					</zips>
-				</archives>
-				<or>
-					<name name="META-INF/LICENSE*"/>
-					<name name="META-INF/NOTICE*"/>
-				</or>
-			</restrict>
-		</concat>
-
-		<echo file="${cli.dir}/classes/simplelogger.properties">org.slf4j.simpleLogger.defaultLogLevel=warn${line.separator}</echo>
-		<copy todir="${cli.dir}/classes/META-INF">
-			<fileset dir="${basedir}" includes="LICENSE.txt,THIRD-PARTY.txt"/>
-		</copy>
-
-		<condition property="cli.notice" value="Includes the BMC AR Java API for testing and demonstration purposes only: proprietary BMC software, not a release distribution, not covered by the SMEasy license"
-				   else="The BMC AR Java API is not included: put remedy/arapi.jar and remedy/log4j.jar next to this jar for the remedy adapter">
-			<isset property="has.remedy.api"/>
-		</condition>
-
-		<jar destfile="${dist.dir}/${project.name}-cli.jar" basedir="${cli.dir}/classes">
+	<target name="3.1.Bin-CLI" depends="3.0.Bin" description="Build bin/smeasy-boot.jar, bin/smeasy.exe and bin/smeasy.run (bootstrap of the command line)">
+		<mkdir dir="${dist.dir}/bin"/>
+		<jar destfile="${dist.dir}/bin/${project.name}-boot.jar">
+			<fileset dir="${build.classes.dir}" includes="org/smeasy/boot/**"/>
+			<fileset dir="${basedir}" includes="LICENSE.txt"/>
 			<manifest>
-				<attribute name="Main-Class" value="org.smeasy.shell.SMEasyShell"/>
-				<attribute name="Multi-Release" value="true"/>
-				<attribute name="Class-Path" value="remedy/arapi.jar remedy/log4j.jar"/>
-				<attribute name="Implementation-Title" value="${project.fullname} (command line)"/>
+				<attribute name="Main-Class" value="org.smeasy.boot.Main"/>
+				<attribute name="Implementation-Title" value="${project.fullname} (bootstrap of the command line)"/>
 				<attribute name="Implementation-Version" value="${project.version}"/>
 				<attribute name="Bundle-License" value="LGPL-2.1-or-later"/>
-				<attribute name="Notice" value="${cli.notice}"/>
 			</manifest>
 		</jar>
 
-		<if>
-			<isset property="has.remedy.api"/>
-			<then>
-				<echo level="warning" message="smeasy-cli.jar includes the proprietary BMC jars of libs/remedy, for testing and demo purposes only"/>
-			</then>
-		</if>
-
 		<!--
-		  bin/smeasy.exe: smeasy-cli.jar wrapped by Launch4j into a Windows console executable (not a service), built on
+		  bin/smeasy.exe: smeasy-boot.jar wrapped by Launch4j into a Windows console executable (not a service), built on
 		  any OS (Launch4j binaries per OS in libs/tools/launch4j; on macOS arm64 they run under Rosetta). It looks for
 		  Java 17+ in JAVA_HOME, then in a jre folder next to it or one level up, then on the path.
 		  -->
@@ -532,7 +454,7 @@ Product-Years: ${project.years}
 		<!-- the launcher head inside the exe is MIT licensed: its notice is in THIRD-PARTY.txt -->
 		<mkdir dir="${dist.dir}/bin"/>
 		<launch4j bindir="${exe.dir}/bin" tmpdir="${exe.dir}">
-			<config headerType="console" outfile="${dist.dir}/bin/${project.name}.exe" jar="${dist.dir}/${project.name}-cli.jar"
+			<config headerType="console" outfile="${dist.dir}/bin/${project.name}.exe" jar="${dist.dir}/bin/${project.name}-boot.jar"
 					dontWrapJar="false" errTitle="${project.fullname}" chdir="" priority="normal" stayAlive="false">
 				<jre path="%JAVA_HOME%;jre;../jre;%PATH%" minVersion="17" requires64Bit="true">
 					<opt>-Dsmeasy.home="%EXEDIR%\.."</opt>
@@ -545,13 +467,13 @@ Product-Years: ${project.years}
 		</launch4j>
 
 		<!--
-		  bin/smeasy.run: the command line for Linux and macOS in one executable file, the shell script
-		  res/bin/smeasy.run.stub followed by smeasy-cli.jar (Java reads the jar after the script). Java 17+ from
-		  JAVA_HOME, a jre folder next to it or one level up, or the PATH.
+		  bin/smeasy.run: the command line for Linux and macOS as one executable file, the shell script
+		  res/bin/smeasy.run.stub followed by smeasy-boot.jar (Java reads the jar after the script). Java 17+ from
+		  JAVA_HOME, a jre folder next to it or one level up, or the PATH. It needs the libs/ of the installation.
 		  -->
 		<concat destfile="${dist.dir}/bin/${project.name}.run" binary="true">
 			<fileset file="${res.dir}/bin/${project.name}.run.stub"/>
-			<fileset file="${dist.dir}/${project.name}-cli.jar"/>
+			<fileset file="${dist.dir}/bin/${project.name}-boot.jar"/>
 		</concat>
 		<chmod file="${dist.dir}/bin/${project.name}.run" perm="755"/>
 	</target>
@@ -793,7 +715,7 @@ Product-Years: ${project.years}
 	  the installation is left as it is, so that only a part of the build may be run (e.g. 3.1.Bin-CLI or 5.0.Docs before):
 	  - the SMEasy jars (always built by 3.0.Bin; the installed ones are replaced);
 	  - the libraries of libs, libs/optional, libs/jdbc and libs/remedy (always, from the project);
-	  - smeasy-cli.jar, bin/smeasy.exe, bin/smeasy.run (each one when built), the launchers and the texts;
+	  - bin/smeasy-boot.jar, bin/smeasy.exe, bin/smeasy.run (each one when built), the launchers and the texts;
 	  - the documentation of .out/dist/docs (PDF manuals and javadoc, when built);
 	  - the configuration: templates refreshed, conf/default.properties and the example jobs of conf/jobs copied only
 	    when missing, the other local files kept.
@@ -844,8 +766,10 @@ Product-Years: ${project.years}
 		</copy>
 
 		<!-- command line in one file: each one when built -->
+		<!-- smeasy-cli.jar of the versions before 1.3.0: replaced by bin/smeasy-boot.jar -->
+		<delete file="${deploy.dir}/${project.name}-cli.jar" quiet="true"/>
 		<copy todir="${deploy.dir}" overwrite="true">
-			<fileset dir="${dist.dir}" includes="${project.name}-cli.jar,bin/${project.name}.exe,bin/${project.name}.run" erroronmissingdir="false"/>
+			<fileset dir="${dist.dir}" includes="bin/${project.name}-boot.jar,bin/${project.name}.exe,bin/${project.name}.run" erroronmissingdir="false"/>
 			<fileset dir="${basedir}" includes="LICENSE.txt,README.md,THIRD-PARTY.txt,changelog.txt"/>
 		</copy>
 		<copy todir="${deploy.bin.dir}" overwrite="true">

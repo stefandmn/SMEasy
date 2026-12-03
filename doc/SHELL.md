@@ -12,14 +12,13 @@ using all SMEasy connectors and all available data sources.
 
 | Where | How | Connectors |
 |---|---|---|
-| One jar | `java -jar smeasy-cli.jar <action> ... [-config <conn>]` | as the command line; `remedy` needs `remedy/arapi.jar` and `remedy/log4j.jar` next to the jar |
-| One file | `bin/smeasy.run ...` (Linux, macOS), `bin\smeasy.exe ...` (Windows) | as the command line; `smeasy-cli.jar` inside |
-| Command line | `bin/smeasy <action> ... [-config <conn>]` (or `bin\smeasy.cmd`) | the connector files (`type` key) of `conf/` (else `~/.config/smeasy`), named after the file: `-config pdi` = `conf/pdi.properties`; without `-config`, `conf/default.properties` |
+| Command line | `bin/smeasy <action> ... [-config <conn>]` (or `bin\smeasy.cmd`), `bin/smeasy.run` (Linux, macOS), `bin\smeasy.exe` (Windows), `java -jar bin/smeasy-boot.jar` | the connector files (`type` key) of `conf/` (else `~/.config/smeasy`), named after the file: `-config pdi` = `conf/pdi.properties`; without `-config`, `conf/default.properties` |
 | Karaf | `feature:install smeasy-shell`, then `smeasy:<action> ...` | `Connector` services of `smeasy-osgi` (`etc/org.smeasy.<type>-<name>.cfg`), by `name`; database sources: `DataSource` services (pax-jdbc), by name |
 | Java API | `new Shell().run(context, "data", ShellOptions.parse(...))` | any `Function<String, Connector>` |
 
-Command line class path: `libs/*`, `libs/optional/*` (JEXL, Apache POI, slf4j-simple, log4j-to-slf4j) and `libs/remedy/*` (BMC
-jars, if the `remedy` adapter is used). `SMEASY_OPTS` passes JVM options. Exit code 0 done, 1 error, 2 wrong usage.
+On the command line every launcher starts `bin/smeasy-boot.jar`, which loads all the jars of `libs/` and its
+sub-folders (`optional`, `jdbc`, `remedy`, ...): a library is used when it is there. `SMEASY_OPTS` passes JVM
+options; `-Dsmeasy.boot.verbose=true` shows the jars loaded. Exit code 0 done, 1 error, 2 wrong usage.
 
 In Karaf, put templates in single quotes so that the console does not expand them: `-D 'note=${S.number}'`.
 Excel files are not available in Karaf (Apache POI is not an OSGi bundle).
@@ -32,6 +31,20 @@ Flags (`-details`, `-total`, `-header`, `-force`, ...) take no value. `-D attr=v
 `-call.D parent=${S.$id}`). `help`, `help <action>` and `<action> -help` print the syntax and examples of every
 option.
 
+**Log levels of one command:** `-loglevel` changes the logs for this command only, over `conf/logging.properties`
+(command line) or the Karaf logging. A level for all of SMEasy, or parts and levels (a part is a package under
+`org.smeasy`, as in `logging.properties`):
+
+```sh
+smeasy count incident -config pdi -loglevel debug
+smeasy search incident -config pdi -Q active=true -loglevel snow=debug,core.http=trace
+karaf@root()> smeasy:count incident -config pdi -loglevel debug
+```
+
+In Karaf the level is set like `log:set` for the time of the command and put back after it; meanwhile it applies to
+the whole Karaf (other sessions, other applications using SMEasy). In a job file `loglevel` is not applied: give it to
+`run` (`smeasy run migrate -loglevel debug`).
+
 **Connector:** every action takes its connector with `-config <conn>` (job and flow files: the key `config`).
 - **Command line:** `<conn>` names a connector file: `-config pdi` = `conf/pdi.properties` of the distribution (the
   connector `pdi`), or a path: `-config /etc/smeasy/pdi.properties`. The connectors are the files of `conf/` with a
@@ -42,11 +55,44 @@ option.
 - The connector is never a positional argument: `count pdi incident` fails ("Too many arguments"), write
   `count incident -config pdi`. A wrong name fails too (`-config pdl`: unknown connector `pdl`).
 
+**Which records:** `search`, `count`, `export` and `data` select the records in three ways:
+
+| Option | What it is | Example |
+|---|---|---|
+| `-Q attr=value` | simple equalities, all must hold (repeatable) | `-Q active=true -Q priority=1` |
+| `-where "<criteria>"` | criteria in pseudo-SQL, the same on every platform | `-where "'active' = true AND ('priority' = 1 OR 'priority' = 2)"` |
+| `-q "<query>"` | the native query of the platform, as it is | `-q "active=true^priorityIN1,2"` (ServiceNow) |
+
+`-Q` and `-where` can be given together (all must hold); `-q` is used alone.
+
+The `-where` syntax, close to an AR qualification:
+- **fields** in single quotes (`'Short Description'`), or without quotes when there is no space (`priority`); the
+  system fields are the same on every platform: `'$id'`, `'$createdOn'`, `'$createdBy'`, `'$modifiedOn'`,
+  `'$modifiedBy'`;
+- **values** in double quotes (`"Resolved"`), numbers, `true`, `false`, `NULL`; dates as `"2026-01-01 00:00:00"`;
+- **operators** `=  !=  <  <=  >  >=`, `LIKE "%text%"` (contains; `"text%"` starts with), `IN (1, 2)`,
+  `BETWEEN a AND b`, `IS NULL`, `IS NOT NULL`, and `NOT LIKE`, `NOT IN`;
+- **logic** `AND`, `OR`, `NOT` and parentheses; AND before OR, as in SQL. Keywords in any case.
+
+The same expression on the three platforms; only the fields and values are those of each one:
+
+```sh
+smeasy count incident -config pdi \
+    -where "'active' = true AND ('priority' = 1 OR 'priority' = 2) AND '\$createdOn' > \"2026-01-01 00:00:00\""
+smeasy count "HPD:Help Desk" -config itsm \
+    -where "'Status' < \"Resolved\" AND ('Priority' = \"Critical\" OR 'Priority' = \"High\") AND '\$createdOn' > \"2026-01-01 00:00:00\""
+```
+
+In a job file no escaping is needed: `where = 'Status' < "Resolved" AND 'Priority' IN ("Critical", "High")`.
+Add `-loglevel debug` to see the native query it gives. In `import` from a database, `-where` is the SQL condition of
+`-table` (see Sources of `import`).
+
 Every action below except `list`, `run` and `flow` takes `-config <conn>` (the connector).
 
 | Action | Purpose |
 |---|---|
 | `list` | known connectors and data sources |
+| `version` | version of SMEasy (and build time), Java, system, SMEasy home, Karaf, connector types; also `smeasy -version` |
 | `info [-details]` | product, version, build, database of the instance (ServiceNow: system properties and `xmlstats.do`; AR System: server information) |
 | `describe <item>` | attributes of an item type |
 | `read <item> <id>` | one item (`-select`, `-attachments`) |

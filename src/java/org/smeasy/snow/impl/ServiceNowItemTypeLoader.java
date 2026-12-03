@@ -13,6 +13,8 @@ package org.smeasy.snow.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.smeasy.core.api.exception.ErrorDetails;
 import org.smeasy.core.api.exception.ItemTypeNotFoundException;
@@ -46,6 +48,8 @@ import java.util.TreeMap;
  */
 public final class ServiceNowItemTypeLoader implements ItemTypeLoader
 {
+	private static final Logger log = LoggerFactory.getLogger(ServiceNowItemTypeLoader.class);
+
 	/**
 	 * Description of a table with the ServiceNow specific flags.
 	 *
@@ -132,6 +136,8 @@ public final class ServiceNowItemTypeLoader implements ItemTypeLoader
 		if (displayField == null && fields.containsKey("name")) displayField = "name";
 		if (displayField == null && fields.containsKey("number")) displayField = "number";
 
+		log.debug("[{}] table {} ({}): hierarchy {}, {} field(s), display field {}, web services {}", transport.config().name(), name, label, hierarchy,
+				fields.size(), displayField, wsAccess ? "allowed" : "not allowed");
 		return new TableInfo(type, wsAccess, hierarchy.contains("sys_metadata"), displayField);
 	}
 

@@ -57,7 +57,7 @@ class ServiceNowWritesTest
 	{
 		server = new TestServer();
 		connector = ServiceNowConnector.create(ConnectorConfig.builder().name("pdi").type("snow").url(server.url())
-				.auth(AuthConfig.basic("admin", "pw")).timeout(Duration.ofSeconds(5)).retry(RetryPolicy.disabled()).build());
+				.auth(AuthConfig.basic("admin", "pw")).timeout(Duration.ofSeconds(5)).retry(RetryPolicy.disabled()).extra("check.attributes", "false").build());
 	}
 
 	@AfterEach

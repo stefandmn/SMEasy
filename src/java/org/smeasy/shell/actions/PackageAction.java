@@ -83,6 +83,7 @@ public final class PackageAction implements ShellAction
 		{
 			throw new ShellException("Packages are not available for the " + connector.type() + " connector '" + connector.name() + "' (ServiceNow and remedy only)");
 		}
+
 		PackageSupport packages = (PackageSupport) connector;
 		String name = context.text(options.argument(1, "name"));
 
@@ -108,7 +109,8 @@ public final class PackageAction implements ShellAction
 
 		ActionUtility.table(context.out(), Arrays.asList("Name", "State", "Application", "Id"), rows);
 		context.out().println(rows.size() + " package(s)");
-		return new ShellResult(rows.size(), 0, 0).with("count", rows.size());
+
+        return new ShellResult(rows.size(), 0, 0).with("count", rows.size());
 	}
 
 	private static ShellResult export(PackageSupport packages, String name, String file, ShellContext context)
@@ -118,6 +120,7 @@ public final class PackageAction implements ShellAction
 		Path temp = target.resolveSibling(target.getFileName() + ".tmp");
 
 		int count;
+
 		try
 		{
 			if (target.getParent() != null) Files.createDirectories(target.getParent());

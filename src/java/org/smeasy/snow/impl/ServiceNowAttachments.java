@@ -13,6 +13,8 @@ package org.smeasy.snow.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.smeasy.core.api.exception.NotFoundException;
 import org.smeasy.core.api.model.AttachmentAttribute;
@@ -40,6 +42,8 @@ import java.util.Map;
  */
 public final class ServiceNowAttachments
 {
+	private static final Logger log = LoggerFactory.getLogger(ServiceNowAttachments.class);
+
 	/** Name prefix of attachment attributes. */
 	public static final String PREFIX = "attachment:";
 
@@ -85,7 +89,11 @@ public final class ServiceNowAttachments
 
 			JsonNode rows = page.json().path("result");
 			rows.forEach(row -> result.computeIfAbsent(Json.text(row, "table_sys_id"), key -> new ArrayList<>()).add(attribute(row)));
-			if (rows.size() < PAGE) return result;
+			if (rows.size() < PAGE)
+			{
+				log.debug("[{}] attachments of {} {} record(s): {} file(s)", transport.config().name(), table, ids.size(), offset + rows.size());
+				return result;
+			}
 		}
 	}
 
@@ -107,7 +115,9 @@ public final class ServiceNowAttachments
 				.context("upload", table)
 				.build());
 
-		return attribute(result.json().path("result"));
+		AttachmentAttribute stored = attribute(result.json().path("result"));
+		log.debug("[{}] attachment '{}' uploaded to {} {} ({} bytes)", transport.config().name(), attachment.getFileName(), table, id, stored.getContentSize());
+		return stored;
 	}
 
 	/**
@@ -122,10 +132,11 @@ public final class ServiceNowAttachments
 		{
 			transport.execute(transport.call("DELETE", "/api/now/attachment/" + attachment.getAttachmentId())
 					.context("delete", table).build());
+			log.debug("[{}] attachment '{}' of {} deleted", transport.config().name(), attachment.getFileName(), table);
 		}
 		catch (NotFoundException e)
 		{
-			// already deleted
+			log.debug("[{}] attachment '{}' of {} already deleted", transport.config().name(), attachment.getFileName(), table);
 		}
 	}
 

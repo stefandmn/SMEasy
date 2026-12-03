@@ -48,6 +48,7 @@ public final class CountAction implements ShellAction
 		String item = DescribeAction.required(options, context, 0, "item");
 		long count = ActionUtility.connector(options, context).count(ActionUtility.query(item, options, context, 1));
 		context.out().println(count);
-		return new ShellResult(count, 0, 0).with("count", count);
+
+        return new ShellResult(count, 0, 0).with("count", count);
 	}
 }

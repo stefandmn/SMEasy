@@ -20,6 +20,8 @@ import org.smeasy.core.api.exception.SMEasyException;
 import org.smeasy.core.spi.SecretResolver;
 import org.smeasy.shell.sources.JdbcReader;
 import org.smeasy.shell.sources.KafkaReader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -57,6 +59,8 @@ import java.util.Set;
  */
 public final class SMEasyShell
 {
+	private static final Logger log = LoggerFactory.getLogger(SMEasyShell.class);
+
 	/** Folder of the configuration files in the SMEasy home */
 	public static final String CONF = "conf";
 
@@ -149,9 +153,11 @@ public final class SMEasyShell
 			tokens = moved;
 		}
 		if (tokens.isEmpty()) tokens = Arrays.asList("help");
+		if (tokens.size() == 1 && (tokens.get(0).equals("-version") || tokens.get(0).equals("--version"))) tokens = Arrays.asList("version");
 
 		try
 		{
+			log.debug("Configuration folder {}", folder);
 			main.detect(folder);
 
 			Shell shell = new Shell();
@@ -304,6 +310,7 @@ public final class SMEasyShell
 
 		if (SOURCE_TYPES.contains(type.trim())) sources.put(name(file), file);
 		else files.put(name(file), file);
+		log.debug("{} '{}' ({}) from {}", SOURCE_TYPES.contains(type.trim()) ? "Source" : "Connector", name(file), type.trim(), file);
 	}
 
 	/**

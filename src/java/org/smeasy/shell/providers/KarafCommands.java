@@ -27,8 +27,11 @@ import org.smeasy.core.api.Connector;
 import org.smeasy.shell.Shell;
 import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
+import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellOptions;
 import org.smeasy.shell.sources.JdbcReader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -47,6 +50,8 @@ import javax.sql.DataSource;
  */
 final class KarafCommands
 {
+	private static final Logger log = LoggerFactory.getLogger(KarafCommands.class);
+
 	private static final String SCOPE = "smeasy";
 	private static final String DATASOURCE_NAME = "dataSourceName";
 	private static final String JNDI_NAME = "osgi.jndi.service.name";
@@ -77,6 +82,7 @@ final class KarafCommands
 			registered.registry.register(command);
 			registered.commands.add(command);
 		}
+		log.info("{} commands smeasy:* registered in the Karaf console", registered.commands.size());
 		return registered;
 	}
 
@@ -86,6 +92,7 @@ final class KarafCommands
 	void unregister()
 	{
 		for (Command command : commands) registry.unregister(command);
+		log.info("Commands smeasy:* removed from the Karaf console");
 		commands.clear();
 		JdbcReader.dataSources(null);
 	}
@@ -204,12 +211,37 @@ final class KarafCommands
 		{
 			List<String> tokens = new ArrayList<>();
 			for (Object argument : arguments) tokens.add(String.valueOf(argument));
+			String levels = takeLogLevel(tokens);
 
 			ShellContext context = new ShellContext(shell, this::connector, this::names, name -> source(bundle, name), () -> dataSourceNames(bundle),
 					session.getConsole(), directory(session));
 			String etc = System.getProperty("karaf.etc");
 			if (etc != null) context.shared().put(ShellContext.JOBS, Paths.get(etc, "jobs"));
-			shell.run(context, action.name(), ShellOptions.parse(tokens));
+
+			if (levels == null)
+			{
+				shell.run(context, action.name(), ShellOptions.parse(tokens));
+				return null;
+			}
+
+			KarafLogging logging;
+			try
+			{
+				logging = KarafLogging.apply(bundle, Shell.logLevels(levels), session.getConsole());
+			}
+			catch (NoClassDefFoundError e)
+			{
+				session.getConsole().println("Warning: -loglevel ignored, the Karaf log service is not available (feature log)");
+				logging = null;
+			}
+			try
+			{
+				shell.run(context, action.name(), ShellOptions.parse(tokens));
+			}
+			finally
+			{
+				if (logging != null) logging.restore();
+			}
 			return null;
 		}
 
@@ -244,6 +276,25 @@ final class KarafCommands
 			return names;
 		}
 
+	}
+
+	/**
+	 * Take <code>-loglevel &lt;value&gt;</code> out of the tokens of a command.
+	 *
+	 * @param tokens tokens, changed
+	 * @return value, <code>null</code> when the option is not given
+	 */
+	static String takeLogLevel(List<String> tokens)
+	{
+		for (int i = 0; i < tokens.size(); i++)
+		{
+			if (!tokens.get(i).equals("-" + Shell.LOG_LEVEL)) continue;
+
+			tokens.remove(i);
+			if (i >= tokens.size()) throw new ShellException("-loglevel needs a level, e.g. -loglevel debug");
+			return tokens.remove(i);
+		}
+		return null;
 	}
 
 	/**

@@ -100,21 +100,19 @@ bin/smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :se
 `import` reads files (csv, tsv, xml, json, xls, xlsx), URLs, connector APIs and databases (`-source`, a
 `conf/<name>.properties` with `type = jdbc`; drivers of Oracle, SQL Server, PostgreSQL and MySQL in `libs/jdbc`) and Kafka topics (`type = kafka`, e.g. GoldenGate change events), live and with a saved position.
 
-The shell is available as a single jar, with no classpath to be set up. Also, java command is wrappped
-into a Os specific binary to become more convenient and much more simple call it and utlize it.
+All the launchers start the same small bootstrap, `bin/smeasy-boot.jar`. It loads every jar it finds in `libs/`
+and its sub-folders, so a library is used just by being there: add a JDBC driver in `libs/jdbc` and it works.
 
 ```sh
-java -jar smeasy-cli.jar info -config pdi                     # any OS; conf/pdi.properties
-bin/smeasy.run info                                           # Linux, macOS; conf/default.properties
+bin/smeasy info -config pdi                                   # Linux, macOS (bin\smeasy.cmd on Windows)
+bin/smeasy.run info                                           # Linux, macOS, one executable file
 bin\smeasy.exe info -config C:\smeasy\pdi.properties          # Windows; a connector file given by path
+java -jar bin/smeasy-boot.jar list                            # any OS
 ```
 
 See [`doc/INSTALL.md`](doc/INSTALL.md), section 3, for the connector files.
 
-The jar holds the SMEasy jars and the libraries, including JEXL, Apache POI and the BMC AR Java API for
-`remedy`.
-
-> **Disclaimer:** the BMC AR Java API (in `libs/remedy` and inside `smeasy-cli.jar`, `smeasy.exe`, `smeasy.run`) is
+> **Disclaimer:** the BMC AR Java API (in `libs/remedy`) is
 > proprietary software of BMC, included **for testing and demonstration purposes only**. This is not a release
 > distribution of BMC software and it is not covered by the SMEasy license; for any other use, take the jars of your
 > own licensed AR System installation.
@@ -128,7 +126,7 @@ Build process is driven by Apache Ant, from the project root, see below the main
 ```sh
 ant 0.Clean 6.0.Dist     # jars, command line, docs, distribution in .out/dist/smeasy + .out/smeasy-<version>.zip
 ant 3.0.Bin              # jars only (one target per jar: 2.1.Core-JAR ... 2.6.Shell-JAR)
-ant 3.1.Bin-CLI          # smeasy-cli.jar, bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
+ant 3.1.Bin-CLI          # bin/smeasy-boot.jar (bootstrap), bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
 ant 5.0.Docs             # javadoc (5.1.Docs-Javadoc) and docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf (5.2.Docs-Man)
 ant 7.0.Deploy           # local deployment in deployment.path (build.properties): the jars (built), plus the CLI binaries
                          # and the docs when built before (e.g. ant 3.1.Bin-CLI 5.0.Docs 7.0.Deploy)

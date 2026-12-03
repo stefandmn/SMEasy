@@ -13,6 +13,8 @@ package org.smeasy.core.http;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.config.ConnectorConfig;
 import org.smeasy.core.api.exception.ConnectorConfigException;
@@ -33,6 +35,8 @@ import java.util.function.Function;
  */
 public abstract class HttpConnector implements Connector
 {
+	private static final Logger log = LoggerFactory.getLogger(HttpConnector.class);
+
 	private final String type;
 	private final ConnectorConfig config;
 	private final HttpTransport transport;
@@ -103,6 +107,7 @@ public abstract class HttpConnector implements Connector
 	@Override
 	public void close()
 	{
+		if (!closed) log.info("Connector '{}' ({}) closed", name(), type());
 		closed = true;
 	}
 

@@ -4,7 +4,7 @@
 platforms: **ServiceNow**, **BMC Helix ITSM** and **Remedy / AR System**. **SMEasy** could run as a standalone
 conatiner, in Spring or Camel applications, and also an Apache Karaf bundle.
 
-Current release is 1.2.0.
+Current release is 1.3.0.
 
 ## Origins
 
@@ -85,27 +85,11 @@ flowchart TB
 - **The core** depends on no adapter and no OSGi package. The same jars work on a plain class path and as OSGi
   bundles.
 
-In text form:
-
-```
- Java applications             Karaf bundles                 operators (console, command line, job files)
-        |                            |                                    |
-        |                       smeasy-osgi                          smeasy-shell
-        +----------------------------+------------------------------------+
-                                     |
-             smeasy-core:  API  |  SPI  |  HTTP layer (transport, retry, TLS, OAuth)
-                                     |
-           +-------------------------+-------------------------+
-           |                         |                         |
-      smeasy-snow               smeasy-helix              smeasy-remedy
-           |                         |                         |
-    ServiceNow REST          Helix AR REST / SSO        AR System (AR Java API)
-```
-
 ## Modules
 
 | Jar | Packages | Role |
 |---|---|---|
+| `smeasy-boot` | `org.smeasy.boot.*` | Bootloader for standalone conatiner (cloned from AREasy) |
 | `smeasy-core` | `org.smeasy.core.*` | API, SPI, HTTP transport, authentication, JSON |
 | `smeasy-snow` | `org.smeasy.snow[.impl]` | ServiceNow adapter, connector type `snow` |
 | `smeasy-helix` | `org.smeasy.helix[.impl]` | BMC Helix / AR System over the AR REST API, type `helix` |
@@ -185,6 +169,9 @@ Two ways to create an item: `connector.newItem(type)` (validates the type, pre-p
   maximum per connector), plus `withTotal()`, `withDisplayValues()`, `withAttachments()` and `withKeys()`.
 - **`Criteria`:** `eq`, `neq`, `in`, `like`, `startsWith`, `gt`, `ge`, `lt`, `le`, `between`, `isEmpty`,
   `isNotEmpty`, `and`, `or`, `not`. Each adapter translates them into its native query language.
+- **`Criteria.parse(text)`:** the same criteria written as text, in a pseudo-SQL close to an AR qualification, so one
+  expression works on every platform:
+  `'active' = true AND ('priority' = 1 OR 'priority' = 2) AND '$createdOn' > "2026-01-01 00:00:00"`.
 - **`SysAttr`:** reserved names for the system fields in criteria and sorts: `$id`, `$createdOn`, `$createdBy`,
   `$modifiedOn`, `$modifiedBy`.
 - **Sorting** always ends with the id as tie-breaker, so paging is stable.
@@ -287,7 +274,7 @@ connector APIs, databases), `export`, `attachment`, `run` (job files), `flow` (s
 
 The same actions run in three ways:
 - from the Karaf console (`smeasy:<action>`);
-- from the command line (`bin/smeasy`, `java -jar smeasy-cli.jar`, `bin/smeasy.run` on Linux / macOS, `bin/smeasy.exe` on
+- from the command line (`bin/smeasy`, `bin/smeasy.run` on Linux / macOS, `bin/smeasy.exe` on
   Windows);
 - from Java (`new Shell().run(...)`).
 

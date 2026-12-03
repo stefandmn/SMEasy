@@ -8,5 +8,5 @@ Delivered drivers (unmodified, each under its own license, see THIRD-PARTY.txt):
 
 Other databases: put their driver jar here, e.g. IBM DB2 (jcc-*.jar, IBM DataStage staging on DB2; not delivered,
 IBM license: download it from IBM). Remove the drivers you do not need.
-They are found by every launcher (bin/smeasy, bin/smeasy.run, bin/smeasy.exe, smeasy-cli.jar). Another folder can be
+They are loaded by every launcher (bin/smeasy, bin/smeasy.run, bin/smeasy.exe). Another folder can be
 given with the key driver.path of the source file. Template: conf/templates/smeasy-jdbc.properties.

@@ -13,6 +13,8 @@ package org.smeasy.remedy.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.bmc.arsys.api.Constants;
 import com.bmc.arsys.api.SortInfo;
 import org.smeasy.core.api.exception.NotSupportedException;
@@ -45,6 +47,8 @@ import java.util.List;
  */
 public final class RemedyQualification
 {
+	private static final Logger log = LoggerFactory.getLogger(RemedyQualification.class);
+
 	private RemedyQualification()
 	{
         //nothing to be done here
@@ -59,7 +63,9 @@ public final class RemedyQualification
 	 */
 	public static String criteria(Criteria criteria)
 	{
-		return criteria != null ? condition(criteria) : null;
+		String qualification = criteria != null ? condition(criteria) : null;
+		log.debug("Criteria {} -> {}", criteria != null ? criteria : "(all)", qualification != null ? qualification : "(all)");
+		return qualification;
 	}
 
 	/**
@@ -83,6 +89,12 @@ public final class RemedyQualification
 		}
 		if (!hasId) result.add(new SortInfo(RemedyFormLoader.REQUEST_ID, Constants.AR_SORT_ASCENDING));
 
+		if (log.isTraceEnabled())
+		{
+			List<String> text = new ArrayList<>();
+			for (SortInfo sort : result) text.add(sort.getFieldID() + (sort.getSortOrder() == Constants.AR_SORT_DESCENDING ? " desc" : " asc"));
+			log.trace("Sorts {} -> field ids {}", sorts, text);
+		}
 		return result;
 	}
 
@@ -132,6 +144,13 @@ public final class RemedyQualification
 	}
 
 	private static String condition(Criteria criteria)
+	{
+		String condition = conditionOf(criteria);
+		if (!criteria.isGroup()) log.trace("Condition {} -> {}", criteria, condition);
+		return condition;
+	}
+
+	private static String conditionOf(Criteria criteria)
 	{
 		Criteria.Operator operator = criteria.getOperator();
 		switch (operator)

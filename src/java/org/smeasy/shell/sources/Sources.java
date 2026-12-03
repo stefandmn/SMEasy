@@ -13,6 +13,7 @@ package org.smeasy.shell.sources;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.http.HttpConnector;
@@ -57,6 +58,8 @@ import java.util.ServiceLoader;
  */
 public final class Sources
 {
+	private static final Logger log = LoggerFactory.getLogger(Sources.class);
+
 	private static final Map<String, SourceFormat> FORMATS = new LinkedHashMap<>();
 	private static final Duration URL_TIMEOUT = Duration.ofSeconds(60);
 
@@ -73,7 +76,7 @@ public final class Sources
 		}
 		catch (ServiceConfigurationError e)
 		{
-			LoggerFactory.getLogger(Sources.class).warn("Source format provider ignored: {}", e.getMessage());
+			log.warn("Source format provider ignored: {}", e.getMessage());
 		}
 	}
 
@@ -331,6 +334,7 @@ public final class Sources
 	public static SourceReader reader(Source source, SourceOptions options) throws IOException
 	{
 		String type = type(source, options.type());
+		log.debug("Source {}: read as {}", source.name(), type);
 		return format(type).reader(source, type, options);
 	}
 
@@ -347,6 +351,7 @@ public final class Sources
 	public static SourceWriter writer(Path file, List<String> header, SourceOptions options) throws IOException
 	{
 		String type = type(file, options.type());
+		log.debug("File {}: written as {}", file, type);
 		return format(type).writer(file, type, header, options);
 	}
 }

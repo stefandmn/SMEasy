@@ -61,7 +61,7 @@ import java.util.Map;
  */
 public final class FlowAction implements ShellAction
 {
-	private static final Logger LOG = LoggerFactory.getLogger(FlowAction.class);
+	private static final Logger log = LoggerFactory.getLogger(FlowAction.class);
 
 	@Override
 	public String name()
@@ -169,7 +169,7 @@ public final class FlowAction implements ShellAction
 					}
 
 					context.out().println("Step " + step + " failed: " + e.getMessage());
-					LOG.debug("Step {} failed", step, e);
+					log.debug("Step {} failed", step, e);
 				}
 			}
 

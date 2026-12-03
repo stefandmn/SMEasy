@@ -13,6 +13,8 @@ package org.smeasy.remedy.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.bmc.arsys.api.ARException;
 import com.bmc.arsys.api.ARServerUser;
 import com.bmc.arsys.api.Constants;
@@ -218,6 +220,8 @@ public interface RemedySession
 	 */
 	final class Server implements RemedySession
 	{
+		private static final Logger log = LoggerFactory.getLogger(Server.class);
+
 		private final ARServerUser user;
 		private boolean loggedIn;
 
@@ -235,6 +239,7 @@ public interface RemedySession
 		{
 			if (!loggedIn)
 			{
+				log.debug("AR login to {}:{} as {}", user.getServer(), user.getPort(), user.getUser());
 				user.login();
 				loggedIn = true;
 			}
@@ -309,7 +314,9 @@ public interface RemedySession
 		public synchronized List<StructItemInfo> packingList(String name) throws ARException
 		{
 			login();
-			return items(user.getContainer(name));
+			List<StructItemInfo> items = items(user.getContainer(name));
+			log.debug("Packing list '{}': {} object(s) to export", name, items.size() - 1);
+			return items;
 		}
 
 		@Override
@@ -348,6 +355,7 @@ public interface RemedySession
 		{
 			if (loggedIn)
 			{
+				log.debug("AR logout from {}", user.getServer());
 				user.logout();
 				loggedIn = false;
 			}

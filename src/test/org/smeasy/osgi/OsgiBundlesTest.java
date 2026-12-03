@@ -214,6 +214,16 @@ class OsgiBundlesTest
 	}
 
 	@Test
+	void fileNamesGiveTheName()
+	{
+		assertEquals("pdi", ConnectorFactory.fileName("file:/opt/karaf/etc/org.smeasy.snow-pdi.cfg"));
+		assertEquals("pdi copy", ConnectorFactory.fileName("file:/opt/karaf/etc/org.smeasy.snow-pdi%20copy.cfg"), "URL decoded");
+		assertEquals("pdi-test", ConnectorFactory.fileName("/opt/karaf/etc/org.smeasy.snow-pdi-test.cfg"));
+		assertNull(ConnectorFactory.fileName("file:/opt/karaf/etc/org.smeasy.snow.pdi.cfg"), "no dash, no name");
+		assertNull(ConnectorFactory.fileName(null));
+	}
+
+	@Test
 	void wrongTypeGivesNoConnector() throws Exception
 	{
 		Hashtable<String, Object> properties = snow("wrong");

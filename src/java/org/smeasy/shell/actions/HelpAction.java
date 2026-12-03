@@ -62,6 +62,7 @@ public final class HelpAction implements ShellAction
 		context.out().println("Connector: always -config <conn>, a name shown by \"list\" (command line: also a file, demo =\n"
 				+ "  conf/demo.properties, or a path); left out, the default connector. Details: help info.");
 		context.out().println("Templates: ${S.attr}, ${T.attr}, ${A}, ${= jexl}. Help of one action: help <action> or <action> -help.");
+		context.out().println("Logs of one command: -loglevel debug (all of SMEasy) or -loglevel snow=debug,core.http=trace (parts).");
 		return ShellResult.NONE;
 	}
 }

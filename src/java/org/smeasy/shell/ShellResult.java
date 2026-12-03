@@ -96,4 +96,40 @@ public record ShellResult(long records, long processed, long errors, Map<String,
 
 		return new ShellResult(records + other.records, processed + other.processed, errors + other.errors, merged);
 	}
+
+	/**
+	 * Describe the result for the logs: the counters and the outputs in short (a list by its size, a map by its keys,
+	 * a long text cut).
+	 *
+	 * @return description
+	 */
+	@Override
+	public String toString()
+	{
+		Map<String, Object> shown = new LinkedHashMap<>();
+		for (Map.Entry<String, Object> output : outputs.entrySet())
+		{
+			Object value = output.getValue();
+			if (value instanceof List) shown.put(output.getKey(), ((List<?>) value).size() + " item(s)");
+			else if (value instanceof Map) shown.put(output.getKey(), "{" + String.join(", ", keys((Map<?, ?>) value)) + "}");
+			else if (value != null && String.valueOf(value).length() > 80) shown.put(output.getKey(), String.valueOf(value).substring(0, 80) + "...");
+			else shown.put(output.getKey(), value);
+		}
+		return "ShellResult[records=" + records + ", processed=" + processed + ", errors=" + errors + (shown.isEmpty() ? "" : ", outputs=" + shown) + "]";
+	}
+
+	private static List<String> keys(Map<?, ?> map)
+	{
+		List<String> keys = new ArrayList<>();
+		for (Object key : map.keySet())
+		{
+			if (keys.size() == 10)
+			{
+				keys.add("...");
+				break;
+			}
+			keys.add(String.valueOf(key));
+		}
+		return keys;
+	}
 }

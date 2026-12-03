@@ -13,6 +13,8 @@ package org.smeasy.shell;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.apache.commons.jexl3.JexlBuilder;
 import org.apache.commons.jexl3.JexlEngine;
 import org.apache.commons.jexl3.JexlException;
@@ -39,6 +41,8 @@ import java.util.Map;
  */
 public final class ShellScripts
 {
+	private static final Logger log = LoggerFactory.getLogger(ShellScripts.class);
+
 	private final JexlEngine engine;
 
 	/**
@@ -66,10 +70,13 @@ public final class ShellScripts
 	{
 		try
 		{
-			return engine.createExpression(expression).evaluate(new MapContext(new HashMap<>(variables)));
+			Object value = engine.createExpression(expression).evaluate(new MapContext(new HashMap<>(variables)));
+			log.trace("Expression {} with {} -> {}", expression, variables.keySet(), value);
+			return value;
 		}
 		catch (JexlException e)
 		{
+			log.debug("Expression {} failed: {}", expression, detail(e));
 			throw new ShellException("Expression '" + expression + "' failed: " + detail(e), e);
 		}
 	}
@@ -86,10 +93,13 @@ public final class ShellScripts
 	{
 		try
 		{
-			return engine.createScript(script).execute(new MapContext(new HashMap<>(variables)));
+			Object value = engine.createScript(script).execute(new MapContext(new HashMap<>(variables)));
+			log.trace("Script {} with {} -> {}", script, variables.keySet(), value);
+			return value;
 		}
 		catch (JexlException e)
 		{
+			log.debug("Script {} failed: {}", script, detail(e));
 			throw new ShellException("Script failed: " + detail(e), e);
 		}
 	}
@@ -127,9 +137,9 @@ public final class ShellScripts
 			Connector target = context.connector(connector);
 			List<CoreItem> found = target.search(ItemQuery.nativeQuery(item, query).limit(1)).items();
 
-            if (found.isEmpty()) return null;
-
-			return ShellContext.view(found.get(0)).get(attribute);
+            Object value = found.isEmpty() ? null : ShellContext.view(found.get(0)).get(attribute);
+			log.trace("smeasy:lookup({}, {}, {}, {}) -> {}", connector, item, query, attribute, value);
+			return value;
 		}
 
 		/**
@@ -142,7 +152,9 @@ public final class ShellScripts
 		 */
 		public long count(String connector, String item, String query)
 		{
-			return context.connector(connector).count(ItemQuery.nativeQuery(item, query));
+			long count = context.connector(connector).count(ItemQuery.nativeQuery(item, query));
+			log.trace("smeasy:count({}, {}, {}) -> {}", connector, item, query, count);
+			return count;
 		}
 	}
 }

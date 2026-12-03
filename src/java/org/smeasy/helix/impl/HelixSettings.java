@@ -41,7 +41,7 @@ public record HelixSettings(Duration jwtTtl, String authString)
 	public static HelixSettings from(ConnectorConfig config)
 	{
 		Map<String, String> extra = config.extra();
-		return new HelixSettings(Duration.ofMinutes(Long.parseLong(extra.getOrDefault("jwt.ttl.minutes", "55"))),
-				extra.get("auth.string"));
+
+		return new HelixSettings(Duration.ofMinutes(Long.parseLong(extra.getOrDefault("jwt.ttl.minutes", "55"))), extra.get("auth.string"));
 	}
 }

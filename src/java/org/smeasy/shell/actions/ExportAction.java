@@ -13,6 +13,8 @@ package org.smeasy.shell.actions;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.model.CoreItem;
 import org.smeasy.core.api.query.ItemQuery;
@@ -40,6 +42,8 @@ import java.util.stream.Stream;
  */
 public final class ExportAction implements ShellAction
 {
+	private static final Logger log = LoggerFactory.getLogger(ExportAction.class);
+
 	@Override
 	public String name()
 	{
@@ -72,8 +76,8 @@ public final class ExportAction implements ShellAction
 		String item = DescribeAction.required(options, context, 0, "item");
 		Connector connector = ActionUtility.connector(options, context);
 		Path file = context.file(context.text(options.required("file")));
-
 		List<String> columns = new ArrayList<>(options.getList("select"));
+
 		if (columns.isEmpty())
 		{
 			for (AttributeDefinition definition : connector.describe(item).attributes())
@@ -81,6 +85,7 @@ public final class ExportAction implements ShellAction
 				if (definition.type() != AttributeType.ATTACHMENT) columns.add(definition.name());
 			}
 		}
+
 		List<String> header = new ArrayList<>();
 		header.add("$id");
 		header.addAll(columns);
@@ -88,9 +93,9 @@ public final class ExportAction implements ShellAction
 		ItemQuery query = ActionUtility.query(item, options, context, ItemQuery.DEFAULT_LIMIT).offset(0).select(columns.toArray(new String[0]));
 		int limit = options.getInt("limit", 0);
 
+		log.debug("export {}: columns {} to {}", item, header, file);
 		long count = 0;
-		try (SourceWriter out = Sources.writer(file, header, new SourceOptions(options.get("type"), false, options.get("separator"), null, null, null, 0, 0));
-             Stream<CoreItem> items = connector.stream(query))
+		try (SourceWriter out = Sources.writer(file, header, new SourceOptions(options.get("type"), false, options.get("separator"), null, null, null, 0, 0)); Stream<CoreItem> items = connector.stream(query))
 		{
 			Iterator<CoreItem> next = items.iterator();
 			while (next.hasNext() && (limit == 0 || count < limit) && !context.interrupted())
@@ -98,8 +103,11 @@ public final class ExportAction implements ShellAction
 				CoreItem found = next.next();
 				List<Object> row = new ArrayList<>();
 				row.add(found.getId());
-				for (String column : columns) row.add(cell(ActionUtility.value(found, column)));
-				out.write(row);
+
+                for (String column : columns) row.add(cell(ActionUtility.value(found, column)));
+
+                out.write(row);
+				log.trace("export {}: row {} {}", item, count + 1, row);
 				count++;
 			}
 		}
@@ -111,13 +119,14 @@ public final class ExportAction implements ShellAction
 		context.out().println(count + " item(s) written to " + file);
 		ShellResult result = new ShellResult(count, count, 0).with("file", file.toString());
 		ActionUtility.summary(context, name(), result, start);
-		return result;
+
+        return result;
 	}
 
 	private static Object cell(Object value)
 	{
-		if (value == null || value instanceof Number || value instanceof Boolean) return value instanceof Double || value instanceof Float
-				? new BigDecimal(value.toString()) : value;
-		return ActionUtility.text(value);
+		if (value == null || value instanceof Number || value instanceof Boolean) return value instanceof Double || value instanceof Float ? new BigDecimal(value.toString()) : value;
+
+        return ActionUtility.text(value);
 	}
 }

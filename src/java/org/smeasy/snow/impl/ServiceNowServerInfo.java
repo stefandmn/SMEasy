@@ -56,7 +56,7 @@ import java.util.Map;
  */
 public final class ServiceNowServerInfo
 {
-	private static final Logger LOG = LoggerFactory.getLogger(ServiceNowServerInfo.class);
+	private static final Logger log = LoggerFactory.getLogger(ServiceNowServerInfo.class);
 
 	private static final List<String> PROPERTIES = Arrays.asList("glide.war", "glide.installation.name", "glide.installation.production",
 			"glide.product.name", "glide.product.description");
@@ -175,7 +175,7 @@ public final class ServiceNowServerInfo
 		catch (IOException | RuntimeException e)
 		{
 			details.put("xmlstats", "not read (" + e.getMessage() + ")");
-			LOG.debug("xmlstats.do not read", e);
+			log.debug("xmlstats.do not read", e);
 		}
 	}
 
@@ -230,7 +230,7 @@ public final class ServiceNowServerInfo
 				}
 			}
 			xml.close();
-			LOG.debug("xmlstats.do: {} of {} values, read in {} ms", found.size(), XMLSTATS.size(), (System.nanoTime() - start) / 1000000);
+			log.debug("xmlstats.do: {} of {} values, read in {} ms", found.size(), XMLSTATS.size(), (System.nanoTime() - start) / 1000000);
 		}
 		catch (XMLStreamException e)
 		{

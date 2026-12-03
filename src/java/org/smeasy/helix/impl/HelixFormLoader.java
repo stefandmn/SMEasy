@@ -13,6 +13,8 @@ package org.smeasy.helix.impl;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.smeasy.core.api.schema.AttributeDefinition.EnumMode;
 import org.smeasy.core.api.schema.AttributeDefinition.EnumOption;
@@ -40,6 +42,8 @@ import java.util.Map;
  */
 public final class HelixFormLoader
 {
+	private static final Logger log = LoggerFactory.getLogger(HelixFormLoader.class);
+
 	/** Core field: entry id. */
 	public static final int REQUEST_ID = 1;
 
@@ -139,7 +143,10 @@ public final class HelixFormLoader
 		JsonNode json = transport.execute(transport.call("GET", "/api/arsys/v1.0/fields/" + HelixEntries.segment(form))
 				.context("describe", form).build()).json();
 
-		return parse(form, json);
+		FormInfo info = parse(form, json);
+		log.debug("[{}] form {}: {} field(s), {} attachment field(s)", transport.config().name(), form, info.type().attributes().size(),
+				info.attachmentFields().size());
+		return info;
 	}
 
 	/**

@@ -31,5 +31,5 @@ done
 HOME_DIR=$(cd "$(dirname "$SELF")/.." && pwd)
 if [ -n "$JAVA_HOME" ]; then JAVA="$JAVA_HOME/bin/java"; else JAVA=java; fi
 
-exec "$JAVA" -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -Dsmeasy.home="$HOME_DIR" $SMEASY_OPTS \
-	-cp "$HOME_DIR/libs/*:$HOME_DIR/libs/optional/*:$HOME_DIR/libs/remedy/*" org.smeasy.shell.SMEasyShell "$@"
+# bin/smeasy-boot.jar loads all the jars of libs/ and its sub-folders, then starts the shell
+exec "$JAVA" -Dsmeasy.home="$HOME_DIR" $SMEASY_OPTS -jar "$HOME_DIR/bin/smeasy-boot.jar" "$@"

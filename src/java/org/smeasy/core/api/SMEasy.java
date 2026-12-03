@@ -17,6 +17,8 @@ import org.smeasy.core.api.config.ConnectorConfig;
 import org.smeasy.core.api.exception.ConnectorConfigException;
 import org.smeasy.core.spi.ConnectorProvider;
 import org.smeasy.core.spi.ConnectorRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -34,6 +36,8 @@ import java.util.Objects;
  */
 public final class SMEasy
 {
+	private static final Logger log = LoggerFactory.getLogger(SMEasy.class);
+
 	private SMEasy()
 	{
         //nothing to do now
@@ -97,6 +101,10 @@ public final class SMEasy
 				.orElseThrow(() -> new ConnectorConfigException("No connector provider available for type '"
 						+ config.type() + "' (available: " + registry.types() + ")"));
 
-		return provider.create(config);
+		log.debug("Creating connector: {}", config);
+		Connector connector = provider.create(config);
+		log.info("Connector '{}' ({}) created for {}", config.name(), config.type(), config.url());
+
+		return connector;
 	}
 }
