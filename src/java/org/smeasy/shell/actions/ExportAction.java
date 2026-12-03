@@ -23,6 +23,7 @@ import org.smeasy.core.api.schema.AttributeType;
 import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellOptions;
+import org.smeasy.shell.ShellProgress;
 import org.smeasy.shell.ShellResult;
 import org.smeasy.shell.sources.SourceOptions;
 import org.smeasy.shell.sources.SourceWriter;
@@ -95,6 +96,7 @@ public final class ExportAction implements ShellAction
 
 		log.debug("export {}: columns {} to {}", item, header, file);
 		long count = 0;
+		ShellProgress progress = ShellProgress.of(options, context, "export " + item, options.getInt("chunk", ItemQuery.DEFAULT_LIMIT));
 		try (SourceWriter out = Sources.writer(file, header, new SourceOptions(options.get("type"), false, options.get("separator"), null, null, null, 0, 0)); Stream<CoreItem> items = connector.stream(query))
 		{
 			Iterator<CoreItem> next = items.iterator();
@@ -109,6 +111,7 @@ public final class ExportAction implements ShellAction
                 out.write(row);
 				log.trace("export {}: row {} {}", item, count + 1, row);
 				count++;
+				if (progress != null) progress.update(new ShellResult(count, count, 0));
 			}
 		}
 		catch (IOException e)

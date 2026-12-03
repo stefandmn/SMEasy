@@ -27,6 +27,7 @@ import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellOptions;
+import org.smeasy.shell.ShellProgress;
 import org.smeasy.shell.ShellResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,7 +74,7 @@ public final class DataAction implements ShellAction
 	/** Options used by this action (not inherited by a nested action). */
 	static final Set<String> OWN = new HashSet<>(Arrays.asList("op", "id", "q", "Q", "where", "D", "source", "match", "select", "limit", "chunk",
 			"keys", "nocopy", "when", "transform", "call", "createifnotexist", "updateifexists", "identifiedonly", "firstmatch", "report",
-			"dataout", "errorsout", "display", "separator", "sleep"));
+			"dataout", "errorsout", "display", "separator", "sleep", "progress"));
 
 	/** Prefix of the <code>-match.cache</code> indexes in {@link ShellContext#shared()} */
 	static final String CACHE = "data.match|";
@@ -168,6 +169,7 @@ public final class DataAction implements ShellAction
 		private final PrintWriter errorsOut;
 		private ItemType targetType;
 		private Map<String, List<CoreItem>> index;
+		private final ShellProgress progress;
 		private ShellResult result = ShellResult.NONE;
 
 		Run(ShellOptions options, ShellContext context)
@@ -190,6 +192,7 @@ public final class DataAction implements ShellAction
 				throw new ShellException("Unknown operation '" + op + "' (create, update, delete, merge, migrate, validate, skip)");
 			}
 
+			this.progress = ShellProgress.of(options, context, "data " + item, options.getInt("chunk", ItemQuery.DEFAULT_LIMIT));
 			this.dataOut = writer(options.get("dataout"));
 			this.errorsOut = writer(options.get("errorsout"));
 		}
@@ -239,6 +242,7 @@ public final class DataAction implements ShellAction
 				}
 
 				safely(records.next());
+				if (progress != null) progress.update(result);
 				if (sleep > 0 && records.hasNext()) pause(sleep);
 			}
 		}
@@ -329,6 +333,7 @@ public final class DataAction implements ShellAction
 				result = result.plus(new ShellResult(0, 1, 0).with("ids", new ArrayList<>(Collections.singletonList(write.getId())))
 						.with("last", ShellContext.view(write)));
 				report(done + " " + item + " " + write.getId());
+				if (progress != null) progress.outcome(done);
 			}
 		}
 
@@ -405,6 +410,7 @@ public final class DataAction implements ShellAction
 
 			result = result.plus(new ShellResult(0, 1, 0));
 			report((on ? "on  " : "off ") + line);
+			if (progress != null) progress.outcome(on ? "on" : "off");
 		}
 
 		private void report(String line)

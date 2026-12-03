@@ -13,10 +13,12 @@ package org.smeasy.shell.actions;
  * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
  */
 
+import org.smeasy.core.api.query.ItemQuery;
 import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellOptions;
+import org.smeasy.shell.ShellProgress;
 import org.smeasy.shell.ShellResult;
 import org.smeasy.shell.sources.JdbcReader;
 import org.smeasy.shell.sources.KafkaReader;
@@ -59,7 +61,7 @@ public final class ImportAction implements ShellAction
 	private static final Logger log = LoggerFactory.getLogger(ImportAction.class);
 
 	private static final Set<String> OWN = new HashSet<>(Arrays.asList("file", "type", "header", "separator", "charset", "sheet", "path", "skip",
-			"limit", "when", "sleep", "call", "batch", "watch"));
+			"limit", "when", "sleep", "call", "batch", "watch", "progress"));
 
 	/** Options of a data source read, used by the import itself */
 	private static final Set<String> OWN_SOURCE = new HashSet<>(Arrays.asList("source", "sql", "table", "where", "state", "state.column", "state.start",
@@ -211,6 +213,7 @@ public final class ImportAction implements ShellAction
 		String location = database ? options.get("source") : options.get("file");
 
 		ShellResult result = ShellResult.NONE;
+		ShellProgress progress = ShellProgress.of(options, context, "import " + location, options.getInt("chunk", ItemQuery.DEFAULT_LIMIT));
 		try (SourceReader rows = database ? database(options, context) : Sources.reader(Sources.resolve(context.text(options.required("file")), context), SourceOptions.from(options)))
 		{
 			log.debug("import: reading {}", location);
@@ -236,6 +239,7 @@ public final class ImportAction implements ShellAction
 					log.debug("Error on row {}", index, e);
 				}
 
+				if (progress != null) progress.update(result);
 				if (context.interrupted())
 				{
 					interrupted = true;
@@ -276,7 +280,17 @@ public final class ImportAction implements ShellAction
 	{
 		Map<String, String> definition = context.source(context.text(options.get("source")));
 		String type = definition.get("type");
-		if (KafkaReader.TYPE.equals(type)) return KafkaReader.open(definition, context.text(options.get("topic")), options.getInt("limit", 0));
+		if (KafkaReader.TYPE.equals(type))
+		{
+			try
+			{
+				return KafkaReader.open(definition, context.text(options.get("topic")), options.getInt("limit", 0));
+			}
+			catch (NoClassDefFoundError e)
+			{
+				throw new ShellException("Kafka sources need the Kafka client (libs/optional/kafka-clients-*.jar), not in this installation", e);
+			}
+		}
 		if (!JdbcReader.TYPE.equals(type))
 		{
 			throw new ShellException("Source " + definition.get("name") + " has type '" + type + "'; known: " + JdbcReader.TYPE + ", " + KafkaReader.TYPE);

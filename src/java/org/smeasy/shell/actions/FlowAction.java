@@ -17,6 +17,7 @@ import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellOptions;
+import org.smeasy.shell.ShellProgress;
 import org.smeasy.shell.ShellResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -119,6 +120,8 @@ public final class FlowAction implements ShellAction
 		Map<String, Object> results = new LinkedHashMap<>();
 		List<List<String>> summary = new ArrayList<>();
 		ShellResult total = ShellResult.NONE;
+		ShellProgress progress = ShellProgress.of(options, context, "flow", 1);
+		int index = 0;
 
 		for (String step : steps)
 		{
@@ -175,6 +178,12 @@ public final class FlowAction implements ShellAction
 
 			results.put(step, outcome);
 			scope = scope.with(step, outcome);
+			index++;
+			if (progress != null)
+			{
+				progress.step("step " + index + "/" + steps.size() + " '" + step + "' " + outcome.get("status")
+						+ (outcome.containsKey("records") ? " (" + outcome.get("records") + " read, " + outcome.get("processed") + " processed, " + outcome.get("errors") + " error(s))" : ""));
+			}
 		}
 
 		print(context, summary, start);
@@ -192,6 +201,16 @@ public final class FlowAction implements ShellAction
 			String name = key.substring(prefix.length());
 			if (name.equals("action") || name.equals("when") || name.equals("onerror") || name.startsWith("set.")) continue;
 			own.set(name, options.get(key));
+		}
+
+		// -progress of the flow: the steps report their progress too, unless a step says otherwise
+		if (options.flag(ShellProgress.OPTION) && !own.has(ShellProgress.OPTION))
+		{
+			own.set(ShellProgress.OPTION, "true");
+			if (options.has(ShellProgress.OPTION + ".every") && !own.has(ShellProgress.OPTION + ".every"))
+			{
+				own.set(ShellProgress.OPTION + ".every", options.get(ShellProgress.OPTION + ".every"));
+			}
 		}
 		return own;
 	}

@@ -86,6 +86,19 @@ class ShellActionUtilityTest
 	}
 
 	@Test
+	void progressReport()
+	{
+		String out = run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "group=NULL", "-D", "group=g1", "-progress", "-progress.every", "2");
+		assertTrue(out.contains("data incident: 2 read, 2 processed (2 updated), 0 error(s)"), out);
+		assertTrue(out.contains("data incident: 4 read, 4 processed (4 updated), 0 error(s)"), out);
+		assertFalse(out.contains("data incident: 5 read"), "every 2 records only: " + out);
+		assertTrue(out.contains("/min"), out);
+
+		assertFalse(run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "group=g1", "-D", "group=g2").contains("processed ("),
+				"no report without -progress");
+	}
+
+	@Test
 	void createUpdateDelete()
 	{
 		run("data", "-config", "src", "-item", "incident", "-op", "create", "-D", "short_description=new one", "-D", "state=1");

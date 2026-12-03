@@ -31,6 +31,18 @@ Flags (`-details`, `-total`, `-header`, `-force`, ...) take no value. `-D attr=v
 `-call.D parent=${S.$id}`). `help`, `help <action>` and `<action> -help` print the syntax and examples of every
 option.
 
+**Progress of a long command:** `-progress` prints a line every `-chunk` records (100 by default), as the loop
+indicator of [AREasy](https://github.com/stefandmn/AREasy): records read and processed, the outcomes, the errors,
+the time and the rate. It works with `data`, `import`, `export` and `flow` (a line per step, and the steps report
+their own progress); `-progress.every <n>` sets another interval. The lines also go to the log (INFO), so there is no
+need of the debug level for a long migration.
+
+```
+smeasy data -config ar-dst -source ar-src -item "HPD:Help Desk" -match InstanceId -op merge -chunk 200 -progress
+data HPD:Help Desk: 200 read, 199 processed (120 created, 79 updated), 1 error(s), 1m05s, 184/min
+data HPD:Help Desk: 400 read, 398 processed (241 created, 157 updated), 2 error(s), 2m11s, 183/min
+```
+
 **Log levels of one command:** `-loglevel` changes the logs for this command only, over `conf/logging.properties`
 (command line) or the Karaf logging. A level for all of SMEasy, or parts and levels (a part is a package under
 `org.smeasy`, as in `logging.properties`):

@@ -1,5 +1,7 @@
 1.3.0
 =====
+13. -progress: periodic report every -chunk records (read, processed, created / updated, errors, time, rate) for
+    data, import, export and flow (as in AREasy); -progress.every <n> for another interval
 11. Shell version (also smeasy -version): version and build time of SMEasy, Java, system, home,
     Karaf, connectors
 10. ServiceNow connector: the fields of -Q / -where are checked against the table before
