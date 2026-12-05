@@ -14,7 +14,7 @@ with an OSGi model, but also keeping also the standalone and compact runtime for
 and simple integrations, to be able to run/initiate easy and in a simple manner tasks thats 
 needs to be reflected to the operational data layer (only) in target service management system.
 
-Version: 1.3.1 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
+Version: 1.3.2 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
 ## Modules
 
