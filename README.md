@@ -7,10 +7,12 @@ designed to run over Apache Karaf (OSGi). In addition, the project exposes a she
 which is able to run data commands on any connector, from the Karaf console or from the command line 
 using the standalone distribution.
 
+
 > **Plenty of ready-to-use samples** for ServiceNow, Helix and Remedy: checks, exports, 
 > imports, bulk updates, daily flows and migrations, on the same platform or between 
 > platforms (incidents, people, CMDB).
 > See [`doc/SAMPLES.md`](doc/SAMPLES.md) and `conf/jobs/samples/` of the OOTB distribution.
+
 
 **SMEasy** grew out of **[AREasy](https://github.com/stefandmn/AREasy)** - a runtime and API for 
 BMC Remedy AR System, and extends its ideas to the cloud Service Management platforms 
