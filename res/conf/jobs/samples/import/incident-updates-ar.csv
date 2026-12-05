@@ -1,0 +1,4 @@
+Number,Group,Urgency
+INC000000000101,Service Desk,2-High
+INC000000000102,Backoffice Support,1-Critical
+INC000000000103,Frontoffice Support,3-Medium

@@ -14,7 +14,9 @@ package org.smeasy.snow.impl;
  */
 
 import org.smeasy.core.api.exception.ConversionException;
+import org.smeasy.core.api.model.Attribute;
 import org.smeasy.core.api.model.Currency;
+import org.smeasy.core.api.schema.AttributeType;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -44,6 +46,32 @@ public final class ServiceNowValues
 	private ServiceNowValues()
 	{
         //nothing hto be done here
+	}
+
+	/**
+	 * Encode the value of an attribute to the raw format: as {@link #encode(Object)}, and a text in ISO 8601 with a
+	 * zone (<code>2026-11-02T03:04:05Z</code>, <code>...+02:00</code>, e.g. a date of another platform written by a
+	 * template) for a date-time attribute is turned into <code>yyyy-MM-dd HH:mm:ss</code> UTC, which ServiceNow
+	 * expects (it would keep the date only).
+	 *
+	 * @param attribute attribute
+	 * @return raw value
+	 */
+	public static String encode(Attribute attribute)
+	{
+		Object value = attribute.getValue();
+		if (value instanceof String && attribute.getType() == AttributeType.DATETIME && ((String) value).indexOf('T') == 10)
+		{
+			try
+			{
+				return DATE_TIME.format(java.time.OffsetDateTime.parse((String) value).toInstant());
+			}
+			catch (DateTimeParseException e)
+			{
+				// not an ISO date-time with a zone: sent as it is
+			}
+		}
+		return encode(value);
 	}
 
 	/**

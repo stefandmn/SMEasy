@@ -497,7 +497,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		ObjectNode body = Json.mapper().createObjectNode();
 		for (Attribute attribute : values)
 		{
-			body.put(ServiceNowQueryTranslator.field(attribute.getName()), ServiceNowValues.encode(attribute.getValue()));
+			body.put(ServiceNowQueryTranslator.field(attribute.getName()), ServiceNowValues.encode(attribute));
 		}
 
 		return call.body(HttpBody.ofJsonValue(body)).query("sysparm_display_value", "false").query("sysparm_exclude_reference_link", true);

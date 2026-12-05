@@ -251,15 +251,16 @@ public final class ActionUtility
 			keys.add(key.substring("lookup.".length(), dot));
 		}
 
+		Set<String> each = new LinkedHashSet<>();
+		List<String> ordered = order(options, keys, each);
+
 		ShellContext scope = context;
-		for (String key : keys)
+		for (String key : ordered)
 		{
 			String prefix = "lookup." + key + ".";
 			String q = options.get(prefix + "q");
-			if (q == null || !options.has(prefix + "item")) throw new ShellException("Lookup '" + key + "' needs -" + prefix + "item and -" + prefix + "q");
-			if (RESERVED.contains(key)) throw new ShellException("Lookup name '" + key + "' is reserved (S, T, F, R, cache)");
 			String when = options.get(prefix + "when");
-			if ((q.contains("S.") || when != null && when.contains("S.")) != perRecord) continue;
+			if (each.contains(key) != perRecord) continue;
 
 			// a condition on the values (e.g. the login is given): else no search, the lookup values are empty
 			if (when != null && !scope.test(when))
@@ -296,6 +297,61 @@ public final class ActionUtility
 		}
 
 		return scope;
+	}
+
+	/**
+	 * Order the lookups so that a lookup using the values of another one (<code>${grp.name}</code> in its query,
+	 * <code>grp.name</code> in its condition) comes after it, e.g. the name of a group read on the source, then its id
+	 * on the target. A lookup is done for every record when it uses the record (<code>S.</code>) or a lookup done for
+	 * every record.
+	 *
+	 * @param options options
+	 * @param keys    lookup names, in the order given
+	 * @param each    filled with the lookups done for every record
+	 * @return lookup names in the order to run them
+	 */
+	private static List<String> order(ShellOptions options, Set<String> keys, Set<String> each)
+	{
+		Map<String, Set<String>> needs = new java.util.LinkedHashMap<>();
+		for (String key : keys)
+		{
+			String prefix = "lookup." + key + ".";
+			if (RESERVED.contains(key)) throw new ShellException("Lookup name '" + key + "' is reserved (S, T, F, R, cache)");
+			if (options.get(prefix + "q") == null || !options.has(prefix + "item")) throw new ShellException("Lookup '" + key + "' needs -" + prefix + "item and -" + prefix + "q");
+
+			String text = options.get(prefix + "q") + " " + options.get(prefix + "when", "") + " " + options.get(prefix + "item") + " " + options.get(prefix + "config", "");
+			if (text.contains("S.") || text.contains("S[")) each.add(key);
+
+			Set<String> used = new LinkedHashSet<>();
+			for (String other : keys)
+			{
+				if (!other.equals(key) && java.util.regex.Pattern.compile("(^|[^A-Za-z0-9_$])" + java.util.regex.Pattern.quote(other) + "[.\\[]").matcher(text).find()) used.add(other);
+			}
+			needs.put(key, used);
+		}
+
+		List<String> ordered = new ArrayList<>();
+		while (ordered.size() < keys.size())
+		{
+			boolean added = false;
+			for (Map.Entry<String, Set<String>> lookup : needs.entrySet())
+			{
+				if (ordered.contains(lookup.getKey()) || !ordered.containsAll(lookup.getValue())) continue;
+				for (String used : lookup.getValue())
+				{
+					if (each.contains(used)) each.add(lookup.getKey());
+				}
+				ordered.add(lookup.getKey());
+				added = true;
+			}
+			if (!added)
+			{
+				List<String> left = new ArrayList<>(keys);
+				left.removeAll(ordered);
+				throw new ShellException("Lookups using each other: " + String.join(", ", left));
+			}
+		}
+		return ordered;
 	}
 
 	/**
@@ -452,5 +508,81 @@ public final class ActionUtility
 		context.out().println(action + ": " + result.records() + " record(s) read, " +
                 result.processed() + " processed, " + result.errors()
 				+ " error(s), " + String.format("%d.%03ds", millis / 1000, millis % 1000));
+	}
+
+	/**
+	 * Get a console writing to another one with a prefix at the start of every line (<code>[job]</code>,
+	 * <code>[step]</code>); closing it writes an unfinished line, the target stays open.
+	 *
+	 * @param target console written to
+	 * @param prefix prefix of every line
+	 * @return console
+	 */
+	static java.io.PrintStream prefixed(java.io.PrintStream target, String prefix)
+	{
+		return new java.io.PrintStream(new PrefixOut(target, prefix), true, java.nio.charset.StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * Console of a job or a flow step: every line (but an empty one) starts with a prefix, and is written in one piece, so that the
+	 * lines of jobs running at the same time do not mix.
+	 */
+	private static final class PrefixOut extends java.io.OutputStream
+	{
+		private final java.io.PrintStream target;
+		private final String prefix;
+		private final java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream();
+
+		PrefixOut(java.io.PrintStream target, String prefix)
+		{
+			this.target = target;
+			this.prefix = prefix;
+		}
+
+		@Override
+		public synchronized void write(int b)
+		{
+			line.write(b);
+			if (b == '\n') emit();
+		}
+
+		@Override
+		public synchronized void write(byte[] bytes, int offset, int length)
+		{
+			for (int i = offset; i < offset + length; i++) write(bytes[i]);
+		}
+
+		@Override
+		public synchronized void close()
+		{
+			if (line.size() > 0) emit();
+		}
+
+		private void emit()
+		{
+			String text = new String(line.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+			line.reset();
+			synchronized (target)
+			{
+				target.print(text.trim().isEmpty() ? text : prefix + text);
+				target.flush();
+			}
+		}
+	}
+
+	/**
+	 * Get the end of a line of a job or a step that is done: its counters and time (<code>: 3 read, 3 processed,
+	 * 0 error(s), 1s</code>), only the time for an action without records (info, list, version, ...).
+	 *
+	 * @param result result of the action
+	 * @param start  start time (milliseconds)
+	 * @return text
+	 */
+	static String counters(ShellResult result, long start)
+	{
+		long seconds = (System.currentTimeMillis() - start) / 1000;
+		if (result.records() == 0 && result.processed() == 0 && result.errors() == 0) return ", " + seconds + "s";
+
+		return ": " + result.records() + " read, " + result.processed() + " processed, " + result.errors() + " error(s), " + seconds + "s";
 	}
 }

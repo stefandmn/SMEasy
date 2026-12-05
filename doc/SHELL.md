@@ -491,6 +491,7 @@ uses `S.`; a lookup may use the lookups defined before it.
 | `-lookup.<key>.cache` | the same query is searched once per command (many rows with the same values) |
 | `-lookup.cache.size <n>` | results kept by `.cache`, shared by all the lookups of the command; when full, the least recently used one is dropped (default 1000) |
 | `-lookup.<key>.required` | error when nothing is found (default: the values are empty) |
+| (order) | a lookup may use the values of another one (`-lookup.tgt.q "name=${src.name}"`, `.when "src.name != null"`): it runs after it, for every record when the other one does; e.g. the name of a group read on the source, then the group of that name on the target |
 | `-lookup.<key>.when <jexl>` | condition; when false there is no search and the values are empty, e.g. `S['Login_ID'] != null` |
 
 The fields of the record are read by name or by field id: `${pct.$id}`, `${pct.179}`, `${pct.Product Name}`, in
@@ -624,7 +625,8 @@ Jobs live in the **job folder**, next to the connectors, and are called by name,
   Karaf: in `etc/system.properties`), e.g. `smeasy.jobs = /opt/smeasy/conf/jobs` in Karaf runs the jobs of the
   distribution. The same file works in both, because connectors and sources have the same names.
 - The distribution comes with `conf/jobs/check.properties`, a job that only reads (the known connectors and the
-  server information): `smeasy run check -config pdi`.
+  server information): `smeasy run check -config pdi`, and with sample jobs for every connector type in
+  `conf/jobs/samples/` (check, export, import, bulk update, flow, migration), described in [SAMPLES.md](SAMPLES.md).
 
 ```sh
 smeasy run                                    # the jobs of conf/jobs, with their action and description
@@ -692,6 +694,10 @@ its action and options with the step name as prefix:
 - **`<step>.set.<var>`:** a template evaluated before the step into a variable.
 
 Options without a dot, including those given to `run`, are variables of all steps.
+
+Every line of a step starts with `[step]`, between a line of start (`Step 2/3 prb: search`) and a line of end
+(`Step prb done: 3 read, 0 processed, 0 error(s), 1s`); a skipped step says so. In a job, the job comes first:
+`[fl] [prb] ...`. The table of the steps closes the flow.
 
 After a step, the variable `<step>` holds:
 - `status` (`done`, `skipped`, `failed`) and `error`;

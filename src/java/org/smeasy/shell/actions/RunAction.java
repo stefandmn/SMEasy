@@ -181,8 +181,7 @@ public final class RunAction implements ShellAction
 	{
 		Thread thread = Thread.currentThread();
 		String name = thread.getName();
-		PrefixOut out = new PrefixOut(context.out(), "[" + job.label() + "] ");
-		PrintStream console = new PrintStream(out, true, StandardCharsets.UTF_8);
+		PrintStream console = ActionUtility.prefixed(context.out(), "[" + job.label() + "] ");
 		long start = System.currentTimeMillis();
 		try
 		{
@@ -192,16 +191,14 @@ public final class RunAction implements ShellAction
 
 			ShellResult result = context.shell().run(context.withOut(console), job.action(), job.options());
 
-			String end = "Job " + job.label() + " done: " + result.records() + " read, " + result.processed() + " processed, " + result.errors()
-					+ " error(s), " + (System.currentTimeMillis() - start) / 1000 + "s";
+			String end = "Job " + job.label() + " done" + ActionUtility.counters(result, start);
 			console.println(end);
 			log.info(end);
 			return result;
 		}
 		finally
 		{
-			console.flush();
-			out.close();
+			console.close();
 			thread.setName(name);
 		}
 	}
@@ -250,53 +247,6 @@ public final class RunAction implements ShellAction
 
 		if (!failed.isEmpty()) throw new ShellException(failed.size() + " job(s) failed: " + String.join(", ", failed));
 		return result;
-	}
-
-	/**
-	 * Console of a job: every line starts with a prefix, and is written in one piece, so that the lines of jobs
-	 * running at the same time do not mix.
-	 */
-	private static final class PrefixOut extends java.io.OutputStream
-	{
-		private final PrintStream target;
-		private final String prefix;
-		private final java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream();
-
-		PrefixOut(PrintStream target, String prefix)
-		{
-			this.target = target;
-			this.prefix = prefix;
-		}
-
-		@Override
-		public synchronized void write(int b)
-		{
-			line.write(b);
-			if (b == '\n') emit();
-		}
-
-		@Override
-		public synchronized void write(byte[] bytes, int offset, int length)
-		{
-			for (int i = offset; i < offset + length; i++) write(bytes[i]);
-		}
-
-		@Override
-		public synchronized void close()
-		{
-			if (line.size() > 0) emit();
-		}
-
-		private void emit()
-		{
-			String text = new String(line.toByteArray(), StandardCharsets.UTF_8);
-			line.reset();
-			synchronized (target)
-			{
-				target.print(prefix + text);
-				target.flush();
-			}
-		}
 	}
 
 	/**

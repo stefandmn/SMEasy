@@ -1,9 +1,26 @@
+1.3.3
+=====
+02. Job samples hitting most of the technical area (from simple jobs to complex migration
+    flows) collected and anonymized from different projects and exposed in the OOTB
+    distribution as job/samples
+01. Fix for a text in ISO 8601 (2026-11-02T03:04:05Z) written to a date-time field keeps
+    its time (it kept the date only).
+
 1.3.2
 =====
-05. run -parallel [-parallel.max n]: the jobs of a file at the same time (also parallel = true in the file);
-    every line of a job prefixed with [file:job], the job as thread name in the log, a line of counters at the end
-    of each job; Remedy connector: sessions = n, AR sessions for concurrent calls (default 1)
-04. -lookup.<key>.when <jexl>: no search when the condition is false (e.g. an empty login), empty values
+09. Sample jobs for every connector type in conf/jobs/samples (check, export, import, bulk,
+    flow, migration) and doc/SAMPLES.md (docs/SAMPLES.pdf): the same work as job files and
+    as command lines.
+08. Fix data -dataout / -errorsout and export -file, the folder of the file is created when missing
+07. A lookup may use the values of another one (${src.name} in .q, src.name in .when):
+    run after it; e.g. the name read on the source, then the record of that name on
+    the target (ServiceNow references);
+05. Implement job action parallelization using run -parallel [-parallel.max n]: the jobs
+    of a file running at the same time (parallel = true in the file); every line of a job
+    prefixed with [file:job], the job as thread name in the log, a line of counters at the
+    end of each job; Remedy connector: sessions = n, AR sessions for concurrent calls (default 1)
+04. Implement lockup execution using -lookup.<key>.when <jexl> based on the output of the
+    when condition; no search when the condition is false (e.g. an empty login), empty values
 03. Several jobs in one job file: jobs = a, b, ...; shared keys without prefix,
     <job>.<key> for one job; run file (all, in order), run file:a,b or file:*-2021
     (patterns); the list shows file:job

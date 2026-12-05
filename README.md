@@ -133,7 +133,7 @@ Build process is driven by Apache Ant, from the project root, see below the main
 ant 0.Clean 6.0.Dist     # jars, command line, docs, distribution in .out/dist/smeasy + .out/smeasy-<version>.zip
 ant 3.0.Bin              # jars only (one target per jar: 2.1.Core-JAR ... 2.6.Shell-JAR)
 ant 3.1.Bin-Boot         # bin/smeasy-boot.jar (bootstrap), bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
-ant 5.0.Docs             # javadoc (5.1.Docs-Javadoc) and docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf (5.2.Docs-Man)
+ant 5.0.Docs             # javadoc (5.1.Docs-Javadoc) and docs/INSTALL.pdf, SHELL.pdf, SAMPLES.pdf, SOLUTION.pdf (5.2.Docs-Man)
 ant 7.0.Deploy           # local deployment in deployment.path (build.properties): the jars (built), plus the CLI binaries
                          # and the docs when built before (e.g. ant 3.1.Bin-Boot 5.0.Docs 7.0.Deploy)
 ```
@@ -165,6 +165,7 @@ Just to have smooth build, there is an optional file `build.properties`
 - [`doc/SOLUTION.md`](doc/SOLUTION.md): architecture and design, the API, the adapters, OSGi / Karaf
 - [`doc/INSTALL.md`](doc/INSTALL.md): installation, command line, deployment in Apache Karaf
 - [`doc/SHELL.md`](doc/SHELL.md): shell commands, job files and flows
+- [`doc/SAMPLES.md`](doc/SAMPLES.md): sample jobs and command lines for every connector type (`conf/jobs/samples`)
 
 The distribution also has them as PDF in `docs/`.
 - [`changelog.txt`](changelog.txt)

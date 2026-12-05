@@ -79,7 +79,7 @@ public final class ServiceNowConditionalUpdate implements ConditionalUpdateStrat
 		Map<String, String> written = new LinkedHashMap<>();
 		for (Attribute attribute : item.getModifiedAttributes())
 		{
-			written.put(attribute.getName(), ServiceNowValues.encode(attribute.getValue()));
+			written.put(attribute.getName(), ServiceNowValues.encode(attribute));
 		}
 
 		connector.update(item);

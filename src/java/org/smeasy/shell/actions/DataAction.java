@@ -230,12 +230,16 @@ public final class DataAction implements ShellAction
 			if (file == null) return null;
 			try
 			{
+				// the folder is created when missing (e.g. logs/ of a job file)
+				java.nio.file.Path path = context.file(file);
+				if (path.getParent() != null) Files.createDirectories(path.getParent());
+
 				// a nested data (one run per row of an import or per record of a cursor) adds to the file of its parent run
 				if (context.isNested())
 				{
-					return new PrintWriter(Files.newBufferedWriter(context.file(file), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND));
+					return new PrintWriter(Files.newBufferedWriter(path, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND));
 				}
-				return new PrintWriter(Files.newBufferedWriter(context.file(file), StandardCharsets.UTF_8));
+				return new PrintWriter(Files.newBufferedWriter(path, StandardCharsets.UTF_8));
 			}
 			catch (IOException e)
 			{

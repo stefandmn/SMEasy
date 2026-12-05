@@ -235,6 +235,23 @@ class ShellActionUtilityTest
 			assertEquals(value, org.smeasy.shell.actions.ActionUtility.lookups(options, small, false).text("${ref.correlation_id}"));
 		}
 		assertEquals(4, dst.searches - before, "C-1, C-2, C-3 searched, C-1 kept (recently used), C-2 dropped by C-3 and searched again");
+
+		// a lookup using another one, given before it: the name read first, then the record of that name
+		ShellOptions chain = new ShellOptions();
+		chain.set("lookup.tgt.config", "dst");
+		chain.set("lookup.tgt.item", "incident");
+		chain.set("lookup.tgt.q", "correlation_id=${src.correlation_id}");
+		chain.set("lookup.tgt.when", "src.correlation_id != null");
+		chain.set("lookup.src.config", "dst");
+		chain.set("lookup.src.item", "incident");
+		chain.set("lookup.src.q", "number=${S.number}");
+		ShellContext row = context.withRecord("S", dst.search(org.smeasy.core.api.query.ItemQuery.nativeQuery("incident", "number=INC3")).items().get(0));
+		assertEquals("INC3", org.smeasy.shell.actions.ActionUtility.lookups(chain, row, true).text("${tgt.number}"), "src, then tgt; both for every record");
+		String once = org.smeasy.shell.actions.ActionUtility.lookups(chain, row, false).text("${tgt.number}");
+		assertTrue(once == null || once.isEmpty(), "nothing done once per command: " + once);
+
+		chain.set("lookup.src.q", "number=${tgt.number}");
+		assertThrows(ShellException.class, () -> org.smeasy.shell.actions.ActionUtility.lookups(chain, row, true), "using each other");
 	}
 
 	@Test
@@ -458,6 +475,8 @@ class ShellActionUtilityTest
 		assertEquals(ana, tasks.get(0).get("parent"), "id of the first search result");
 		assertTrue(out.matches("(?s).*again\\s*\\|\\s*data\\s*\\|\\s*skipped.*"), out);
 		assertTrue(out.matches("(?s).*broken\\s*\\|\\s*data\\s*\\|\\s*failed.*"), out);
+		assertTrue(out.contains("[broken] Step broken failed: ") && out.contains("[again] Step ") && out.contains(" skipped (when is false)")
+				&& out.contains("[report] Step report done: "), "the lines of every step start with [step]: " + out);
 		assertTrue(out.matches("(?s).*report\\s*\\|\\s*count\\s*\\|\\s*done\\s*\\|\\s*1.*"), out);
 		assertTrue(out.contains("flow: 5 step(s)"), out);
 

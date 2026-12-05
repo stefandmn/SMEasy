@@ -127,7 +127,8 @@ public final class FlowAction implements ShellAction
 		for (String step : steps)
 		{
 			if (step.contains(".")) throw new ShellException("Step name '" + step + "' must not contain a dot");
-			if (context.interrupted())
+
+            if (context.interrupted())
 			{
 				context.out().println("Interrupted");
 				break;
@@ -141,23 +142,31 @@ public final class FlowAction implements ShellAction
 				scope = scope.with(set.getKey(), scope.value(set.getValue()));
 			}
 
+			// the lines of a step start with [step], between a line of start and a line of end
 			Map<String, Object> outcome = new LinkedHashMap<>();
+			if (index > 0) context.out().println();
+			java.io.PrintStream console = ActionUtility.prefixed(context.out(), "[" + step + "] ");
+			long begin = System.currentTimeMillis();
 			if (!scope.test(options.get(step + ".when")))
 			{
 				outcome.put("status", "skipped");
 				summary.add(Arrays.asList(step, action, "skipped", "", "", ""));
+				console.println("Step " + (index + 1) + "/" + steps.size() + " " + step + ": " + action + " skipped (when is false)");
 			}
 			else
 			{
+				console.println("Step " + (index + 1) + "/" + steps.size() + " " + step + ": " + action);
 				try
 				{
-					ShellResult result = context.shell().run(scope, action, stepOptions(options, step));
+					ShellResult result = context.shell().run(scope.withOut(console), action, stepOptions(options, step));
+					console.println("Step " + step + " done" + ActionUtility.counters(result, begin));
 					outcome.putAll(result.outputs());
 					outcome.put("status", "done");
 					outcome.put("records", result.records());
 					outcome.put("processed", result.processed());
 					outcome.put("errors", result.errors());
-					total = total.plus(new ShellResult(result.records(), result.processed(), result.errors()));
+
+                    total = total.plus(new ShellResult(result.records(), result.processed(), result.errors()));
 					summary.add(Arrays.asList(step, action, "done", String.valueOf(result.records()), String.valueOf(result.processed()),
 							String.valueOf(result.errors())));
 				}
@@ -166,21 +175,24 @@ public final class FlowAction implements ShellAction
 					outcome.put("status", "failed");
 					outcome.put("error", e.getMessage());
 					summary.add(Arrays.asList(step, action, "failed", "", "", ""));
+					console.println("Step " + step + " failed: " + e.getMessage());
+					console.close();
 					if (!"continue".equalsIgnoreCase(options.get(step + ".onerror", "stop")))
 					{
 						print(context, summary, start);
 						throw new ShellException("Step '" + step + "' failed: " + e.getMessage(), e);
 					}
 
-					context.out().println("Step " + step + " failed: " + e.getMessage());
 					log.debug("Step {} failed", step, e);
 				}
 			}
+			console.close();
 
 			results.put(step, outcome);
 			scope = scope.with(step, outcome);
 			index++;
-			if (progress != null)
+
+            if (progress != null)
 			{
 				progress.step("step " + index + "/" + steps.size() + " '" + step + "' " + outcome.get("status")
 						+ (outcome.containsKey("records") ? " (" + outcome.get("records") + " read, " + outcome.get("processed") + " processed, " + outcome.get("errors") + " error(s))" : ""));
@@ -221,6 +233,7 @@ public final class FlowAction implements ShellAction
 		if (context.isNested()) return;
 
 		long millis = System.currentTimeMillis() - start;
+		context.out().println();
 		ActionUtility.table(context.out(), Arrays.asList("Step", "Action", "Status", "Records", "Processed", "Errors"), summary);
 		context.out().println("flow: " + summary.size() + " step(s), " + String.format("%d.%03ds", millis / 1000, millis % 1000));
 	}

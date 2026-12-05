@@ -17,7 +17,7 @@ smeasy/
 ├── libs/            smeasy-*.jar, jackson-*, slf4j-api
 │   ├── optional/    JEXL, Apache POI, Kafka, slf4j-simple, log4j-to-slf4j (shell only)
 │   └── jdbc/        JDBC drivers of the data sources: Oracle, MSSQL, Pg, MySQL (etc)
-├── docs/            INSTALL.pdf, SHELL.pdf, SOLUTION.pdf, api/ (javadoc)
+├── docs/            INSTALL.pdf, SHELL.pdf, SAMPLES.pdf, SOLUTION.pdf, api/ (javadoc)
 ├── LICENSE.txt, THIRD-PARTY.txt, README.md, changelog.txt
 ```
 

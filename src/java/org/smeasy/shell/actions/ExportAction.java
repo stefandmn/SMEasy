@@ -78,6 +78,15 @@ public final class ExportAction implements ShellAction
 		String item = DescribeAction.required(options, context, 0, "item");
 		Connector connector = ActionUtility.connector(options, context);
 		Path file = context.file(context.text(options.required("file")));
+		try
+		{
+			// the folder is created when missing (e.g. exports/ of a job file)
+			if (file.getParent() != null) java.nio.file.Files.createDirectories(file.getParent());
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException("Cannot write " + file + ": " + e.getMessage(), e);
+		}
 		List<String> columns = new ArrayList<>(options.getList("select"));
 
 		if (columns.isEmpty())

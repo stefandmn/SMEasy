@@ -207,7 +207,7 @@ Product-Years: ${project.years}
 
 
     <!--
-      docs/<NAME>.pdf of the distribution for doc/INSTALL.md, doc/SHELL.md and doc/SOLUTION.md: each Markdown file turned into HTML
+      docs/<NAME>.pdf of the distribution for doc/INSTALL.md, doc/SHELL.md, doc/SAMPLES.md and doc/SOLUTION.md: each Markdown file turned into HTML
       (commonmark, build tool res/tools/MarkdownPage.java, Mermaid diagrams drawn by libs/tools/mermaid-*.min.js) and
       printed to PDF by a headless Chrome / Chromium: found in its usual place, or given with -Dchrome=<path>. Without
       it the PDFs are skipped with a warning. Used by 5.Doc.
@@ -618,9 +618,9 @@ Product-Years: ${project.years}
 		<copy todir="${dist.cfg.dir}">
 			<fileset dir="${res.dir}/conf" includes="*.properties" excludes="smeasy-*.properties"/>
 		</copy>
-		<!-- job files: conf/jobs (run <name>), with an example that only reads -->
+		<!-- job files: conf/jobs (run <name>), with an example that only reads, and the samples in conf/jobs/samples -->
 		<copy todir="${dist.cfg.dir}/jobs">
-			<fileset dir="${res.dir}/conf/jobs" includes="*.properties"/>
+			<fileset dir="${res.dir}/conf/jobs" includes="*.properties,samples/**" excludes="**/.DS_Store"/>
 		</copy>
 
 		<!-- Karaf: features.xml (from res/karaf) and smeasy-<version>.kar holding the SMEasy and Jackson bundles in 
@@ -691,7 +691,7 @@ Product-Years: ${project.years}
     </target>
 
     <!-- Generates PDF Manuals from MD files -->
-    <target name="5.2.Docs-Man" description="Generate the PDF manuals (docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf)">
+    <target name="5.2.Docs-Man" description="Generate the PDF manuals (docs/INSTALL.pdf, SHELL.pdf, SAMPLES.pdf, SOLUTION.pdf)">
         <if>
             <isset property="chrome"/>
             <then>
@@ -701,6 +701,7 @@ Product-Years: ${project.years}
                 <javac srcdir="${res.dir}/tools" destdir="${pdf.dir}/classes" classpathref="pdf.classpath" release="17" includeantruntime="false" encoding="UTF-8"/>
                 <doc-pdf name="INSTALL" title="Installation and Deployment"/>
                 <doc-pdf name="SHELL" title="Shell"/>
+                <doc-pdf name="SAMPLES" title="Samples"/>
                 <doc-pdf name="SOLUTION" title="Solution Design"/>
             </then>
             <else>
@@ -817,7 +818,7 @@ Product-Years: ${project.years}
 		</copy>
 		<!-- example jobs only when missing: the user's jobs are kept -->
 		<copy todir="${deploy.cfg.dir}/jobs">
-			<fileset dir="${res.dir}/conf/jobs" includes="*.properties">
+			<fileset dir="${res.dir}/conf/jobs" includes="*.properties,samples/**" excludes="**/.DS_Store">
 				<present present="srconly" targetdir="${deploy.cfg.dir}/jobs"/>
 			</fileset>
 		</copy>
