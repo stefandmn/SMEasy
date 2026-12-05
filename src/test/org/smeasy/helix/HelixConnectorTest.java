@@ -380,6 +380,24 @@ class HelixConnectorTest
 	}
 
 	@Test
+	void attachmentNamedAfterAFieldKeepsTheField() throws Exception
+	{
+		server.on(ENTRY_PATH, request -> "PUT".equals(request.method()) ? Reply.status(204) : Reply.json(200, ENTRY));
+
+		CoreItem item = CoreItem.of(FORM).setId("000000000000001");
+		item.setAttachment(new AttachmentAttribute("536870914", null, null, "b.txt", "text/plain", 3, null, null,
+				AttachmentContent.ofBytes("abc".getBytes(StandardCharsets.UTF_8), "text/plain")));
+		connector.update(item);
+
+		String body = "";
+		for (TestServer.Request request : server.requests(ENTRY_PATH))
+		{
+			if ("PUT".equals(request.method())) body = request.bodyText();
+		}
+		assertTrue(body.contains("{\"values\":{\"Attachment 1\":\"b.txt\"}}"), "the field given by its id, even if occupied: " + body);
+	}
+
+	@Test
 	void readWithAttachmentsDownloadsLazily() throws Exception
 	{
 		server.on(ENTRY_PATH, request -> Reply.json(200, ENTRY));

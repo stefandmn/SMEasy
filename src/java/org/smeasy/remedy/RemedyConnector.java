@@ -44,6 +44,7 @@ import org.smeasy.core.api.query.SysAttr;
 import org.smeasy.core.api.schema.AttributeDefinition;
 import org.smeasy.core.api.schema.AttributeType;
 import org.smeasy.core.api.schema.ItemType;
+import org.smeasy.core.spi.MergeSupport;
 import org.smeasy.core.spi.PackageSupport;
 import org.smeasy.remedy.impl.RemedyErrors;
 import org.smeasy.remedy.impl.RemedyFormLoader;
@@ -104,10 +105,11 @@ import java.util.stream.StreamSupport;
  * 	is written with the entry; a create or update is followed by a read of the entry;</li>
  * 	<li>reads, searches and deletes are retried following {@link ConnectorConfig#retry()} when the error is
  * 	retryable; creates and updates never;</li>
- * 	<li>{@link #merge} and {@link #updateIf} are not atomic (search, then write, then check).</li>
+ * 	<li>{@link #merge} is one call (<code>mergeEntry</code>, the server decides update or create), by a search only
+ * 	for new attachments; {@link #updateIf} is not atomic (search, then write, then check).</li>
  * </ul>
  */
-public final class RemedyConnector implements Connector, PackageSupport
+public final class RemedyConnector implements Connector, PackageSupport, MergeSupport
 {
 	private static final Logger log = LoggerFactory.getLogger(RemedyConnector.class);
 
@@ -417,20 +419,99 @@ public final class RemedyConnector implements Connector, PackageSupport
 		return reload(item, form, id, attachments, "update");
 	}
 
+	/**
+	 * Merge an item on its keys in one call: the server updates the entry matching the keys or creates a new one
+	 * (<code>mergeEntry</code>), without a search before and without reading the entry back: the item gets the id
+	 * (when the server returns one) and its values are marked clean; merge type, options and multi-match option from
+	 * the settings <code>merge.type</code>, <code>merge.options</code> and <code>merge.multimatch</code>. An item with new attachments is merged by a search, then a create or an update
+	 * (the free attachment fields of the entry must be known). A new attachment named after an attachment field of the
+	 * form goes to that field, the others to the free attachment fields.
+	 *
+	 * @param item          item with the key values
+	 * @param keyAttributes attributes identifying the entry
+	 * @return the item, with the id of the entry
+	 */
 	@Override
 	public CoreItem merge(CoreItem item, String... keyAttributes)
 	{
+		return merge(item, settings.mergeType(), settings.multimatch(), keyAttributes);
+	}
+
+	/**
+	 * Merge an item on its keys with the options of this call: <code>type</code> (dupmerge, dupoverwrite, duperror,
+	 * dupnewid or the AR number), <code>options</code> (norequired, nopattern, noworkflow) and <code>multimatch</code>
+	 * (nothing, first, all); an option not given keeps the <code>merge.*</code> setting of the connector.
+	 *
+	 * @param item          item with the key values
+	 * @param options       merge options by name
+	 * @param keyAttributes attributes identifying the entry
+	 * @return the item, with the id of the entry
+	 * @throws IllegalArgumentException for an unknown option or value
+	 */
+	@Override
+	public CoreItem mergeWith(CoreItem item, Map<String, String> options, String... keyAttributes)
+	{
+		Map<String, String> values = new java.util.HashMap<>();
+
+        for (String key : List.of("type", "options", "multimatch")) values.put(key, config.extra().get("merge." + key));
+
+        for (Map.Entry<String, String> option : options.entrySet())
+		{
+			if (!values.containsKey(option.getKey())) throw new IllegalArgumentException("Unknown merge option '" + option.getKey() + "' (type, options, multimatch)");
+			if (option.getValue() != null) values.put(option.getKey(), option.getValue());
+		}
+
+		int mergeType = RemedySettings.mergeType(values.get("type"), values.get("options"));
+
+        return merge(item, mergeType, RemedySettings.multimatch(values.get("multimatch")), keyAttributes);
+	}
+
+	private CoreItem merge(CoreItem item, int mergeType, int multimatch, String... keyAttributes)
+	{
 		checkOpen();
-		if (keyAttributes.length == 0) throw new IllegalArgumentException("Merge requires at least one key attribute");
+
+        if (keyAttributes.length == 0) throw new IllegalArgumentException("Merge requires at least one key attribute");
 
 		List<Criteria> keys = new ArrayList<>();
-		for (String key : keyAttributes) keys.add(Criteria.eq(key, item.get(key)));
 
-		List<CoreItem> found = search(ItemQuery.of(item.getName()).where(Criteria.and(keys.toArray(new Criteria[0]))).select().limit(2)).items();
+        for (String key : keyAttributes) keys.add(Criteria.eq(key, item.get(key)));
 
-        log.debug("[{}] merge {} on {}: {} match(es)", config.name(), item.getName(), List.of(keyAttributes), found.size());
-        if (found.isEmpty()) return create(item);
-		if (found.size() > 1)
+        Criteria condition = Criteria.and(keys.toArray(new Criteria[0]));
+
+		for (AttachmentAttribute attachment : item.getAllAttachments())
+		{
+			if (attachment.isNew() && !attachment.isRemoved()) return mergeBySearch(item, condition, keyAttributes);
+		}
+
+		String name = checkName(item.getName());
+		RemedyFormLoader.FormInfo form = form(name);
+		List<Attribute> written = new ArrayList<>();
+
+        for (Attribute attribute : item.getAttributes())
+		{
+			if ((attribute.getValue() != null || attribute.isModified()) && !isSystem(form, attribute.getName())) written.add(attribute);
+		}
+
+		Entry entry = RemedyValues.entry(written, form);
+		String qualification = RemedyQualification.criteria(condition);
+		String id = call("merge", name, false, () -> session.merge(name, entry, qualification, mergeType, multimatch));
+		log.debug("[{}] merge {} on {} (type {}, multimatch {}): {}", config.name(), name, List.of(keyAttributes), mergeType, multimatch, id);
+
+		// the server may return no id for an entry it updated (as handled in AREasy): the item keeps its own
+		if (id != null && !id.isEmpty()) item.setSystemFields(id, item.getCreatedOn(), item.getCreatedBy(), item.getModifiedOn(), item.getModifiedBy(), null, null);
+		item.markClean();
+
+		return item;
+	}
+
+	private CoreItem mergeBySearch(CoreItem item, Criteria condition, String... keyAttributes)
+	{
+		List<CoreItem> found = search(ItemQuery.of(item.getName()).where(condition).select().limit(2)).items();
+
+		log.debug("[{}] merge {} on {} by a search: {} match(es)", config.name(), item.getName(), List.of(keyAttributes), found.size());
+		if (found.isEmpty()) return create(item);
+
+        if (found.size() > 1)
 		{
 			throw new ConflictException("More than one entry matches the merge keys " + List.of(keyAttributes), details("merge", item.getName()));
 		}
@@ -455,9 +536,11 @@ public final class RemedyConnector implements Connector, PackageSupport
 	public CoreItem updateIf(CoreItem item, Criteria condition)
 	{
 		checkOpen();
+
 		Objects.requireNonNull(condition, "condition");
 		String name = item.getName();
-		if (item.getId() == null) throw new IllegalStateException("Cannot update item '" + name + "' without id");
+
+        if (item.getId() == null) throw new IllegalStateException("Cannot update item '" + name + "' without id");
 		RemedyFormLoader.FormInfo form = form(checkName(name));
 
 		ItemQuery precheck = ItemQuery.of(name).where(Criteria.and(Criteria.eq(SysAttr.ID.attribute(), item.getId()), condition));
@@ -490,9 +573,11 @@ public final class RemedyConnector implements Connector, PackageSupport
 	public void delete(String name, String id)
 	{
 		checkOpen();
+
 		String form = checkName(name);
 		String entry = checkId(id);
-		call("delete", form, true, () ->
+
+        call("delete", form, true, () ->
         {
 			session.delete(form, entry);
 			return null;
@@ -509,6 +594,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 	public SMEasy.ServerInfo info()
 	{
 		checkOpen();
+
 		Map<Integer, Value> values = call("info", null, true, () -> session.serverInfo(SERVER_INFO.keySet().stream().mapToInt(Integer::intValue).toArray()));
 
 		Map<String, String> details = new LinkedHashMap<>();
@@ -531,6 +617,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 	public List<PackageSupport.Package> packages(String filter)
 	{
 		checkOpen();
+
 		List<String> names = new ArrayList<>(call("packages", null, true, session::packingLists));
 		Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
 
@@ -555,6 +642,7 @@ public final class RemedyConnector implements Connector, PackageSupport
 	public int exportPackage(String name, OutputStream out)
 	{
 		checkOpen();
+
 		List<StructItemInfo> items = call("export", name, true, () -> session.packingList(name));
 		byte[] xml = call("export", name, true, () -> session.exportDef(items));
 
@@ -619,7 +707,8 @@ public final class RemedyConnector implements Connector, PackageSupport
 			{
 				SMEasyException failure = errors.map(e, operation, form);
 				log.debug("[{}] {} {}: attempt {} failed ({})", config.name(), operation, form != null ? form : "", attempt, failure.getMessage());
-				if (!failure.isRetryable() || attempt >= maxAttempts) throw failure;
+
+                if (!failure.isRetryable() || attempt >= maxAttempts) throw failure;
 
 				try
 				{
@@ -649,12 +738,14 @@ public final class RemedyConnector implements Connector, PackageSupport
 	private KeyConfig.Keys keys(RemedyFormLoader.FormInfo form, boolean wanted)
 	{
 		if (!wanted && !keyConfig.configured()) return null;
+
 		return keyConfig.resolve(form.type(), null, LINKED_KEYS);
 	}
 
 	private RemedyFormLoader.FormInfo form(String name)
 	{
 		RemedyFormLoader.FormInfo form = forms.get(checkName(name));
+
 		if (form == null)
 		{
 			form = RemedyFormLoader.parse(name, call("describe", name, true, () -> session.fields(name)));
@@ -743,7 +834,20 @@ public final class RemedyConnector implements Connector, PackageSupport
 		Map<Integer, AttachmentAttribute> files = new LinkedHashMap<>();
 		if (added.isEmpty()) return files;
 
-		Set<Integer> occupied = new LinkedHashSet<>();
+		// an attachment named after an attachment field of the form goes to that field (e.g. a copy between two servers)
+		for (Iterator<AttachmentAttribute> named = added.iterator(); named.hasNext(); )
+		{
+			AttachmentAttribute attachment = named.next();
+			Integer field = form.id(attachment.getName());
+			if (field != null && form.attachmentFields().contains(field) && !files.containsKey(field))
+			{
+				files.put(field, attachment);
+				named.remove();
+			}
+		}
+		if (added.isEmpty()) return files;
+
+		Set<Integer> occupied = new LinkedHashSet<>(files.keySet());
 		if (item.getId() != null && !form.attachmentFields().isEmpty())
 		{
 			String name = item.getName();

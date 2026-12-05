@@ -45,7 +45,7 @@ public final class SearchAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "search <item> [-config <conn>] [-q <query> | -Q attr=value ...] [-select a,b] [-sort a,-b] [-limit 20] [-offset 0] [-total]\n"
+		return "search <item> [-config <conn>] [-q <query> | -Q attr=value ... | -where <criteria>] [-select a,b] [-sort a,-b] [-limit 20] [-offset 0] [-total]\n"
 				+ ActionUtility.QUERY_HELP
 				+ "  -select <a,b>       columns (default: id and display key)\n"
 				+ "  -sort <a,-b>        sort, '-' for descending (the id is always the last sort)\n"
@@ -64,23 +64,30 @@ public final class SearchAction implements ShellAction
 
 		List<String> columns = new ArrayList<>();
 		columns.add("$id");
-		List<String> select = options.getList("select");
-		if (select.isEmpty()) columns.add("$display");
-		else columns.addAll(select);
+
+        List<String> select = options.getList("select");
+
+        if (select.isEmpty()) columns.add("$display");
+		    else columns.addAll(select);
 
 		List<List<String>> rows = new ArrayList<>();
 		List<Map<String, Object>> views = new ArrayList<>();
+
 		for (CoreItem found : page.items())
 		{
 			views.add(ShellContext.view(found));
 			List<String> row = new ArrayList<>();
-			for (String column : columns) row.add(ActionUtility.text(ActionUtility.value(found, column)));
-			rows.add(row);
+
+            for (String column : columns)
+                row.add(ActionUtility.text(ActionUtility.value(found, column)));
+
+            rows.add(row);
 		}
 
 		ActionUtility.table(context.out(), columns, rows);
 		context.out().println(page.items().size() + " item(s)" + (page.total() != null ? " of " + page.total() : "") + (page.hasNext() ? ", more with -offset " + (query.getOffset() + query.getLimit()) : ""));
-		return new ShellResult(page.items().size(), 0, 0).with("count", page.items().size()).with("total", page.total())
+
+        return new ShellResult(page.items().size(), 0, 0).with("count", page.items().size()).with("total", page.total())
 				.with("items", views).with("first", views.isEmpty() ? null : views.get(0));
 	}
 }

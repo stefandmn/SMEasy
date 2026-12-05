@@ -141,6 +141,23 @@ public interface RemedySession
 	String create(String form, Entry entry) throws ARException;
 
 	/**
+	 * Merge an entry in one call, the server deciding between update and create (<code>mergeEntry</code> with a
+	 * qualification, as in AREasy): the entry matching the qualification is changed following the merge type (e.g.
+	 * <code>AR_MERGE_ENTRY_DUP_MERGE</code>: the values given are written, the others kept), else a new entry is
+	 * created. Several matches: following the multi-match option (<code>AR_MERGE_MULTIOPTIONS_*</code>). To verify on
+	 * a server: the id returned for an update (AREasy also handles an empty one) and the answer for several matches.
+	 *
+	 * @param form          form name
+	 * @param entry         values
+	 * @param qualification qualification on the merge keys
+	 * @param mergeType     merge type and options (<code>Constants.AR_MERGE_*</code>)
+	 * @param multimatch    several matches: <code>Constants.AR_MERGE_MULTIOPTIONS_*</code>
+	 * @return id of the entry updated or created, may be empty
+	 * @throws ARException on a server error
+	 */
+	String merge(String form, Entry entry, String qualification, int mergeType, int multimatch) throws ARException;
+
+	/**
 	 * Change an entry.
 	 *
 	 * @param form  form name
@@ -273,6 +290,14 @@ public interface RemedySession
 		{
 			login();
 			return user.createEntry(form, entry);
+		}
+
+		@Override
+		public synchronized String merge(String form, Entry entry, String qualification, int mergeType, int multimatch) throws ARException
+		{
+			login();
+			QualifierInfo qualifier = user.parseQualification(form, qualification);
+			return user.mergeEntry(form, entry, mergeType, qualifier, multimatch);
 		}
 
 		@Override

@@ -613,7 +613,27 @@ public final class HelixConnector extends HttpConnector
 		Map<String, AttachmentAttribute> files = new LinkedHashMap<>();
 		if (added.isEmpty()) return files;
 
-		Set<String> occupied = new LinkedHashSet<>();
+		// an attachment named after an attachment field of the form (name or id) goes to that field, e.g. a copy
+		for (Iterator<AttachmentAttribute> named = added.iterator(); named.hasNext(); )
+		{
+			AttachmentAttribute attachment = named.next();
+			String field = attachment.getName();
+			if (!form.attachmentFields().contains(field))
+			{
+				for (AttributeDefinition definition : form.type().attributes())
+				{
+					if (field.equals(definition.id())) field = definition.name();
+				}
+			}
+			if (field != null && form.attachmentFields().contains(field) && !files.containsKey(field))
+			{
+				files.put(field, attachment);
+				named.remove();
+			}
+		}
+		if (added.isEmpty()) return files;
+
+		Set<String> occupied = new LinkedHashSet<>(files.keySet());
 		if (item.getId() != null && !form.attachmentFields().isEmpty())
 		{
 			JsonNode values = transport().execute(transport().call("GET", entryPath(item.getName(), item.getId()))

@@ -16,6 +16,8 @@ package org.smeasy.shell;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.config.ConnectorConfig;
 import org.smeasy.core.api.exception.NotSupportedException;
+import org.smeasy.core.api.model.AttachmentAttribute;
+import org.smeasy.core.api.model.AttachmentContent;
 import org.smeasy.core.api.model.Attribute;
 import org.smeasy.core.api.model.CoreItem;
 import org.smeasy.core.api.query.Criteria;
@@ -27,6 +29,7 @@ import org.smeasy.core.api.schema.AttributeType;
 import org.smeasy.core.api.schema.ItemType;
 import org.smeasy.core.spi.ConnectorProvider;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -53,6 +56,10 @@ public final class MemoryConnector implements Connector
 	private int next;
 	int searches;
 	int updates;
+	int uploads;
+
+	/** Attachments: item type, record id, attachment field, file name (the content is the file name) */
+	private final Map<String, Map<String, Map<String, String>>> files = new ConcurrentHashMap<>();
 
 	private MemoryConnector(String name)
 	{
@@ -121,6 +128,31 @@ public final class MemoryConnector implements Connector
 	}
 
 	/**
+	 * Store an attachment directly.
+	 *
+	 * @param item     item type
+	 * @param id       record id
+	 * @param field    attachment field
+	 * @param fileName file name, also the content
+	 */
+	public void attach(String item, String id, String field, String fileName)
+	{
+		files.computeIfAbsent(item, k -> new ConcurrentHashMap<>()).computeIfAbsent(id, k -> new TreeMap<>()).put(field, fileName);
+	}
+
+	/**
+	 * Get the stored attachments of a record.
+	 *
+	 * @param item item type
+	 * @param id   record id
+	 * @return file name per attachment field
+	 */
+	public Map<String, String> attachments(String item, String id)
+	{
+		return files.getOrDefault(item, Collections.emptyMap()).getOrDefault(id, Collections.emptyMap());
+	}
+
+	/**
 	 * Get the stored records of an item type.
 	 *
 	 * @param item item type
@@ -180,9 +212,26 @@ public final class MemoryConnector implements Connector
 			}
 			attribute.load(value.getValue(), null);
 		}
+		for (Map.Entry<String, String> file : attachments(item.getName(), id).entrySet())
+		{
+			byte[] content = file.getValue().getBytes(StandardCharsets.UTF_8);
+			item.setAttachment(new AttachmentAttribute(file.getKey(), null, file.getKey(), file.getValue(), "text/plain", content.length, null, null,
+					AttachmentContent.ofBytes(content, "text/plain")));
+		}
 		item.setSystemFields(id, Instant.EPOCH, "test", Instant.EPOCH, "test", null, null);
 		item.markClean();
 		return item;
+	}
+
+	private void upload(CoreItem item, String id)
+	{
+		for (AttachmentAttribute attachment : new ArrayList<>(item.getAllAttachments()))
+		{
+			if (!attachment.isNew()) continue;
+			uploads++;
+			attach(item.getName(), id, attachment.getName(), attachment.getFileName());
+			item.dropAttachment(attachment.getName());
+		}
 	}
 
 	@Override
@@ -271,6 +320,7 @@ public final class MemoryConnector implements Connector
 		}
 		String id = String.format("%04d", ++next);
 		data.get(item.getName()).put(id, record);
+		upload(item, id);
 		return load(item, id);
 	}
 
@@ -285,6 +335,7 @@ public final class MemoryConnector implements Connector
 			if (attribute.getValue() == null) record.remove(attribute.getName());
 			else record.put(attribute.getName(), attribute.getValue());
 		}
+		upload(item, item.getId());
 		return load(item, item.getId());
 	}
 

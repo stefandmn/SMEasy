@@ -311,6 +311,32 @@ class RemedyConnectorTest
 	}
 
 	@Test
+	void fieldIdsAreAcceptedForNames()
+	{
+		String id = store("Disk full", "New");
+		CoreItem item = remedy.read(FORM, id);
+		item.set(String.valueOf(STATUS), "Closed");
+
+		remedy.update(item);
+		assertEquals(List.of(STATUS), new ArrayList<>(session.lastWrite.keySet()), "written by the field id");
+
+		assertEquals(1, remedy.count(ItemQuery.of(FORM).where(Criteria.eq(String.valueOf(SHORT_DESCRIPTION), "Disk full"))), "criteria by the field id");
+		assertThrows(RuntimeException.class, () -> remedy.update(CoreItem.of(FORM).setId(id).set("999999999", "x")), "an id the form does not have");
+	}
+
+	@Test
+	void attachmentNamedAfterAFieldKeepsTheField()
+	{
+		CoreItem item = remedy.newItem(FORM).set("Short Description", "copy").set("Status", "New");
+		item.setAttachment(new AttachmentAttribute("Attachment 2", null, null, "b.txt", "text/plain", 3, null, null,
+				AttachmentContent.ofBytes("abc".getBytes(StandardCharsets.UTF_8), "text/plain")));
+		remedy.create(item);
+
+		assertNull(session.lastWrite.get(ATTACHMENT_1), "the first field stays empty");
+		assertEquals("b.txt", ((AttachmentValue) session.lastWrite.get(ATTACHMENT_2).getValue()).getName(), "same field as in the source");
+	}
+
+	@Test
 	void attachmentsGoToFreeAttachmentFields()
 	{
 		CoreItem item = remedy.newItem(FORM).set("Short Description", "with files").set("Status", "New");
@@ -360,12 +386,33 @@ class RemedyConnectorTest
 	{
 		CoreItem created = remedy.merge(remedy.newItem(FORM).set("Short Description", "key-1").set("Status", "New").set("Notes", "a"), "Short Description");
 		assertEquals(1, session.creates);
+		assertEquals(1, session.merges, "one call, the server decides");
+		assertTrue(created.exists());
+		assertEquals("'Short Description' = \"key-1\"", session.lastQualification);
 
-		session.matches.put("('Short Description' = \"key-1\")", List.of(created.getId()));
+		session.matches.put("'Short Description' = \"key-1\"", List.of(created.getId()));
 		CoreItem updated = remedy.merge(CoreItem.of(FORM).set("Short Description", "key-1").set("Notes", "b"), "Short Description");
 		assertEquals(created.getId(), updated.getId());
 		assertEquals("b", updated.get("Notes"));
 		assertEquals(1, session.creates);
+		assertEquals(1, session.sets);
+		assertEquals(2, session.merges);
+		assertNull(session.lastSorts, "no search before the merge");
+		assertEquals("b", session.entries.get(created.getId()).get(NOTES).getValue());
+		assertEquals(4, session.lastMergeType, "AR_MERGE_ENTRY_DUP_MERGE by default");
+
+		assertEquals(0, session.lastMultimatch, "several matches: nothing changed by default");
+		remedy.mergeWith(CoreItem.of(FORM).set("Short Description", "key-1").set("Notes", "c"), Map.of("type", "dupoverwrite", "options", "noworkflow", "multimatch", "first"),
+				"Short Description");
+		assertEquals(3 | 4096, session.lastMergeType, "type and options of the call");
+		assertEquals(1, session.lastMultimatch);
+		assertThrows(IllegalArgumentException.class, () -> remedy.mergeWith(CoreItem.of(FORM).set("Short Description", "key-1"), Map.of("type", "dupfast"), "Short Description"));
+		assertThrows(IllegalArgumentException.class, () -> remedy.mergeWith(CoreItem.of(FORM).set("Short Description", "key-1"), Map.of("multimatch", "some"), "Short Description"));
+		assertThrows(IllegalArgumentException.class, () -> remedy.mergeWith(CoreItem.of(FORM).set("Short Description", "key-1"), Map.of("speed", "fast"), "Short Description"));
+
+		assertEquals(4 | 1024 | 4096, org.smeasy.remedy.impl.RemedySettings.mergeType("dupmerge", "norequired, noworkflow"));
+		assertEquals(3, org.smeasy.remedy.impl.RemedySettings.mergeType("dupoverwrite", null));
+		assertThrows(IllegalArgumentException.class, () -> org.smeasy.remedy.impl.RemedySettings.mergeType("dupmerge", "fast"));
 	}
 
 	@Test
@@ -521,6 +568,9 @@ class RemedyConnectorTest
 		int lastLimit;
 		int fieldCalls;
 		int creates;
+		int merges;
+		int lastMergeType;
+		int lastMultimatch = -1;
 		int sets;
 		int blobs;
 		boolean closed;
@@ -587,6 +637,22 @@ class RemedyConnectorTest
 			}
 			entries.put(id, stored);
 			return id;
+		}
+
+		@Override
+		public String merge(String form, Entry entry, String qualification, int mergeType, int multimatch) throws ARException
+		{
+			fail();
+			merges++;
+			lastMergeType = mergeType;
+			lastMultimatch = multimatch;
+			lastQualification = qualification;
+			List<String> ids = matches.containsKey(qualification) ? matches.get(qualification) : new ArrayList<String>();
+			if (ids.size() > 1) throw error(8986, "More than one entry matches the qualification");
+			if (ids.isEmpty()) return create(form, entry);
+
+			set(form, ids.get(0), entry);
+			return ids.get(0);
 		}
 
 		@Override

@@ -477,6 +477,34 @@ A template made of one placeholder keeps the type of the value (a date stays a d
 `smeasy:lookup(conn, item, query, attr)` (first match of a native query; `$id` for the id) and
 `smeasy:count(conn, item, query)`. Scripts are written by the operator and are not sandboxed.
 
+**Named lookups** (as the `@[...]` lookups of [AREasy](https://github.com/stefandmn/AREasy)) in `data`: a lookup
+reads the first record of a native query once and keeps it as a variable, so that several of its fields are used
+with one search only. It runs once per call of `data` (per row of an `import`), or per source record when its query
+uses `S.`; a lookup may use the lookups defined before it.
+
+| Option | Meaning |
+|---|---|
+| `-lookup.<key>.item <item>` | item type (form, table) to search |
+| `-lookup.<key>.q <query>` | native query (templates and markers allowed) |
+| `-lookup.<key>.config <conn>` | connector, by default the one of `-config` |
+| `-lookup.<key>.select a,b` | fields to read (default: all) |
+| `-lookup.<key>.cache` | the same query is searched once per command (many rows with the same values) |
+| `-lookup.<key>.required` | error when nothing is found (default: the values are empty) |
+
+The fields of the record are read by name or by field id: `${pct.$id}`, `${pct.179}`, `${pct.Product Name}`, in
+`-Q`, `-D`, `-match`, `-when` and `-transform` (`pct.179`).
+
+**Markers** (as in AREasy), so that quotes need no escaping in `-q`, `-where`, `-match.q` and the lookup queries:
+`|field|` gives `'field'` and `||value||` gives `"value"` (a double quote of the value is doubled). Write `OR`, not
+`||`, for an OR.
+
+```
+smeasy import -file ProductCatalog.xls -header -config czrem4vr -call data -item "PCT:Product Catalog" -op update \
+       -lookup.pct.item "PCT:Product Catalog" -lookup.pct.cache \
+       -lookup.pct.q "|200000003| = ||${A}|| AND |200000004| = ||${B}|| AND |200000005| = ||${C}|| AND |7| = 1" \
+       -Q "1000000097=${pct.$id}" -D "300724400=${pct.179}"
+```
+
 ## `data` in detail
 
 1. **Source records** (`S`): none (one operation from the `-D` values), `-id`, or the matches of `-q` / `-Q`; from
@@ -491,12 +519,20 @@ A template made of one placeholder keeps the type of the value (a date stays a d
    updates and deletes; changes made by others during the run are not seen (use it for loads, not when other
    processes write the same records at the same time).
 3. **Record to write** (`R`): `T`, or a new item; with another source connector/item the source values are copied
-   (writable attributes of the target only; `-nocopy` to disable); then the `-D` values and the `-transform` script.
+   (writable attributes of the target only; `-nocopy` to disable; `-attachments` copies the attachments too, in the
+   attachment field of the same name when the target has it, else in a free one; a file already there with the same
+   name and size is not sent again; `-attachments.map "Attachment 1=z2AF Work Log01,..."` puts the attachment of a
+   source field in another target field, names or field ids, e.g. between two different forms; Remedy and Helix
+   only: ServiceNow has no attachment fields, a file with the same name and size there is not added again); then the `-D`
+   values and the `-transform` script.
    `-when` false skips the record.
 4. **Operation**: `create` (skipped when `R` exists, unless `-updateifexists`), `update` (only changed values: a
-   `-D` value equal to the current one is not sent, a record without changes is not written; `-createifnotexist`),
+   `-D` value equal to the current one is not sent, a record without changes is not written; `-createifnotexist`, with `-qvalues` the new record also gets the
+   values of `-Q attr=value`, so they are not repeated in `-D`),
    `delete`, `skip` (nothing), `merge`/`migrate` (update `R` if it exists, else `connector.merge` on `-keys`, else
-   create), `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` columns). Or `-call <action>`:
+   create; on Remedy the merge on `-keys` is one `mergeEntry` call, the server decides update or create, with
+   `-merge.type dupmerge|dupoverwrite|duperror|dupnewid` and `-merge.options norequired,nopattern,noworkflow`, `-merge.multimatch nothing|first|all` for several entries
+   matching the keys; by default the `merge.*` settings of the connector file), `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` columns). Or `-call <action>`:
    a nested action per source record (cursor), which inherits the options `data` does not use (`-config`, `-item`,
    `-force`) and gets its own `call.*` options. `-op` is a template, so the operation can come from the record or the
    row: `-op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'`.

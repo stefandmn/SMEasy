@@ -50,7 +50,7 @@ public final class InfoAction implements ShellAction
 				+ "  Prints product, version, build, database and database version; -details also prints every value read\n"
 				+ "  (ServiceNow: system properties and, with basic authentication and the admin role, xmlstats.do;\n"
 				+ "  AR System: server information).\n"
-				+ "Examples: info -details                  (default connector)\n"
+				+ "Examples: info -details                    (default connector)\n"
 				+ "          info -config pdi -details        (connector pdi: conf/pdi.properties on the command line)";
 	}
 

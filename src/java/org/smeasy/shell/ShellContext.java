@@ -459,7 +459,7 @@ public final class ShellContext
 	/**
 	 * Get the variable view of an item: attribute values by name plus <code>$id</code>, <code>$createdOn</code>,
 	 * <code>$createdBy</code>, <code>$modifiedOn</code>, <code>$modifiedBy</code>, <code>$display</code> (display key),
-	 * <code>$linked</code> (linked keys by name) and
+	 * <code>$linked</code> (linked keys by name), the values also by field id (when the definitions have one) and
 	 * <code>id</code> (when no attribute has that name).
 	 *
 	 * @param item item, may be <code>null</code>
@@ -471,6 +471,12 @@ public final class ShellContext
 
 		Map<String, Object> view = new HashMap<>();
 		for (Attribute attribute : item.getAttributes()) view.put(attribute.getName(), attribute.getValue());
+		for (Attribute attribute : item.getAttributes())
+		{
+			// also by field id (AR System: ${S.179}), when no attribute has that name
+			String id = attribute.getDefinition() != null ? attribute.getDefinition().id() : null;
+			if (id != null && !id.equals(attribute.getName())) view.putIfAbsent(id, attribute.getValue());
+		}
 		view.put("$id", item.getId());
 		view.put("$createdOn", item.getCreatedOn());
 		view.put("$createdBy", item.getCreatedBy());

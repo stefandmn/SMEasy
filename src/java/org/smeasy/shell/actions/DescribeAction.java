@@ -15,6 +15,7 @@ package org.smeasy.shell.actions;
 
 import org.smeasy.core.api.schema.AttributeDefinition;
 import org.smeasy.core.api.schema.ItemType;
+import org.smeasy.shell.ShellException;
 import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellOptions;
@@ -69,8 +70,28 @@ public final class DescribeAction implements ShellAction
 
 		List<String> names = new ArrayList<>();
 		for (AttributeDefinition definition : type.attributes()) names.add(definition.name());
-		return ShellResult.NONE.with("attributes", names).with("label", type.label());
+
+        return ShellResult.NONE.with("attributes", names).with("label", type.label());
 	}
+
+    /**
+     * Get a optional positional argument or option, resolved as a template (e.g. <code>${step.first.$id}</code> in a
+     * flow).
+     *
+     * @param options options
+     * @param context context resolving templates
+     * @param index   position of the argument
+     * @param key     option used when the argument is absent
+     * @return value
+     */
+    static String optional(ShellOptions options, ShellContext context, int index, String key)
+    {
+        String value = options.argument(index, key);
+
+        if (value != null) value = context.text(value);
+
+        return value;
+    }
 
 	/**
 	 * Get a required positional argument or option, resolved as a template (e.g. <code>${step.first.$id}</code> in a
@@ -85,9 +106,11 @@ public final class DescribeAction implements ShellAction
 	 */
 	static String required(ShellOptions options, ShellContext context, int index, String key)
 	{
-		String value = options.argument(index, key);
-		if (value != null) value = context.text(value);
-		if (value == null || value.isEmpty()) throw new org.smeasy.shell.ShellException("Missing <" + key + "> (argument " + (index + 1) + " or -" + key + ")");
-		return value;
+		String value = optional(options, context, index, key);
+
+		if (value == null || value.isEmpty()) throw new ShellException("Missing <" + key + "> (argument " + (index + 1) + " or -" + key + ")");
+
+        return value;
 	}
-}
+
+ }

@@ -27,8 +27,10 @@ import org.smeasy.shell.ShellResult;
 import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Helpers shared by the built-in actions: queries from options, values as text, tables and summaries.
@@ -85,7 +87,7 @@ public final class ActionUtility
 		{
 			try
 			{
-				list.add(Criteria.parse(context.text(options.get("where"))));
+				list.add(Criteria.parse(qualification(options.get("where"), context)));
 			}
 			catch (IllegalArgumentException e)
 			{
@@ -109,7 +111,7 @@ public final class ActionUtility
 	 */
 	public static ItemQuery query(String item, ShellOptions options, ShellContext context, int defaultLimit)
 	{
-		ItemQuery query = options.has("q") ? ItemQuery.nativeQuery(item, context.text(options.get("q"))) : ItemQuery.of(item).where(criteria(options, context));
+		ItemQuery query = options.has("q") ? ItemQuery.nativeQuery(item, qualification(options.get("q"), context)) : ItemQuery.of(item).where(criteria(options, context));
 
 		List<String> select = options.getList("select");
 		if (!select.isEmpty()) query.select(select.toArray(new String[0]));
@@ -128,6 +130,161 @@ public final class ActionUtility
         query.withKeys();
 
 		return query;
+	}
+
+	/** Names of the record variables a lookup cannot take */
+	private static final Set<String> RESERVED = new LinkedHashSet<>(List.of("S", "T", "F", "R"));
+
+	/**
+	 * Resolve a query template with the markers of <a href="https://github.com/stefandmn/AREasy">AREasy</a>, so that
+	 * the quotes need no escaping on the command line: <code>|field|</code> gives <code>'field'</code> and
+	 * <code>||value||</code> gives <code>"value"</code> (a double quote of the value doubled), e.g.
+	 * <code>|200000003| = ||${A}|| AND |7| = 1</code>. Templates (<code>${...}</code>) are resolved inside and outside
+	 * the markers; a <code>|</code> inside a template is not a marker. OR is written <code>OR</code>, not <code>||</code>.
+	 *
+	 * @param template query template, <code>null</code> for none
+	 * @param context  context resolving the templates
+	 * @return query, <code>null</code> for none
+	 * @throws ShellException if a marker is not closed
+	 */
+	public static String qualification(String template, ShellContext context)
+	{
+		if (template == null || template.indexOf('|') < 0) return context.text(template);
+
+		StringBuilder query = new StringBuilder();
+		StringBuilder plain = new StringBuilder();
+		int i = 0;
+		while (i < template.length())
+		{
+			if (template.startsWith("${", i))
+			{
+				int end = placeholderEnd(template, i);
+				plain.append(template, i, end + 1);
+				i = end + 1;
+				continue;
+			}
+			if (template.charAt(i) != '|')
+			{
+				plain.append(template.charAt(i++));
+				continue;
+			}
+
+			String text = context.text(plain.toString());
+			if (text != null) query.append(text);
+			plain.setLength(0);
+
+			boolean value = template.startsWith("||", i);
+			int open = i + (value ? 2 : 1);
+			int close = markerEnd(template, open, value ? "||" : "|");
+			if (close < 0) throw new ShellException("Marker " + (value ? "||" : "|") + " not closed in '" + template + "'");
+
+			String inner = context.text(template.substring(open, close));
+			if (value) query.append('"').append(inner != null ? inner.replace("\"", "\"\"") : "").append('"');
+			else query.append('\'').append(inner != null ? inner : "").append('\'');
+			i = close + (value ? 2 : 1);
+		}
+
+		String text = context.text(plain.toString());
+		if (text != null) query.append(text);
+
+		return query.length() == 0 ? null : query.toString();
+	}
+
+	private static int markerEnd(String template, int from, String marker)
+	{
+		int i = from;
+		while (i < template.length())
+		{
+			if (template.startsWith("${", i)) i = placeholderEnd(template, i) + 1;
+			else if (template.startsWith(marker, i)) return i;
+			else i++;
+		}
+		return -1;
+	}
+
+	private static int placeholderEnd(String template, int start)
+	{
+		int depth = 0;
+		for (int i = start + 2; i < template.length(); i++)
+		{
+			char c = template.charAt(i);
+			if (c == '{') depth++;
+			else if (c == '}')
+			{
+				if (depth == 0) return i;
+				depth--;
+			}
+		}
+		throw new ShellException("Missing '}' in '" + template + "'");
+	}
+
+	/**
+	 * Run the named lookups (<code>-lookup.&lt;key&gt;.item</code>, <code>.q</code>, <code>.config</code>,
+	 * <code>.select</code>, <code>.cache</code>, <code>.required</code>), as the <code>@[...]</code> lookups of
+	 * AREasy: one search per lookup, its first record kept as the variable <code>key</code>, so that its fields are read
+	 * by name or id anywhere after (<code>${pct.$id}</code>, <code>${pct.179}</code>). A lookup may use the lookups
+	 * defined before it. With <code>perRecord</code> only the lookups using the source record (<code>S.</code>) run,
+	 * else only the others.
+	 *
+	 * @param options   options
+	 * @param context   context
+	 * @param perRecord <code>true</code> for the lookups using <code>S</code>
+	 * @return context with the lookup variables
+	 * @throws ShellException for a wrong lookup, or nothing found for a required one
+	 */
+	public static ShellContext lookups(ShellOptions options, ShellContext context, boolean perRecord)
+	{
+		Set<String> keys = new LinkedHashSet<>();
+		for (String key : options.keys())
+		{
+			if (!key.startsWith("lookup.")) continue;
+			int dot = key.indexOf('.', "lookup.".length());
+			if (dot < 0) throw new ShellException("Lookup option -" + key + ": expected -lookup.<key>.item|q|config|select|cache|required");
+			keys.add(key.substring("lookup.".length(), dot));
+		}
+
+		ShellContext scope = context;
+		for (String key : keys)
+		{
+			String prefix = "lookup." + key + ".";
+			String q = options.get(prefix + "q");
+			if (q == null || !options.has(prefix + "item")) throw new ShellException("Lookup '" + key + "' needs -" + prefix + "item and -" + prefix + "q");
+			if (RESERVED.contains(key)) throw new ShellException("Lookup name '" + key + "' is reserved (S, T, F, R)");
+			if (q.contains("S.") != perRecord) continue;
+
+			String conn = options.has(prefix + "config") ? scope.text(options.get(prefix + "config")) : null;
+			Connector connector = conn != null ? scope.connector(conn) : connector(options, scope);
+			String name = scope.text(options.get(prefix + "item"));
+			String query = qualification(q, scope);
+
+			String cacheKey = "lookup\u0001" + connector.name() + "\u0001" + name + "\u0001" + query;
+			boolean cache = options.flag(prefix + "cache");
+			Object cached = cache ? scope.shared().get(cacheKey) : null;
+			CoreItem found;
+			if (cached != null) found = cached instanceof CoreItem ? (CoreItem) cached : null;
+			else
+			{
+				ItemQuery read = ItemQuery.nativeQuery(name, query).limit(1).withKeys();
+				List<String> select = options.getList(prefix + "select");
+				if (!select.isEmpty()) read.select(select.toArray(new String[0]));
+				List<CoreItem> items = connector.search(read).items();
+				found = items.isEmpty() ? null : items.get(0);
+				if (cache) scope.shared().put(cacheKey, found != null ? found : Boolean.FALSE);
+			}
+
+			log(key, name, query, found, cached != null);
+			if (found == null && options.flag(prefix + "required")) throw new ShellException("Lookup '" + key + "': nothing found in " + name + " for " + query);
+
+			scope = found != null ? scope.withRecord(key, found) : scope.with(key, new java.util.HashMap<String, Object>());
+		}
+
+		return scope;
+	}
+
+	private static void log(String key, String item, String query, CoreItem found, boolean cached)
+	{
+		org.slf4j.LoggerFactory.getLogger(ActionUtility.class).debug("lookup {}: {} {} -> {}{}", key, item, query, found != null ? found.getId() : "nothing",
+				cached ? " (cache)" : "");
 	}
 
 	/**

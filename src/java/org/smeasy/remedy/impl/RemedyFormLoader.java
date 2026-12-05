@@ -95,14 +95,19 @@ public final class RemedyFormLoader
 	public record FormInfo(ItemType type, Map<String, Integer> ids, Map<Integer, Field> fields, List<Integer> attachmentFields)
 	{
 		/**
-		 * Get the id of a field.
+		 * Get the id of a field, by its name or by its id written as text (<code>300483500</code>, also
+		 * <code>'300483500'</code> as in a qualification). The name wins: an id is taken only when no field has this name.
 		 *
-		 * @param name field name
+		 * @param name field name, or field id as text
 		 * @return field id, <code>null</code> if the form has no such field
 		 */
 		public Integer id(String name)
 		{
-			return ids.get(name);
+			Integer id = ids.get(name);
+			if (id != null) return id;
+
+			Integer number = number(name);
+			return number != null && fields.containsKey(number) ? number : null;
 		}
 
 		/**
@@ -158,6 +163,28 @@ public final class RemedyFormLoader
 				if (attachments || !attachmentFields.contains(id)) list.add(id);
 			}
 			return list.stream().mapToInt(Integer::intValue).toArray();
+		}
+
+		private static Integer number(String text)
+		{
+			if (text == null) return null;
+
+			String digits = text.length() > 2 && text.startsWith("'") && text.endsWith("'") ? text.substring(1, text.length() - 1) : text;
+			if (digits.isEmpty() || digits.length() > 10) return null;
+
+            for (int i = 0; i < digits.length(); i++)
+			{
+				if (!Character.isDigit(digits.charAt(i))) return null;
+			}
+
+			try
+			{
+				return Integer.valueOf(digits);
+			}
+			catch (NumberFormatException e)
+			{
+				return null;
+			}
 		}
 	}
 

@@ -1,7 +1,33 @@
+1.3.1
+=====
+10. Named lookups (as @[...] in AREasy): -lookup.<key>.item / .q / .config / .select / .cache /
+    .required, used in data have been reimplemented in SMEasy, doing one search for all values
+    (${pct.$id}, ${pct.179}), etc.
+09. Implementation of markers |field| and ||value|| in -q, -where, -match.q and lookups to avoid
+    escaping of quotes multiple times into a complex expression
+08. Fixing data command to implement -attachments switch that copies the attachments of
+    the source records too (Remedy: in the attachment field of the same name, e.g.
+    z2AF Work Log02, when the target form has it); -attachments.map
+    "Attachment 1=z2AF Work Log01,..." for other fields (names or ids), Remedy and Helix;
+    In ServiceNow no attachment fields exist like in Helix/Remedy, but a file the target
+    record already has, with the same name and size, is not attached again by -attachments
+07. Remedy merge.multimatch / data -merge.multimatch: several entries matching the merge keys,
+    nothing (default), first or all
+06. data -merge.type / -merge.options: merge type and options of one command (Remedy),
+    over those of the connector file
+05. Fixing Remedy merge in one call to the server (mergeEntry on the keys, as in AREasy),
+    no search before and no read after; merge.type / merge.options in the connector file
+    (dupmerge, noworkflow, norequired, nopattern)
+04. For a new record are accepted as data also gets the values of -Q attr=value (no need
+    to repeat them in -D)
+03. In Remedy connector the field ids are accepted instead of field names (-Q, -where, -D,
+    -select, -sort)
+02. Periodic report every -chunk records (read, processed, created/updated, errors, time, rate)
+    for data, import, export and flow (as in AREasy); -progress.every <n> for another interval
+01. Fix read command to act over query criterias (-q, -Q and -where) not only by primary id
+
 1.3.0
 =====
-13. -progress: periodic report every -chunk records (read, processed, created / updated, errors, time, rate) for
-    data, import, export and flow (as in AREasy); -progress.every <n> for another interval
 11. Shell version (also smeasy -version): version and build time of SMEasy, Java, system, home,
     Karaf, connectors
 10. ServiceNow connector: the fields of -Q / -where are checked against the table before

@@ -94,17 +94,20 @@ public final class RemedyValues
 		{
 			int fieldId = value.getKey();
 			String name = form.name(fieldId);
-			if (name == null || RemedyFormLoader.FormInfo.isSystem(fieldId)) continue;
+
+            if (name == null || RemedyFormLoader.FormInfo.isSystem(fieldId)) continue;
 
 			AttributeDefinition definition = form.type().attribute(name);
 			if (form.attachmentFields().contains(fieldId))
 			{
 				item.dropAttachment(name);
 				Object content = value.getValue() != null ? value.getValue().getValue() : null;
-				if (attachments != null && content instanceof AttachmentValue)
+
+                if (attachments != null && content instanceof AttachmentValue)
 				{
 					item.setAttachment(attachment(item.getName(), id, fieldId, name, definition, (AttachmentValue) content, attachments));
 				}
+
 				continue;
 			}
 
@@ -114,6 +117,7 @@ public final class RemedyValues
 				attribute = new Attribute(name, definition);
 				item.setAttribute(attribute);
 			}
+
 			attribute.load(java(value.getValue(), form, fieldId), null);
 		}
 
@@ -166,8 +170,8 @@ public final class RemedyValues
 		for (Attribute attribute : attributes)
 		{
 			Integer id = form.id(attribute.getName());
-			if (id == null) throw new ConversionException("Form '" + form.type().name() + "' has no field '" + attribute.getName() + "'",
-					attribute.getName(), Object.class, String.valueOf(attribute.getValue()), null);
+
+			if (id == null) throw new ConversionException("Form '" + form.type().name() + "' has no field '" + attribute.getName() + "'", attribute.getName(), Object.class, String.valueOf(attribute.getValue()), null);
 
 			entry.put(id, value(attribute.getName(), attribute.getValue(), form, id));
 		}

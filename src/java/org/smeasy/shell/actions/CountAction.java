@@ -38,7 +38,7 @@ public final class CountAction implements ShellAction
 	@Override
 	public String usage()
 	{
-		return "count <item> [-config <conn>] [-q <query> | -Q attr=value ...]\n" + ActionUtility.QUERY_HELP + "Examples: count incident -Q active=true   (default connector)\n"
+		return "count <item> [-config <conn>] [-q <query> | -Q attr=value ... | -where <criteria>]\n" + ActionUtility.QUERY_HELP + "Examples: count incident -Q active=true   (default connector)\n"
 				+ "          count incident -config pdi -Q active=true";
 	}
 

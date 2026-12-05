@@ -108,6 +108,7 @@ public final class ImportAction implements ShellAction
 				+ "  -when <jexl>        condition on the row (F), e.g. F.B != ''\n"
 				+ "  -call <action>      nested action, usually data; its options: unprefixed or call.<option>\n"
 				+ "  -force              continue after an error; -sleep <ms> pause between rows\n"
+				+ "  -progress           print a progress line every -chunk records (read, processed, outcomes, errors, time, rate);\n                      -progress.every <n> for another interval\n"
 				+ "Variables: ${A}, ${B}, ... (columns), ${1}, ${2}, ... (column numbers), ${F.Name} (with -header)\n"
 				+ "Variables: ${F.COLUMN} for a data source (column labels as given by the database)\n"
 				+ "Examples:\n"

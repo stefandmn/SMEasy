@@ -402,7 +402,7 @@ Product-Years: ${project.years}
 	  the shell, so that a library is used when it is there; bin/smeasy.exe (Windows) and bin/smeasy.run (Linux, macOS)
 	  wrap it. The libraries are never copied into one big jar: each one is in libs/ once.
 	  -->
-	<target name="3.1.Bin-CLI" depends="3.0.Bin" description="Build bin/smeasy-boot.jar, bin/smeasy.exe and bin/smeasy.run (bootstrap of the command line)">
+	<target name="3.1.Bin-Boot" depends="3.0.Bin" description="Build bin/smeasy-boot.jar, bin/smeasy.exe and bin/smeasy.run (bootstrap of the command line)">
 		<mkdir dir="${dist.dir}/bin"/>
 		<jar destfile="${dist.dir}/bin/${project.name}-boot.jar">
 			<fileset dir="${build.classes.dir}" includes="org/smeasy/boot/**"/>
@@ -571,7 +571,7 @@ Product-Years: ${project.years}
 
 
 	<!-- Create distribution -->
-	<target name="6.0.Dist" depends="3.1.Bin-CLI, 5.0.Docs" description="Create the distribution and its archive (zip)">
+	<target name="6.0.Dist" depends="3.1.Bin-Boot, 5.0.Docs" description="Create the distribution and its archive (zip)">
         <mkdir dir="${dist.dir}"/>
         <mkdir dir="${dist.bin.dir}"/>
         <mkdir dir="${dist.cfg.dir}"/>
@@ -671,43 +671,6 @@ Product-Years: ${project.years}
 		<echo message="Package: ${build.dir}/${project.name}-${project.version}.zip"/>
 	</target>
 
-	<!--
-	  Light distribution: only the standalone command line, without Karaf and without Kafka. It is the distribution
-	  of 6.0.Dist without conf/karaf (features.xml, kar), smeasy-osgi.jar, the Kafka client and its compression
-	  libraries (kafka-clients, lz4-java, snappy-java) and the Kafka source template; the Kafka sources then say
-	  that the Kafka client is missing. Output: .out/dist/smeasy-lite and .out/smeasy-lite-<version>.zip.
-	  -->
-	<target name="6.1.Dist-LITE" depends="6.0.Dist" description="Create the light distribution: standalone command line only, no Karaf, no Kafka">
-		<property name="dist.lite.dir" value="${build.dir}/dist/${project.name}-lite"/>
-		<property name="dist.lite.zip" value="${build.dir}/${project.name}-lite-${project.version}.zip"/>
-		<patternset id="dist.lite.excludes">
-			<exclude name="conf/karaf/**"/>
-			<exclude name="conf/templates/${project.name}-kafka.properties"/>
-			<exclude name="libs/${project.name}-osgi.jar"/>
-			<exclude name="libs/optional/kafka-clients-*.jar"/>
-			<exclude name="libs/optional/lz4-java-*.jar"/>
-			<exclude name="libs/optional/snappy-java-*.jar"/>
-			<exclude name="libs/optional/zstd-jni-*.jar"/>
-		</patternset>
-
-		<delete dir="${dist.lite.dir}"/>
-		<copy todir="${dist.lite.dir}">
-			<fileset dir="${dist.dir}">
-				<patternset refid="dist.lite.excludes"/>
-			</fileset>
-		</copy>
-		<chmod perm="755">
-			<fileset dir="${dist.lite.dir}/bin" includes="${project.name},${project.name}.exe,${project.name}.run"/>
-		</chmod>
-
-		<delete file="${dist.lite.zip}"/>
-		<zip destfile="${dist.lite.zip}">
-			<zipfileset dir="${dist.lite.dir}" prefix="${project.name}-${project.version}" excludes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run"/>
-			<zipfileset dir="${dist.lite.dir}" prefix="${project.name}-${project.version}" includes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run" filemode="755"/>
-		</zip>
-		<echo message="Light package (no Karaf, no Kafka): ${dist.lite.zip}"/>
-	</target>
-
 
 	<!-- Documentation of the distribution: javadoc in docs/api and the manuals as PDF in docs/ -->
  	<target name="5.0.Docs" depends="5.1.Docs-Javadoc, 5.2.Docs-Man" description="Generate the javadoc and PDF manuals"/>
@@ -749,7 +712,7 @@ Product-Years: ${project.years}
 	<!--
 	  Local deployment in deployment.path (build.properties), for testing on this machine. It depends only on the jars
 	  (3.0.Bin): the other parts are installed when the targets already run have built them in .out/dist, and the rest of
-	  the installation is left as it is, so that only a part of the build may be run (e.g. 3.1.Bin-CLI or 5.0.Docs before):
+	  the installation is left as it is, so that only a part of the build may be run (e.g. 3.1.Bin-Boot or 5.0.Docs before):
 	  - the SMEasy jars (always built by 3.0.Bin; the installed ones are replaced);
 	  - the libraries of libs, libs/optional, libs/jdbc and libs/remedy (always, from the project);
 	  - bin/smeasy-boot.jar, bin/smeasy.exe, bin/smeasy.run (each one when built), the launchers and the texts;

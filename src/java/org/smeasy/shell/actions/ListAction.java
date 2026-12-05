@@ -62,9 +62,9 @@ public final class ListAction implements ShellAction
 			try
 			{
 				Map<String, String> source = context.source(name);
-				String where = source.get("url") != null ? source.get("url")
-						: source.get("datasource") != null ? "DataSource " + source.get("datasource") : source.get("bootstrap.servers") + " " + source.get("topic");
-				rows.add(Arrays.asList(name, source.get("type"), "source " + where));
+				String where = source.get("url") != null ? source.get("url") : source.get("datasource") != null ? "DataSource " + source.get("datasource") : source.get("bootstrap.servers") + " " + source.get("topic");
+
+                rows.add(Arrays.asList(name, source.get("type"), "source " + where));
 			}
 			catch (RuntimeException e)
 			{
@@ -74,6 +74,7 @@ public final class ListAction implements ShellAction
 		}
 
 		ActionUtility.table(context.out(), Arrays.asList("Name", "Type", "Connector"), rows);
+
 		return ShellResult.NONE;
 	}
 }

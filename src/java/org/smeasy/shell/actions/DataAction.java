@@ -14,6 +14,7 @@ package org.smeasy.shell.actions;
  */
 
 import org.smeasy.core.api.Connector;
+import org.smeasy.core.api.model.AttachmentAttribute;
 import org.smeasy.core.api.model.Attribute;
 import org.smeasy.core.api.model.CoreItem;
 import org.smeasy.core.api.query.Criteria;
@@ -23,6 +24,7 @@ import org.smeasy.core.api.query.SysAttr;
 import org.smeasy.core.api.schema.AttributeDefinition;
 import org.smeasy.core.api.schema.AttributeType;
 import org.smeasy.core.api.schema.ItemType;
+import org.smeasy.core.spi.MergeSupport;
 import org.smeasy.shell.ShellAction;
 import org.smeasy.shell.ShellContext;
 import org.smeasy.shell.ShellException;
@@ -45,6 +47,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -73,8 +76,8 @@ public final class DataAction implements ShellAction
 
 	/** Options used by this action (not inherited by a nested action). */
 	static final Set<String> OWN = new HashSet<>(Arrays.asList("op", "id", "q", "Q", "where", "D", "source", "match", "select", "limit", "chunk",
-			"keys", "nocopy", "when", "transform", "call", "createifnotexist", "updateifexists", "identifiedonly", "firstmatch", "report",
-			"dataout", "errorsout", "display", "separator", "sleep", "progress"));
+			"keys", "nocopy", "qvalues", "when", "transform", "call", "createifnotexist", "updateifexists", "identifiedonly", "firstmatch", "report",
+			"dataout", "errorsout", "display", "separator", "sleep", "progress", "merge", "attachments", "lookup"));
 
 	/** Prefix of the <code>-match.cache</code> indexes in {@link ShellContext#shared()} */
 	static final String CACHE = "data.match|";
@@ -103,6 +106,11 @@ public final class DataAction implements ShellAction
 				+ "  -select <a,b>       attributes read from the source (default: all)\n"
 				+ "  -limit <n>          maximum number of source records; -chunk <n> page size (default 100)\n"
 				+ "  -identifiedonly     do nothing when no source record is found (default: one operation with S empty)\n"
+				+ "Lookups (as @[...] in AREasy), run once per command call, or per source record when the query uses S.:\n"
+				+ "  -lookup.<key>.item <item> -lookup.<key>.q <query>   first record of a native query, kept as variable <key>:\n"
+				+ "                      ${pct.$id}, ${pct.179}, ${pct.Name} in -Q, -D, -match, -when (one search for all)\n"
+				+ "  -lookup.<key>.config <conn> (default -config), .select a,b, .cache (same query once), .required (error if none)\n"
+				+ "Markers in -q, -where, -match.q and lookups (no escaping): |field| -> 'field', ||${A}|| -> \"value\"\n"
 				+ "Target record (variable T):\n"
 				+ "  -match <a,b>        find the target record by these attributes (values from S, else from -D)\n"
 				+ "  -match.q <query>    find the target record by a native query (templates allowed)\n"
@@ -111,6 +119,16 @@ public final class DataAction implements ShellAction
 				+ "                      them in memory: one request per changed record instead of a search per record\n"
 				+ "Values (record R):\n"
 				+ "  -D <attr=value>     value to write (repeatable); templates ${S.attr}, ${T.attr}, ${A}, ${= jexl}; NULL clears\n"
+				+ "  -merge.type <t>     merge on -keys, remedy: dupmerge (default), dupoverwrite, duperror, dupnewid;\n"
+				+ "                      -merge.options norequired,nopattern,noworkflow; -merge.multimatch nothing|first|all\n"
+				+ "                      (several entries matching the keys); default: the merge.* settings of the connector\n"
+				+ "  -qvalues            a created record (create, update -createifnotexist, merge) also gets the values of\n"
+				+ "                      -Q attr=value, so they are not repeated in -D (a -D of the same attribute wins);\n"
+				+ "                      in a merge on -keys only the -Q values of the keys\n"
+				+ "  -attachments        copy the attachments of the source too (another connector or item), in the attachment\n"
+				+ "                      field of the same name when the target has it; same file and size: not sent again\n"
+				+ "  -attachments.map <s=t,...> attachment field of the source -> field of the target (names or ids), e.g.\n"
+				+ "                      \"Attachment 1=z2AF Work Log01,Attachment 2=z2AF Work Log02\" (implies -attachments)\n"
 				+ "  -nocopy             do not copy the source values when the source is another connector or item\n"
 				+ "  -when <jexl>        condition on S, T (and F in an import); the record is skipped when false\n"
 				+ "  -transform <jexl>   script changing R before the write, e.g. R.set('state', S.state == '1' ? '2' : S.state)\n"
@@ -126,6 +144,7 @@ public final class DataAction implements ShellAction
 				+ "  -call <action>      run a nested action per source record, with the call.* options\n"
 				+ "Execution:\n"
 				+ "  -force              continue after an error; -sleep <ms> pause between records\n"
+				+ "  -progress           print a progress line every -chunk records (read, processed, outcomes, errors, time, rate);\n                      -progress.every <n> for another interval\n"
 				+ "  -report             print one line per processed record; -dataout <file> / -errorsout <file> write them\n"
 				+ "Examples:\n"
 				+ "  data -config demo -item incident -op update -Q active=true -Q priority=5 -D urgency=3 -report\n"
@@ -137,7 +156,7 @@ public final class DataAction implements ShellAction
 	public ShellResult run(ShellOptions options, ShellContext context)
 	{
 		long start = System.currentTimeMillis();
-		Run run = new Run(options, context);
+		Run run = new Run(options, ActionUtility.lookups(options, context, false));
 		try
 		{
 			run.execute();
@@ -170,6 +189,9 @@ public final class DataAction implements ShellAction
 		private ItemType targetType;
 		private Map<String, List<CoreItem>> index;
 		private final ShellProgress progress;
+		private final boolean attachments;
+		private final Map<String, String> attachmentMap;
+		private ShellContext scope;
 		private ShellResult result = ShellResult.NONE;
 
 		Run(ShellOptions options, ShellContext context)
@@ -180,7 +202,8 @@ public final class DataAction implements ShellAction
 			this.item = context.text(options.required("item"));
 			this.source = options.has("source") ? context.connector(context.text(options.get("source"))) : target;
 			this.sourceItem = context.text(options.get("source.item", item));
-			// a template, so that the operation may come from the row: -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'
+
+            // a template, so that the operation may come from the row: -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'
 			this.op = options.has("op") ? context.text(options.get("op")) : null;
 			this.call = options.get("call");
 			this.force = options.flag("force");
@@ -192,6 +215,8 @@ public final class DataAction implements ShellAction
 				throw new ShellException("Unknown operation '" + op + "' (create, update, delete, merge, migrate, validate, skip)");
 			}
 
+			this.attachmentMap = attachmentMap(options.getList("attachments.map"));
+			this.attachments = options.flag("attachments") || !attachmentMap.isEmpty();
 			this.progress = ShellProgress.of(options, context, "data " + item, options.getInt("chunk", ItemQuery.DEFAULT_LIMIT));
 			this.dataOut = writer(options.get("dataout"));
 			this.errorsOut = writer(options.get("errorsout"));
@@ -281,7 +306,7 @@ public final class DataAction implements ShellAction
 
 		private void cursor(CoreItem record)
 		{
-			ShellContext nested = record != null ? context.withRecord("S", record) : context;
+			ShellContext nested = ActionUtility.lookups(options, record != null ? context.withRecord("S", record) : context, true);
 			if (options.has("match") || options.has("match.q")) nested = nested.withRecord("T", match(record, nested));
 			if (!nested.test(options.get("when"))) return;
 
@@ -292,6 +317,7 @@ public final class DataAction implements ShellAction
 		{
 			// without a source record of its own, a nested action keeps the S and T of its parent
 			ShellContext scope = record != null ? context.withRecord("S", record) : context;
+			scope = ActionUtility.lookups(options, scope, true);
 
 			CoreItem existing = null;
 			if (options.has("match") || options.has("match.q")) existing = match(record, scope);
@@ -318,6 +344,7 @@ public final class DataAction implements ShellAction
 
 			String transform = options.get("transform");
 			if (transform != null) scope.with("R", write).scripts().execute(transform, scope.with("R", write).variables());
+			this.scope = scope;
 
 			if (log.isTraceEnabled())
 			{
@@ -344,7 +371,7 @@ public final class DataAction implements ShellAction
 				case "create":
 					if (!write.exists())
 					{
-						target.create(write);
+						create(write);
 						return "created";
 					}
 					if (options.flag("updateifexists")) return update(write);
@@ -353,7 +380,7 @@ public final class DataAction implements ShellAction
 					if (write.exists()) return update(write);
 					if (options.flag("createifnotexist"))
 					{
-						target.create(write);
+						create(write);
 						return "created";
 					}
 					return null;
@@ -366,11 +393,67 @@ public final class DataAction implements ShellAction
 					List<String> keys = options.getList("keys");
 					if (!keys.isEmpty())
 					{
-						target.merge(write, keys.toArray(new String[0]));
+						qvalues(write, keys);
+						merge(write, keys);
 						return "merged";
 					}
-					target.create(write);
+					create(write);
 					return "created";
+			}
+		}
+
+		/**
+		 * Create a record; with <code>-qvalues</code> it also gets the values of the <code>-Q</code> criteria that it
+		 * has not got yet (from <code>-D</code>, the source or the transform). Only here, where the record is surely new:
+		 * not in a merge on <code>-keys</code>, which can update an existing record.
+		 */
+		/**
+		 * Merge on keys, with <code>-merge.type</code> / <code>-merge.options</code> when given (connectors with
+		 * {@link MergeSupport}, e.g. remedy).
+		 */
+		private void merge(CoreItem write, List<String> keys)
+		{
+			Map<String, String> merge = new LinkedHashMap<>();
+			for (Map.Entry<String, String> option : options.pairs("merge.").entrySet()) merge.put(option.getKey(), context.text(option.getValue()));
+			if (merge.isEmpty())
+			{
+				target.merge(write, keys.toArray(new String[0]));
+				return;
+			}
+
+			if (!(target instanceof MergeSupport)) throw new ShellException("-merge.* options: the connector has no merge options (remedy only)");
+			try
+			{
+				((MergeSupport) target).mergeWith(write, merge, keys.toArray(new String[0]));
+			}
+			catch (IllegalArgumentException e)
+			{
+				throw new ShellException(e.getMessage(), e);
+			}
+		}
+
+		private void create(CoreItem write)
+		{
+			qvalues(write, null);
+			target.create(write);
+		}
+
+		/**
+		 * With <code>-qvalues</code>, give a record the values of the <code>-Q</code> criteria it has not got yet: all
+		 * of them for a create, only those of the keys for a merge on keys (the server may update an existing entry
+		 * found by the keys, which already has the key values).
+		 */
+		private void qvalues(CoreItem write, List<String> only)
+		{
+			if (!options.flag("qvalues")) return;
+
+			for (Map.Entry<String, String> pair : options.pairs("Q.").entrySet())
+			{
+				if (only != null && !only.contains(pair.getKey())) continue;
+				if (write.getAttribute(pair.getKey()) != null && write.get(pair.getKey()) != null) continue;
+
+				Object value = scope.value(pair.getValue());
+				if (value != null) write.set(pair.getKey(), value);
 			}
 		}
 
@@ -429,6 +512,58 @@ public final class DataAction implements ShellAction
 				if (definition == null || definition.readOnly() || definition.type() == AttributeType.ATTACHMENT || attribute.getValue() == null) continue;
 				if (!Objects.equals(write.get(attribute.getName()), attribute.getValue())) write.set(attribute.getName(), attribute.getValue());
 			}
+			if (attachments) copyAttachments(record, write);
+		}
+
+		/**
+		 * Read <code>-attachments.map source=target,...</code>: attachment field of the source (name or id) to the
+		 * attachment field of the target (name or id).
+		 */
+		private Map<String, String> attachmentMap(List<String> pairs)
+		{
+			Map<String, String> map = new LinkedHashMap<>();
+			for (String pair : pairs)
+			{
+				int equal = pair.indexOf('=');
+				if (equal <= 0 || equal == pair.length() - 1) throw new ShellException("-attachments.map: expected source=target, not '" + pair + "'");
+				map.put(pair.substring(0, equal).trim(), pair.substring(equal + 1).trim());
+			}
+			return map;
+		}
+
+		/**
+		 * Copy the attachments of the source record (<code>-attachments</code>) as new attachments named after the
+		 * target attachment field: the field of <code>-attachments.map</code> (source field by name or id), else the same
+		 * name, so that a connector keeps the same attachment field when the target has it (Remedy, Helix:
+		 * <code>z2AF Work Log02</code> stays <code>z2AF Work Log02</code>). An attachment the target already has (same
+		 * field, file name and size; without such a field, as on ServiceNow: same file name and size) is not sent again.
+		 */
+		private void copyAttachments(CoreItem record, CoreItem write)
+		{
+			for (AttachmentAttribute attachment : record.getAttachments())
+			{
+				String name = attachment.getName();
+				if (attachmentMap.containsKey(name)) name = attachmentMap.get(name);
+				else if (attachment.getDefinition() != null && attachmentMap.containsKey(attachment.getDefinition().id())) name = attachmentMap.get(attachment.getDefinition().id());
+
+				AttachmentAttribute current = null;
+				boolean same = false;
+				for (AttachmentAttribute stored : write.getAttachments())
+				{
+					if (stored.getName().equals(name) || stored.getDefinition() != null && name.equals(stored.getDefinition().id())) current = stored;
+					if (!stored.isNew() && Objects.equals(stored.getFileName(), attachment.getFileName()) && stored.getContentSize() == attachment.getContentSize()) same = true;
+				}
+				if (current != null && !current.isNew() && Objects.equals(current.getFileName(), attachment.getFileName())
+						&& current.getContentSize() == attachment.getContentSize()) continue;
+
+				// no attachment field of this name on the target (ServiceNow: attachments are records, not fields): a file
+				// of the same name and size is already there, it is not added again
+				if (current == null && same) continue;
+
+				if (current != null) write.dropAttachment(current.getName());
+				write.setAttachment(new AttachmentAttribute(name, null, null, attachment.getFileName(), attachment.getContentType(),
+						attachment.getContentSize(), null, null, attachment.getContent()));
+			}
 		}
 
 		private CoreItem match(CoreItem record, ShellContext scope)
@@ -436,7 +571,7 @@ public final class DataAction implements ShellAction
 			if (options.flag("match.cache") && options.has("match") && !options.has("match.q")) return cached(record, scope);
 
 			ItemQuery query;
-			if (options.has("match.q")) query = ItemQuery.nativeQuery(item, scope.text(options.get("match.q")));
+			if (options.has("match.q")) query = ItemQuery.nativeQuery(item, ActionUtility.qualification(options.get("match.q"), scope));
 			else
 			{
 				List<Criteria> criteria = new ArrayList<>();
@@ -450,6 +585,7 @@ public final class DataAction implements ShellAction
 				query = ItemQuery.of(item).where(criteria.size() == 1 ? criteria.get(0) : Criteria.and(criteria.toArray(new Criteria[0])));
 			}
 
+			if (attachments) query.withAttachments();
 			List<CoreItem> found = target.search(query.limit(2).withKeys()).items();
 			log.trace("data {}: match {} -> {} record(s)", item, options.has("match.q") ? options.get("match.q") : options.get("match"), found.size());
 			if (found.size() > 1 && !options.flag("firstmatch"))
@@ -544,6 +680,7 @@ public final class DataAction implements ShellAction
 		 */
 		private Iterator<CoreItem> records()
 		{
+			boolean attachments = this.attachments;
 			List<String> select = options.getList("select");
 			int limit = options.getInt("limit", 0);
 			int chunk = options.getInt("chunk", ItemQuery.DEFAULT_LIMIT);
@@ -552,6 +689,7 @@ public final class DataAction implements ShellAction
 			{
 				ItemQuery read = ItemQuery.of(sourceItem).withKeys();
 				if (!select.isEmpty()) read.select(select.toArray(new String[0]));
+				if (attachments) read.withAttachments();
 				CoreItem found = source.read(read, context.text(options.get("id")));
 				log.debug("data {}: source record {} {}", item, context.text(options.get("id")), found != null ? "found" : "not found");
 				return found != null ? Collections.singletonList(found).iterator() : Collections.<CoreItem>emptyIterator();
@@ -560,7 +698,7 @@ public final class DataAction implements ShellAction
 			if (options.has("q"))
 			{
 				List<String> ids = new ArrayList<>();
-				String query = context.text(options.get("q"));
+				String query = ActionUtility.qualification(options.get("q"), context);
 				for (int offset = 0; ; offset += chunk)
 				{
 					ItemPage<CoreItem> page = source.search(ItemQuery.nativeQuery(sourceItem, query).select().offset(offset).limit(chunk));
@@ -587,6 +725,7 @@ public final class DataAction implements ShellAction
 					{
 						ItemQuery read = ItemQuery.of(sourceItem).withKeys();
 						if (!select.isEmpty()) read.select(select.toArray(new String[0]));
+						if (attachments) read.withAttachments();
 						CoreItem found = source.read(read, next.next());
 						return found != null ? found : next();
 					}
@@ -620,6 +759,7 @@ public final class DataAction implements ShellAction
 
 					ItemQuery query = ItemQuery.of(sourceItem).where(where).orderBy(SysAttr.ID.attribute()).limit(chunk).withKeys();
 					if (!select.isEmpty()) query.select(select.toArray(new String[0]));
+					if (attachments) query.withAttachments();
 
 					List<CoreItem> items = source.search(query).items();
 					log.debug("data {}: chunk of {} source record(s) of {}{}", item, items.size(), sourceItem, last != null ? " after " + last : "");

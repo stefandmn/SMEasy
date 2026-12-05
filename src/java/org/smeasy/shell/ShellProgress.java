@@ -104,7 +104,8 @@ public final class ShellProgress
 		long millis = System.currentTimeMillis() - start;
 
 		StringBuilder line = new StringBuilder(label).append(": ").append(result.records()).append(" read, ").append(result.processed()).append(" processed");
-		if (!outcomes.isEmpty())
+
+        if (!outcomes.isEmpty())
 		{
 			line.append(" (");
 			boolean first = true;
@@ -115,6 +116,7 @@ public final class ShellProgress
 			}
 			line.append(')');
 		}
+
 		line.append(", ").append(result.errors()).append(" error(s), ").append(elapsed(millis));
 		if (millis > 0) line.append(", ").append(result.records() * 60000 / millis).append("/min");
 
@@ -127,6 +129,7 @@ public final class ShellProgress
 		long seconds = millis / 1000;
 		if (seconds < 60) return seconds + "s";
 		if (seconds < 3600) return (seconds / 60) + "m" + String.format("%02d", seconds % 60) + "s";
-		return (seconds / 3600) + "h" + String.format("%02d", seconds / 60 % 60) + "m";
+
+        return (seconds / 3600) + "h" + String.format("%02d", seconds / 60 % 60) + "m";
 	}
 }

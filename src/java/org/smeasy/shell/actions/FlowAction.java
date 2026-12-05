@@ -86,6 +86,7 @@ public final class FlowAction implements ShellAction
 				+ "  -<step>.onerror     stop (default) or continue\n"
 				+ "  -<step>.set.<var>   template evaluated before the step into a variable\n"
 				+ "  -<name> <value>     options without a dot are variables of all steps: ${name}\n"
+				+ "  -progress           a line per step done; the steps report their progress too (-progress.every <n>)\n"
 				+ "Results: ${a.status}, ${a.records}, ${a.processed}, ${a.errors}, ${a.count}, ${a.first.$id}, ${a.items.0.number},\n"
 				+ "  ${a.last.$id}, ${a.ids}, ${a.item.<attr>}, ${a.version}, ...\n"
 				+ "Example job file:\n"

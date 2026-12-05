@@ -92,10 +92,124 @@ class ShellActionUtilityTest
 		assertTrue(out.contains("data incident: 2 read, 2 processed (2 updated), 0 error(s)"), out);
 		assertTrue(out.contains("data incident: 4 read, 4 processed (4 updated), 0 error(s)"), out);
 		assertFalse(out.contains("data incident: 5 read"), "every 2 records only: " + out);
-		assertTrue(out.contains("/min"), out);
 
 		assertFalse(run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "group=g1", "-D", "group=g2").contains("processed ("),
 				"no report without -progress");
+	}
+
+	@Test
+	void criteriaValuesWrittenOnCreate()
+	{
+		run("data", "-config", "src", "-item", "incident", "-op", "update", "-createifnotexist", "-qvalues",
+				"-Q", "number=INC9", "-Q", "group=g9", "-Q", "state=NULL", "-D", "group=g7", "-D", "short_description=from Q");
+		Map<String, Object> created = null;
+		for (Map<String, Object> record : src.records("incident").values())
+		{
+			if ("INC9".equals(record.get("number"))) created = record;
+		}
+		assertNotNull(created, "created with the value of -Q number");
+		assertEquals("g7", created.get("group"), "-D wins over -Q");
+		assertEquals("from Q", created.get("short_description"));
+		assertNull(created.get("state"), "NULL not written");
+
+		int before = src.records("incident").size();
+		run("data", "-config", "src", "-item", "incident", "-op", "update", "-createifnotexist", "-Q", "number=INC8", "-D", "short_description=no Q");
+		assertEquals(before + 1, src.records("incident").size());
+		for (Map<String, Object> record : src.records("incident").values())
+		{
+			assertNotEquals("INC8", record.get("number"), "without -qvalues the -Q values are not written");
+		}
+	}
+
+	@Test
+	void mergeOptionsNeedAConnectorWithMergeSupport()
+	{
+		RuntimeException e = assertThrows(RuntimeException.class,
+				() -> run("data", "-config", "src", "-item", "incident", "-op", "merge", "-keys", "number", "-D", "number=INC7", "-merge.type", "dupmerge"));
+		assertTrue(e.getMessage().contains("the connector has no merge options"), e.getMessage());
+	}
+
+	@Test
+	void attachmentsAreCopiedAndMapped()
+	{
+		String source = src.records("incident").keySet().iterator().next();
+		src.attach("incident", source, "Att 1", "a.txt");
+		src.attach("incident", source, "Att 2", "b.txt");
+
+		String[] migrate = {"data", "-config", "dst", "-item", "incident", "-source", "src", "-Q", "number=INC1", "-match.q", "correlation_id=${S.number}", "-op", "merge",
+				"-D", "correlation_id=${S.number}", "-attachments.map", "Att 1=Log 3"};
+		run(migrate);
+		String target = dst.records("incident").keySet().iterator().next();
+		assertEquals(Map.of("Log 3", "a.txt", "Att 2", "b.txt"), dst.attachments("incident", target), "mapped field, else the same field");
+		assertEquals(2, dst.uploads);
+
+		run(migrate);
+		assertEquals(1, dst.records("incident").size(), "found again by correlation_id");
+		assertEquals(2, dst.uploads, "same files in the same fields: not sent again");
+
+		src.attach("incident", source, "Att 2", "c.txt");
+		run(migrate);
+		assertEquals("c.txt", dst.attachments("incident", target).get("Att 2"), "a changed file is sent again");
+		assertEquals(3, dst.uploads);
+
+		// a target without attachment fields (ServiceNow): the same file under another name is not added again
+		dst.attach("incident", target, "attachment:x1", "d.txt");
+		src.attach("incident", source, "Att 3", "d.txt");
+		run(migrate);
+		assertEquals(3, dst.uploads, "d.txt is already there");
+
+		RuntimeException e = assertThrows(RuntimeException.class, () -> run("data", "-config", "dst", "-item", "incident", "-source", "src", "-op", "merge",
+				"-match", "number", "-attachments.map", "Att 1"));
+		assertTrue(e.getMessage().contains("source=target"), e.getMessage());
+	}
+
+	@Test
+	void qualificationMarkersAsInAREasy()
+	{
+		ShellContext context = new ShellContext(shell, MemoryConnector::get, () -> Arrays.asList("src", "dst"), new PrintStream(bytes, true), dir)
+				.with("F", Map.of("A", "Laptop \"15\"", "B", "x|y"));
+		assertEquals("'200000003' = \"Laptop \"\"15\"\"\" AND '200000004' = \"x|y\" AND '7' = 1",
+				org.smeasy.shell.actions.ActionUtility.qualification("|200000003| = ||${A}|| AND |200000004| = ||${B}|| AND |7| = 1", context),
+				"quotes doubled, a | of a value is not a marker");
+		assertEquals("state=1", org.smeasy.shell.actions.ActionUtility.qualification("state=1", context), "no marker: unchanged");
+		assertEquals("'a' = \"true\"", org.smeasy.shell.actions.ActionUtility.qualification("|a| = ||${= false || true}||", context), "|| inside a JEXL template");
+		assertThrows(ShellException.class, () -> org.smeasy.shell.actions.ActionUtility.qualification("|a = 1", context));
+	}
+
+	@Test
+	void namedLookupOnceForSeveralValues()
+	{
+		dst.put("incident", "number", "INC1", "short_description", "target", "correlation_id", "C-1");
+		int before = dst.searches;
+		run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "number=INC2",
+				"-lookup.ref.config", "dst", "-lookup.ref.item", "incident", "-lookup.ref.q", "correlation_id=C-1",
+				"-D", "group=${ref.$id}", "-D", "short_description=${ref.short_description} ${ref.number}");
+		assertEquals(1, dst.searches - before, "one search for two values");
+		Map<String, Object> updated = null;
+		for (Map<String, Object> record : src.records("incident").values())
+		{
+			if ("INC2".equals(record.get("number"))) updated = record;
+		}
+		assertEquals(dst.records("incident").keySet().iterator().next(), updated.get("group"));
+		assertEquals("target INC1", updated.get("short_description"));
+
+		RuntimeException e = assertThrows(RuntimeException.class, () -> run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "number=INC2",
+				"-lookup.ref.config", "dst", "-lookup.ref.item", "incident", "-lookup.ref.q", "correlation_id=none", "-lookup.ref.required", "-D", "group=${ref.$id}"));
+		assertTrue(e.getMessage().contains("nothing found"), e.getMessage());
+
+		ShellContext context = new ShellContext(shell, MemoryConnector::get, () -> Arrays.asList("src", "dst"), new PrintStream(bytes, true), dir);
+		ShellOptions options = new ShellOptions();
+		options.set("lookup.ref.config", "dst");
+		options.set("lookup.ref.item", "incident");
+		options.set("lookup.ref.q", "correlation_id=C-1");
+		options.set("lookup.ref.cache", "true");
+		before = dst.searches;
+		for (int i = 0; i < 3; i++)
+		{
+			ShellContext scope = org.smeasy.shell.actions.ActionUtility.lookups(options, context.with("row", i), false);
+			assertEquals("C-1", scope.text("${ref.correlation_id}"));
+		}
+		assertEquals(1, dst.searches - before, "the same query once per command");
 	}
 
 	@Test

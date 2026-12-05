@@ -113,7 +113,8 @@ public final class RemedyQualification
 
 		Integer id = form.id(attribute);
 		if (id == null) throw new NotSupportedException("Form '" + form.type().name() + "' has no field '" + attribute + "'");
-		return id;
+
+        return id;
 	}
 
 	private static int core(SysAttr core, String attribute)

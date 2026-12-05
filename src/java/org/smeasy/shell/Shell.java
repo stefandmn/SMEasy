@@ -96,6 +96,7 @@ public final class Shell
 	public Shell register(ShellAction action)
 	{
 		actions.put(action.name(), action);
+
 		return this;
 	}
 
@@ -120,7 +121,8 @@ public final class Shell
 	{
 		ShellAction action = actions.get(name);
 		if (action == null) throw new ShellException("Unknown action '" + name + "'; known: " + actions.keySet());
-		return action;
+
+        return action;
 	}
 
 	/**
@@ -134,7 +136,8 @@ public final class Shell
 	public ShellResult run(ShellContext context, List<String> tokens)
 	{
 		if (tokens.isEmpty()) throw new ShellException("No action given; known: " + actions.keySet());
-		return run(context, tokens.get(0), ShellOptions.parse(new ArrayList<>(tokens.subList(1, tokens.size()))));
+
+        return run(context, tokens.get(0), ShellOptions.parse(new ArrayList<>(tokens.subList(1, tokens.size()))));
 	}
 
 	/** Option giving the log levels of one command (taken by the command line bootstrap and by the Karaf commands) */
@@ -170,9 +173,11 @@ public final class Shell
 			if (equal == 0) throw new ShellException("-loglevel: missing part before '=' in '" + text + "'");
 
 			if (logger.isEmpty()) logger = "org.smeasy";
-			else if (!logger.startsWith("org.") && !logger.startsWith("com.")) logger = "org.smeasy." + logger;
-			levels.put(logger, level);
+			    else if (!logger.startsWith("org.") && !logger.startsWith("com.")) logger = "org.smeasy." + logger;
+
+            levels.put(logger, level);
 		}
+
 		return levels;
 	}
 
@@ -197,6 +202,7 @@ public final class Shell
 		}
 
 		checkArguments(name, action, options);
+
 		if (options.has(LOG_LEVEL) && !context.isNested())
 		{
 			// the command line (bootstrap) and Karaf take -loglevel before the action runs: here it comes from a job file
@@ -207,16 +213,20 @@ public final class Shell
 		// logged: they may hold secrets or personal data
 		boolean top = !context.isNested();
 		long start = System.currentTimeMillis();
+
 		if (top) log.debug("{} started, options {}", name, options.keys());
-		else log.trace("{} started, options {}", name, options.keys());
+		    else log.trace("{} started, options {}", name, options.keys());
 
 		try
 		{
 			ShellResult result = action.run(options, context);
 			long millis = System.currentTimeMillis() - start;
-			if (top) log.info("{}: {} record(s) read, {} processed, {} error(s), {} ms", name, result.records(), result.processed(), result.errors(), millis);
-			if (top) log.debug("{} result: {}", name, result);
-			else log.trace("{} result: {}", name, result);
+
+            if (top) log.info("{}: {} record(s) read, {} processed, {} error(s), {} ms", name, result.records(), result.processed(), result.errors(), millis);
+
+            if (top) log.debug("{} result: {}", name, result);
+			    else log.trace("{} result: {}", name, result);
+
 			return result;
 		}
 		catch (RuntimeException e)
@@ -260,6 +270,7 @@ public final class Shell
 		boolean config = usage[0].contains(CONN);
 
 		if (!config) return action.usage();
+
 		return usage[0] + "\n" + CONN_HELP + (usage.length > 1 ? "\n" + usage[1] : "");
 	}
 }

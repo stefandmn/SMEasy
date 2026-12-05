@@ -14,7 +14,7 @@ with an OSGi model, but also keeping also the standalone and compact runtime for
 and simple integrations, to be able to run/initiate easy and in a simple manner tasks thats 
 needs to be reflected to the operational data layer (only) in target service management system.
 
-Version: 1.2.0 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
+Version: 1.3.1 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
 ## Modules
 
@@ -131,10 +131,10 @@ Build process is driven by Apache Ant, from the project root, see below the main
 ```sh
 ant 0.Clean 6.0.Dist     # jars, command line, docs, distribution in .out/dist/smeasy + .out/smeasy-<version>.zip
 ant 3.0.Bin              # jars only (one target per jar: 2.1.Core-JAR ... 2.6.Shell-JAR)
-ant 3.1.Bin-CLI          # bin/smeasy-boot.jar (bootstrap), bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
+ant 3.1.Bin-Boot         # bin/smeasy-boot.jar (bootstrap), bin/smeasy.exe (Windows, Launch4j), bin/smeasy.run (Linux / macOS)
 ant 5.0.Docs             # javadoc (5.1.Docs-Javadoc) and docs/INSTALL.pdf, SHELL.pdf, SOLUTION.pdf (5.2.Docs-Man)
 ant 7.0.Deploy           # local deployment in deployment.path (build.properties): the jars (built), plus the CLI binaries
-                         # and the docs when built before (e.g. ant 3.1.Bin-CLI 5.0.Docs 7.0.Deploy)
+                         # and the docs when built before (e.g. ant 3.1.Bin-Boot 5.0.Docs 7.0.Deploy)
 ```
 
 Just to have smooth build, there is an optional file `build.properties` 

@@ -296,6 +296,7 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		String count = Json.text(result.json().path("result").path("stats"), "count");
 		long value = count != null ? Long.parseLong(count) : 0;
 		log.debug("[{}] count {} [{}]: {}", name(), query.getName(), criteria, value);
+
 		return value;
 	}
 
