@@ -103,6 +103,12 @@ public final class ShellContext
 	private ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, Function<String, Map<String, String>> sources,
 			Supplier<Collection<String>> sourceNames, PrintStream out, Path directory, Map<String, Object> variables, ShellContext root)
 	{
+		this(shell, connectors, names, sources, sourceNames, out, directory, variables, root, root != null ? root.shared : new ConcurrentHashMap<String, Object>());
+	}
+
+	private ShellContext(Shell shell, Function<String, Connector> connectors, Supplier<Collection<String>> names, Function<String, Map<String, String>> sources,
+			Supplier<Collection<String>> sourceNames, PrintStream out, Path directory, Map<String, Object> variables, ShellContext root, Map<String, Object> shared)
+	{
 		this.shell = shell;
 		this.connectors = connectors;
 		this.names = names;
@@ -112,7 +118,7 @@ public final class ShellContext
 		this.directory = directory;
 		this.variables = variables;
 		this.root = root;
-		this.shared = root != null ? root.shared : new ConcurrentHashMap<String, Object>();
+		this.shared = shared;
 	}
 
 	/**
@@ -127,6 +133,18 @@ public final class ShellContext
 		Map<String, Object> child = new LinkedHashMap<>(variables);
 		child.put(name, value);
 		return new ShellContext(shell, connectors, names, sources, sourceNames, out, directory, child, root != null ? root : this);
+	}
+
+	/**
+	 * Get the same context writing to another console, e.g. one that prefixes the lines of a job: same variables,
+	 * same shared values, nested only when this one is.
+	 *
+	 * @param console console
+	 * @return context
+	 */
+	public ShellContext withOut(PrintStream console)
+	{
+		return new ShellContext(shell, connectors, names, sources, sourceNames, console, directory, new LinkedHashMap<>(variables), root, shared);
 	}
 
 	/**

@@ -29,7 +29,9 @@ import java.util.Map;
  * 	<li><code>merge.options</code>: <code>norequired</code> (no check of the required fields), <code>nopattern</code>
  * 	(no check of the field patterns), <code>noworkflow</code> (no filters fired), comma separated;</li>
  * 	<li><code>merge.multimatch</code>: several entries matching the merge keys, <code>nothing</code> (default: none is
- * 	changed), <code>first</code> (the first one is changed) or <code>all</code>.</li>
+ * 	changed), <code>first</code> (the first one is changed) or <code>all</code>;</li>
+ * 	<li><code>sessions</code>: AR sessions of the connector, used by concurrent calls (default 1: the calls are
+ * 	serialized), e.g. the parallel jobs of <code>run -parallel</code>.</li>
  * </ul>
  * Keys of the items: see {@link org.smeasy.core.api.config.KeyConfig}.
  *
@@ -38,8 +40,9 @@ import java.util.Map;
  * @param timeZone    time zone, <code>null</code> for the server default
  * @param mergeType   merge type and options of <code>mergeEntry</code> (<code>Constants.AR_MERGE_*</code>)
  * @param multimatch  multi-match option of <code>mergeEntry</code> (<code>Constants.AR_MERGE_MULTIOPTIONS_*</code>)
+ * @param sessions    AR sessions of the connector (at least 1)
  */
-public record RemedySettings(String authString, String locale, String timeZone, int mergeType, int multimatch)
+public record RemedySettings(String authString, String locale, String timeZone, int mergeType, int multimatch, int sessions)
 {
 	/** <code>AR_MERGE_ENTRY_DUP_ERROR</code> .. <code>AR_MERGE_ENTRY_DUP_MERGE</code> (values of the AR API) */
 	private static final int DUP_ERROR = 1, DUP_NEW_ID = 2, DUP_OVERWRITE = 3, DUP_MERGE = 4;
@@ -57,7 +60,20 @@ public record RemedySettings(String authString, String locale, String timeZone, 
 	{
 		Map<String, String> extra = config.extra();
 		return new RemedySettings(extra.get("auth.string"), extra.get("locale"), extra.get("timezone"),
-				mergeType(extra.get("merge.type"), extra.get("merge.options")), multimatch(extra.get("merge.multimatch")));
+				mergeType(extra.get("merge.type"), extra.get("merge.options")), multimatch(extra.get("merge.multimatch")), sessions(extra.get("sessions")));
+	}
+
+	private static int sessions(String sessions)
+	{
+		if (sessions == null || sessions.trim().isEmpty()) return 1;
+		try
+		{
+			return Math.max(1, Integer.parseInt(sessions.trim()));
+		}
+		catch (NumberFormatException e)
+		{
+			throw new IllegalArgumentException("sessions must be a number: " + sessions, e);
+		}
 	}
 
 	/**

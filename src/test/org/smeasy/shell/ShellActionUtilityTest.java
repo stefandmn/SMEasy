@@ -197,6 +197,18 @@ class ShellActionUtilityTest
 				"-lookup.ref.config", "dst", "-lookup.ref.item", "incident", "-lookup.ref.q", "correlation_id=none", "-lookup.ref.required", "-D", "group=${ref.$id}"));
 		assertTrue(e.getMessage().contains("nothing found"), e.getMessage());
 
+		before = dst.searches;
+		run("data", "-config", "src", "-item", "incident", "-op", "update", "-Q", "number=INC4",
+				"-lookup.ref.config", "dst", "-lookup.ref.item", "incident", "-lookup.ref.q", "correlation_id=C-1", "-lookup.ref.when", "S['group'] != null && S['group'] != ''",
+				"-D", "short_description=${ref.$id}x");
+		assertEquals(0, dst.searches - before, "condition false: no search");
+		boolean found = false;
+		for (Map<String, Object> record : src.records("incident").values())
+		{
+			if ("INC4".equals(record.get("number"))) found = "x".equals(record.get("short_description"));
+		}
+		assertTrue(found, "the lookup values are empty");
+
 		ShellContext context = new ShellContext(shell, MemoryConnector::get, () -> Arrays.asList("src", "dst"), new PrintStream(bytes, true), dir);
 		ShellOptions options = new ShellOptions();
 		options.set("lookup.ref.config", "dst");
@@ -210,6 +222,19 @@ class ShellActionUtilityTest
 			assertEquals("C-1", scope.text("${ref.correlation_id}"));
 		}
 		assertEquals(1, dst.searches - before, "the same query once per command");
+
+		// cache of 2 results: the least recently used one is dropped
+		dst.put("incident", "number", "INC2", "correlation_id", "C-2");
+		dst.put("incident", "number", "INC3", "correlation_id", "C-3");
+		ShellContext small = new ShellContext(shell, MemoryConnector::get, () -> Arrays.asList("src", "dst"), new PrintStream(bytes, true), dir);
+		options.set("lookup.cache.size", "2");
+		before = dst.searches;
+		for (String value : new String[]{"C-1", "C-2", "C-1", "C-3", "C-1", "C-2"})
+		{
+			options.set("lookup.ref.q", "correlation_id=" + value);
+			assertEquals(value, org.smeasy.shell.actions.ActionUtility.lookups(options, small, false).text("${ref.correlation_id}"));
+		}
+		assertEquals(4, dst.searches - before, "C-1, C-2, C-3 searched, C-1 kept (recently used), C-2 dropped by C-3 and searched again");
 	}
 
 	@Test
@@ -327,9 +352,48 @@ class ShellActionUtilityTest
 	{
 		Files.writeString(dir.resolve("job.properties"), "action = data\nconfig = src\nitem = incident\nop = update\nQ.state = 2\nD.group = from-job\n");
 		String out = run("run", "job.properties", "-limit", "1");
-		assertTrue(out.contains("Job job.properties: data"), out);
+		assertTrue(out.contains("[job] Job job: data") && out.contains("Job job done: "), out);
 		assertEquals("from-job", src.records("incident").get("0002").get("group"));
 		assertNull(src.records("incident").get("0004").get("group"), "-limit given on the command line");
+	}
+
+	@Test
+	void severalJobsInOneFile() throws IOException
+	{
+		Files.createDirectories(dir.resolve("jobs"));
+		Files.writeString(dir.resolve("jobs/batch.properties"), "# Several jobs\njobs = set-2, set-1, count\n"
+				+ "action = data\nconfig = src\nitem = incident\nop = update\n"
+				+ "set-2.description = group of the state 2\nset-2.Q.state = 2\nset-2.D.group = g2\n"
+				+ "set-1.Q.state = 1\nset-1.D.group = g1\n"
+				+ "count.action = count\n");
+
+		String all = run("run", "batch");
+		assertTrue(all.indexOf("Job batch:set-2: data") < all.indexOf("Job batch:set-1: data")
+				&& all.indexOf("Job batch:set-1: data") < all.indexOf("Job batch:count: count"), "in the order of 'jobs': " + all);
+		assertEquals("g2", src.records("incident").get("0002").get("group"));
+		assertEquals("g1", src.records("incident").get("0001").get("group"));
+
+		String one = run("run", "batch:set-*", "-D", "group=cli");
+		assertTrue(one.contains("set-2") && one.contains("set-1") && !one.contains(":count"), one);
+		assertEquals("cli", src.records("incident").get("0001").get("group"), "command line overrides");
+
+		String list = run("run");
+		assertTrue(list.contains("batch:set-2") && list.contains("group of the state 2") && list.contains("batch:count"), list);
+
+		assertThrows(ShellException.class, () -> run("run", "batch:nope"));
+
+		// at the same time: every line of a job prefixed, all done
+		String parallel = run("run", "batch:set-*", "-parallel", "-D", "group=par");
+		assertTrue(parallel.contains("Running 2 jobs in parallel (2 at a time)") && parallel.contains("[batch:set-1] Job batch:set-1 done")
+				&& parallel.contains("[batch:set-2] Job batch:set-2 done"), parallel);
+		assertEquals("par", src.records("incident").get("0001").get("group"));
+		assertEquals("par", src.records("incident").get("0002").get("group"));
+		for (String line : parallel.split("\\R"))
+		{
+			if (line.startsWith("batch:") || line.isEmpty()) fail("a line without its job: " + line);
+		}
+		Files.writeString(dir.resolve("jobs/bad.properties"), "jobs = D\naction = count\n");
+		assertThrows(ShellException.class, () -> run("run", "bad"), "an option prefix is not a job name");
 	}
 
 	@Test

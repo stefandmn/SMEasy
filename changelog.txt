@@ -1,3 +1,17 @@
+1.3.2
+=====
+05. run -parallel [-parallel.max n]: the jobs of a file at the same time (also parallel = true in the file);
+    every line of a job prefixed with [file:job], the job as thread name in the log, a line of counters at the end
+    of each job; Remedy connector: sessions = n, AR sessions for concurrent calls (default 1)
+04. -lookup.<key>.when <jexl>: no search when the condition is false (e.g. an empty login), empty values
+03. Several jobs in one job file: jobs = a, b, ...; shared keys without prefix,
+    <job>.<key> for one job; run file (all, in order), run file:a,b or file:*-2021
+    (patterns); the list shows file:job
+02. Lookup cache limited (LRU): -lookup.cache.size <n> results kept per command, shared by all the
+    lookups with .cache, the least recently used dropped first (default 1000)
+01. Remedy merge on the Request ID (-keys $id): the classic AR merge, field 1 written, the
+    entry keeps its Request ID on the target server (as in AREasy); attachments in the same call
+
 1.3.1
 =====
 10. Named lookups (as @[...] in AREasy): -lookup.<key>.item / .q / .config / .select / .cache /

@@ -416,6 +416,31 @@ class RemedyConnectorTest
 	}
 
 	@Test
+	void mergeOnTheRequestIdKeepsTheId()
+	{
+		CoreItem copy = CoreItem.of(FORM).setId("INC000000000042").set("Short Description", "copied").set("Status", "New");
+		copy.setAttachment(new AttachmentAttribute("Attachment 2", null, null, "c.txt", "text/plain", 1, null, null,
+				AttachmentContent.ofBytes("c".getBytes(StandardCharsets.UTF_8), "text/plain")));
+		int searches = session.lastLimit;
+		remedy.merge(copy, "$id");
+
+		assertNull(session.lastQualification, "classic merge, no qualification");
+		assertEquals("INC000000000042", session.lastMergeEntry.get(1).getValue(), "Request ID written");
+		assertNotNull(session.lastMergeEntry.get(ATTACHMENT_2), "attachment in the same call");
+		assertTrue(session.entries.containsKey("INC000000000042"));
+		assertEquals("INC000000000042", copy.getId());
+		assertEquals(searches, session.lastLimit, "no search");
+
+		remedy.merge(CoreItem.of(FORM).setId("INC000000000042").set("Notes", "again"), "1");
+		assertEquals("again", session.entries.get("INC000000000042").get(NOTES).getValue());
+
+		CoreItem unnamed = CoreItem.of(FORM).setId("INC000000000043");
+		unnamed.addAttachment("x.txt", AttachmentContent.ofBytes("x".getBytes(StandardCharsets.UTF_8), "text/plain"));
+		assertThrows(IllegalArgumentException.class, () -> remedy.merge(unnamed, "$id"), "the free field is unknown before the merge");
+		assertThrows(IllegalArgumentException.class, () -> remedy.merge(CoreItem.of(FORM).set("Notes", "x"), "$id"), "no id");
+	}
+
+	@Test
 	void updateIfChecksTheConditionAndTheWrittenValues()
 	{
 		String id = store("claim", "New");
@@ -530,6 +555,35 @@ class RemedyConnectorTest
 		assertThrows(IllegalStateException.class, () -> remedy.describe(FORM));
 	}
 
+	@Test
+	void sessionPoolForConcurrentCalls() throws Exception
+	{
+		List<FakeSession> created = java.util.Collections.synchronizedList(new ArrayList<>());
+		RemedySession.Pool pool = new RemedySession.Pool(() ->
+		{
+			FakeSession fake = new FakeSession();
+			created.add(fake);
+			return fake;
+		}, 3);
+
+		pool.serverInfo(new int[]{1});
+		pool.serverInfo(new int[]{1});
+		assertEquals(1, pool.size(), "one call at a time: one session");
+
+		java.util.concurrent.ExecutorService threads = java.util.concurrent.Executors.newFixedThreadPool(8);
+		List<java.util.concurrent.Future<?>> calls = new ArrayList<>();
+		for (int i = 0; i < 40; i++) calls.add(threads.submit(() -> pool.fields(FORM)));
+		for (java.util.concurrent.Future<?> call : calls) call.get();
+		threads.shutdown();
+		assertTrue(pool.size() >= 1 && pool.size() <= 3, "at most 3 sessions: " + pool.size());
+
+		pool.close();
+		for (FakeSession fake : created) assertTrue(fake.closed);
+		assertThrows(IllegalStateException.class, () -> pool.fields(FORM));
+		assertEquals(4, org.smeasy.remedy.impl.RemedySettings.from(ConnectorConfig.builder().name("x").type("remedy").url("arsys://ar")
+				.auth(AuthConfig.basic("u", "p")).extra("sessions", "4").build()).sessions());
+	}
+
 	private static List<Integer> toList(int[] ids)
 	{
 		List<Integer> list = new ArrayList<>();
@@ -571,6 +625,7 @@ class RemedyConnectorTest
 		int merges;
 		int lastMergeType;
 		int lastMultimatch = -1;
+		Entry lastMergeEntry;
 		int sets;
 		int blobs;
 		boolean closed;
@@ -647,6 +702,21 @@ class RemedyConnectorTest
 			lastMergeType = mergeType;
 			lastMultimatch = multimatch;
 			lastQualification = qualification;
+			lastMergeEntry = entry;
+			if (qualification == null)
+			{
+				// classic merge on the Request ID (field 1 of the entry)
+				String id = String.valueOf(entry.get(1).getValue());
+				if (!entries.containsKey(id))
+				{
+					creates++;
+					Entry stored = new Entry();
+					for (Map.Entry<Integer, Value> value : entry.entrySet()) stored.put(value.getKey(), value.getValue());
+					entries.put(id, stored);
+				}
+				else set(form, id, entry);
+				return id;
+			}
 			List<String> ids = matches.containsKey(qualification) ? matches.get(qualification) : new ArrayList<String>();
 			if (ids.size() > 1) throw error(8986, "More than one entry matches the qualification");
 			if (ids.isEmpty()) return create(form, entry);

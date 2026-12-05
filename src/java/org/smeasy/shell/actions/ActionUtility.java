@@ -133,7 +133,13 @@ public final class ActionUtility
 	}
 
 	/** Names of the record variables a lookup cannot take */
-	private static final Set<String> RESERVED = new LinkedHashSet<>(List.of("S", "T", "F", "R"));
+	private static final Set<String> RESERVED = new LinkedHashSet<>(List.of("S", "T", "F", "R", "cache"));
+
+	/** Default size of the lookup cache: results kept per command, the least recently used ones dropped first */
+	public static final int LOOKUP_CACHE_SIZE = 1000;
+
+	/** Key of the lookup cache in {@link ShellContext#shared()} */
+	private static final String LOOKUP_CACHE = "lookup.cache";
 
 	/**
 	 * Resolve a query template with the markers of <a href="https://github.com/stefandmn/AREasy">AREasy</a>, so that
@@ -220,7 +226,9 @@ public final class ActionUtility
 
 	/**
 	 * Run the named lookups (<code>-lookup.&lt;key&gt;.item</code>, <code>.q</code>, <code>.config</code>,
-	 * <code>.select</code>, <code>.cache</code>, <code>.required</code>), as the <code>@[...]</code> lookups of
+	 * <code>.select</code>, <code>.cache</code>, <code>.required</code>, <code>.when</code>: JEXL condition, no search
+	 * when false; cache size <code>-lookup.cache.size</code>,
+	 * see {@link #lookupCache}), as the <code>@[...]</code> lookups of
 	 * AREasy: one search per lookup, its first record kept as the variable <code>key</code>, so that its fields are read
 	 * by name or id anywhere after (<code>${pct.$id}</code>, <code>${pct.179}</code>). A lookup may use the lookups
 	 * defined before it. With <code>perRecord</code> only the lookups using the source record (<code>S.</code>) run,
@@ -237,7 +245,7 @@ public final class ActionUtility
 		Set<String> keys = new LinkedHashSet<>();
 		for (String key : options.keys())
 		{
-			if (!key.startsWith("lookup.")) continue;
+			if (!key.startsWith("lookup.") || key.startsWith("lookup.cache.")) continue;
 			int dot = key.indexOf('.', "lookup.".length());
 			if (dot < 0) throw new ShellException("Lookup option -" + key + ": expected -lookup.<key>.item|q|config|select|cache|required");
 			keys.add(key.substring("lookup.".length(), dot));
@@ -249,8 +257,17 @@ public final class ActionUtility
 			String prefix = "lookup." + key + ".";
 			String q = options.get(prefix + "q");
 			if (q == null || !options.has(prefix + "item")) throw new ShellException("Lookup '" + key + "' needs -" + prefix + "item and -" + prefix + "q");
-			if (RESERVED.contains(key)) throw new ShellException("Lookup name '" + key + "' is reserved (S, T, F, R)");
-			if (q.contains("S.") != perRecord) continue;
+			if (RESERVED.contains(key)) throw new ShellException("Lookup name '" + key + "' is reserved (S, T, F, R, cache)");
+			String when = options.get(prefix + "when");
+			if ((q.contains("S.") || when != null && when.contains("S.")) != perRecord) continue;
+
+			// a condition on the values (e.g. the login is given): else no search, the lookup values are empty
+			if (when != null && !scope.test(when))
+			{
+				log(key, options.get(prefix + "item"), "skipped by .when", null, false);
+				scope = scope.with(key, new java.util.HashMap<String, Object>());
+				continue;
+			}
 
 			String conn = options.has(prefix + "config") ? scope.text(options.get(prefix + "config")) : null;
 			Connector connector = conn != null ? scope.connector(conn) : connector(options, scope);
@@ -258,8 +275,8 @@ public final class ActionUtility
 			String query = qualification(q, scope);
 
 			String cacheKey = "lookup\u0001" + connector.name() + "\u0001" + name + "\u0001" + query;
-			boolean cache = options.flag(prefix + "cache");
-			Object cached = cache ? scope.shared().get(cacheKey) : null;
+			Map<String, Object> cache = options.flag(prefix + "cache") ? lookupCache(options, scope) : null;
+			Object cached = cache != null ? cache.get(cacheKey) : null;
 			CoreItem found;
 			if (cached != null) found = cached instanceof CoreItem ? (CoreItem) cached : null;
 			else
@@ -269,7 +286,7 @@ public final class ActionUtility
 				if (!select.isEmpty()) read.select(select.toArray(new String[0]));
 				List<CoreItem> items = connector.search(read).items();
 				found = items.isEmpty() ? null : items.get(0);
-				if (cache) scope.shared().put(cacheKey, found != null ? found : Boolean.FALSE);
+				if (cache != null) cache.put(cacheKey, found != null ? found : Boolean.FALSE);
 			}
 
 			log(key, name, query, found, cached != null);
@@ -279,6 +296,36 @@ public final class ActionUtility
 		}
 
 		return scope;
+	}
+
+	/**
+	 * Get the cache of the lookups of a command: the results of the last <code>-lookup.cache.size</code> queries
+	 * (default {@value #LOOKUP_CACHE_SIZE}), shared by all the lookups; when full, the least recently used result is
+	 * dropped (LRU). Its size is set by the first lookup of the command.
+	 */
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> lookupCache(ShellOptions options, ShellContext context)
+	{
+		synchronized (context.shared())
+		{
+			Object cache = context.shared().get(LOOKUP_CACHE);
+			if (cache == null)
+			{
+				int size = Math.max(options.getInt(LOOKUP_CACHE + ".size", LOOKUP_CACHE_SIZE), 1);
+				cache = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, Object>(16, 0.75f, true)
+				{
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					protected boolean removeEldestEntry(Map.Entry<String, Object> eldest)
+					{
+						return size() > size;
+					}
+				});
+				context.shared().put(LOOKUP_CACHE, cache);
+			}
+			return (Map<String, Object>) cache;
+		}
 	}
 
 	private static void log(String key, String item, String query, CoreItem found, boolean cached)

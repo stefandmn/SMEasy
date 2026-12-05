@@ -79,7 +79,7 @@ import java.util.stream.StreamSupport;
 
 /**
  * Connector to BMC Remedy / Helix AR System over the AR Java API (RPC), for on-premise servers. Thread-safe (the
- * calls of one connector are serialized on one AR session); create it once and close it when no longer needed
+ * calls of one connector are serialized on one AR session, or spread over <code>sessions</code> AR sessions); create it once and close it when no longer needed
  * (closing logs out the AR session).
  * <pre>
  * RemedyConnector remedy = RemedyConnector.create(ConnectorConfig.builder()
@@ -176,8 +176,16 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 	{
 		check(config);
 		RemedySettings settings = RemedySettings.from(config);
-		URI url = config.url();
+		if (settings.sessions() == 1) return new RemedyConnector(config, new RemedySession.Server(user(config, settings)));
+		return new RemedyConnector(config, new RemedySession.Pool(() -> new RemedySession.Server(user(config, settings)), settings.sessions()));
+	}
 
+	/**
+	 * Create an AR server user of a configuration, not logged in.
+	 */
+	private static ARServerUser user(ConnectorConfig config, RemedySettings settings)
+	{
+		URI url = config.url();
 		ARServerUser user = new ARServerUser();
 		user.setServer(url.getHost());
 
@@ -192,7 +200,7 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 
         user.setTimeoutNormal((int) Math.max(1, config.timeout().getSeconds()));
 
-		return new RemedyConnector(config, new RemedySession.Server(user));
+		return user;
 	}
 
 	/**
@@ -422,7 +430,9 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 	/**
 	 * Merge an item on its keys in one call: the server updates the entry matching the keys or creates a new one
 	 * (<code>mergeEntry</code>), without a search before and without reading the entry back: the item gets the id
-	 * (when the server returns one) and its values are marked clean; merge type, options and multi-match option from
+	 * (when the server returns one) and its values are marked clean. On the Request ID alone (<code>$id</code> or
+	 * <code>1</code>) it is the classic merge of AR: the id of the item is written to field 1, so that the entry keeps
+	 * its Request ID (a copy between two servers). Merge type, options and multi-match option from
 	 * the settings <code>merge.type</code>, <code>merge.options</code> and <code>merge.multimatch</code>. An item with new attachments is merged by a search, then a create or an update
 	 * (the free attachment fields of the entry must be known). A new attachment named after an attachment field of the
 	 * form goes to that field, the others to the free attachment fields.
@@ -470,38 +480,65 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 	{
 		checkOpen();
 
-        if (keyAttributes.length == 0) throw new IllegalArgumentException("Merge requires at least one key attribute");
+		if (keyAttributes.length == 0) throw new IllegalArgumentException("Merge requires at least one key attribute");
 
-		List<Criteria> keys = new ArrayList<>();
+		// on the Request ID alone: the classic merge of AR (no qualification), the entry keeps its Request ID, as in AREasy
+		boolean byId = keyAttributes.length == 1 && isRequestId(keyAttributes[0]);
+		if (byId && (item.getId() == null || item.getId().isEmpty())) throw new IllegalArgumentException("A merge on the Request ID needs the id of the item");
 
-        for (String key : keyAttributes) keys.add(Criteria.eq(key, item.get(key)));
-
-        Criteria condition = Criteria.and(keys.toArray(new Criteria[0]));
-
-		for (AttachmentAttribute attachment : item.getAllAttachments())
+		Criteria condition = null;
+		if (!byId)
 		{
-			if (attachment.isNew() && !attachment.isRemoved()) return mergeBySearch(item, condition, keyAttributes);
+			List<Criteria> keys = new ArrayList<>();
+			for (String key : keyAttributes) keys.add(Criteria.eq(key, item.get(key)));
+			condition = Criteria.and(keys.toArray(new Criteria[0]));
 		}
 
 		String name = checkName(item.getName());
 		RemedyFormLoader.FormInfo form = form(name);
-		List<Attribute> written = new ArrayList<>();
 
-        for (Attribute attribute : item.getAttributes())
+		// new attachments named after an attachment field go in the same call; others need the free fields of the entry
+		Map<Integer, AttachmentAttribute> files = new LinkedHashMap<>();
+		for (AttachmentAttribute attachment : item.getAllAttachments())
+		{
+			if (!attachment.isNew() || attachment.isRemoved()) continue;
+
+			Integer field = form.id(attachment.getName());
+			if (field == null || !form.attachmentFields().contains(field) || files.containsKey(field))
+			{
+				if (byId) throw new IllegalArgumentException("Attachment '" + attachment.getFileName() + "': a merge on the Request ID needs attachments named after an attachment field");
+				return mergeBySearch(item, condition, keyAttributes);
+			}
+			files.put(field, attachment);
+		}
+
+		List<Attribute> written = new ArrayList<>();
+		for (Attribute attribute : item.getAttributes())
 		{
 			if ((attribute.getValue() != null || attribute.isModified()) && !isSystem(form, attribute.getName())) written.add(attribute);
 		}
 
 		Entry entry = RemedyValues.entry(written, form);
-		String qualification = RemedyQualification.criteria(condition);
+		for (Map.Entry<Integer, AttachmentAttribute> file : files.entrySet()) entry.put(file.getKey(), RemedyValues.attachment(file.getValue()));
+		if (byId) entry.put(RemedyFormLoader.REQUEST_ID, new Value(item.getId()));
+
+		String qualification = byId ? null : RemedyQualification.criteria(condition);
 		String id = call("merge", name, false, () -> session.merge(name, entry, qualification, mergeType, multimatch));
 		log.debug("[{}] merge {} on {} (type {}, multimatch {}): {}", config.name(), name, List.of(keyAttributes), mergeType, multimatch, id);
 
+		for (AttachmentAttribute file : files.values()) item.dropAttachment(file.getName());
+
 		// the server may return no id for an entry it updated (as handled in AREasy): the item keeps its own
-		if (id != null && !id.isEmpty()) item.setSystemFields(id, item.getCreatedOn(), item.getCreatedBy(), item.getModifiedOn(), item.getModifiedBy(), null, null);
+		String merged = id != null && !id.isEmpty() ? id : item.getId();
+		if (merged != null) item.setSystemFields(merged, item.getCreatedOn(), item.getCreatedBy(), item.getModifiedOn(), item.getModifiedBy(), null, null);
 		item.markClean();
 
 		return item;
+	}
+
+	private static boolean isRequestId(String key)
+	{
+		return SysAttr.fromAttribute(key) == SysAttr.ID || String.valueOf(RemedyFormLoader.REQUEST_ID).equals(key);
 	}
 
 	private CoreItem mergeBySearch(CoreItem item, Criteria condition, String... keyAttributes)

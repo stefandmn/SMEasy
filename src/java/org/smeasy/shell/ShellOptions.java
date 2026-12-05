@@ -51,7 +51,7 @@ public final class ShellOptions
 
 	/** Options without value: the token after them is not taken as their value */
 	public static final Set<String> FLAGS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("attachments", "cache", "createifnotexist",
-			"details", "firstmatch", "force", "header", "help", "identifiedonly", "nocopy", "progress", "qvalues", "report", "required", "total", "updateifexists")));
+			"details", "firstmatch", "force", "header", "help", "identifiedonly", "nocopy", "parallel", "progress", "qvalues", "report", "required", "total", "updateifexists")));
 
 	private final Map<String, List<String>> values = new LinkedHashMap<>();
 	private final List<String> arguments = new ArrayList<>();

@@ -20,6 +20,7 @@ Version: 1.3.1 · Java 17 · Runtime dependencies: Jackson and the SLF4J API onl
 
 | Jar | Content |
 |---|---|
+| `smeasy-boot` | bootloader to dynamically load the jars from `libs/` |
 | `smeasy-core` | public API (`org.smeasy.core.api.*`), SPI, HTTP transport (retry, TLS, proxy, Basic and OAuth 2.0), JSON |
 | `smeasy-snow` | ServiceNow adapter (Table and Attachment APIs), connector type `snow` |
 | `smeasy-helix` | BMC Helix / AR System adapter over the AR REST API (AR-JWT or OAuth 2.0 with Helix SSO), type `helix` |

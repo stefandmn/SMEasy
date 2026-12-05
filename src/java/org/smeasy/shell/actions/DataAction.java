@@ -110,6 +110,8 @@ public final class DataAction implements ShellAction
 				+ "  -lookup.<key>.item <item> -lookup.<key>.q <query>   first record of a native query, kept as variable <key>:\n"
 				+ "                      ${pct.$id}, ${pct.179}, ${pct.Name} in -Q, -D, -match, -when (one search for all)\n"
 				+ "  -lookup.<key>.config <conn> (default -config), .select a,b, .cache (same query once), .required (error if none)\n"
+				+ "  -lookup.<key>.when <jexl>  condition, e.g. S['Login_ID'] != null: when false no search, the values are empty\n"
+				+ "  -lookup.cache.size <n>  results kept by .cache, least recently used dropped first (default 1000)\n"
 				+ "Markers in -q, -where, -match.q and lookups (no escaping): |field| -> 'field', ||${A}|| -> \"value\"\n"
 				+ "Target record (variable T):\n"
 				+ "  -match <a,b>        find the target record by these attributes (values from S, else from -D)\n"
@@ -136,7 +138,8 @@ public final class DataAction implements ShellAction
 				+ "  -op create          create R (skipped if it exists, unless -updateifexists)\n"
 				+ "  -op update          update R (skipped if it does not exist, unless -createifnotexist)\n"
 				+ "  -op delete          delete R when it exists\n"
-				+ "  -op merge|migrate   update R when it exists, else merge on -keys a,b, else create\n"
+				+ "  -op merge|migrate   update R when it exists, else merge on -keys a,b, else create; -keys $id (Remedy: also 1)\n"
+				+ "                      keeps the id of the source record (Remedy: classic merge on the Request ID)\n"
 				+ "  -op validate        report 'on' (target exists) or 'off' per source record; -display on|off|all\n"
 				+ "  -op skip            do nothing (useful in a template: -op '${= F.OP == \"X\" ? \"skip\" : \"merge\"}')\n"
 				+ "  The operation is a template: -op '${= F.OP_TYPE == \"D\" ? \"delete\" : \"merge\"}'\n"
@@ -340,6 +343,14 @@ public final class DataAction implements ShellAction
 			log.trace("data {}: source {}, target {}, operation {}", item, record != null ? record.getId() : "-", existing != null ? existing.getId() : "none", op);
 			CoreItem write = existing != null ? existing : CoreItem.of(item);
 			if (record != null && record != existing && !options.flag("nocopy") && (source != target || !sourceItem.equals(item))) copy(record, write);
+
+			// merge on the id alone (-keys $id): the new record keeps the id of the source record (Remedy: Request ID)
+			List<String> mergeKeys = options.getList("keys");
+			if (existing == null && record != null && write.getId() == null && (op.equals("merge") || op.equals("migrate")) && mergeKeys.size() == 1
+					&& (SysAttr.fromAttribute(mergeKeys.get(0)) == SysAttr.ID || mergeKeys.get(0).equals("1")))
+			{
+				write.setId(record.getId());
+			}
 			for (Map.Entry<String, String> pair : options.pairs("D.").entrySet()) assign(write, pair.getKey(), scope.value(pair.getValue()));
 
 			String transform = options.get("transform");

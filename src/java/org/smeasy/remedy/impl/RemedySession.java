@@ -149,7 +149,8 @@ public interface RemedySession
 	 *
 	 * @param form          form name
 	 * @param entry         values
-	 * @param qualification qualification on the merge keys
+	 * @param qualification qualification on the merge keys, <code>null</code> for the classic merge on the Request ID
+	 *                      (field 1 of the entry)
 	 * @param mergeType     merge type and options (<code>Constants.AR_MERGE_*</code>)
 	 * @param multimatch    several matches: <code>Constants.AR_MERGE_MULTIOPTIONS_*</code>
 	 * @return id of the entry updated or created, may be empty
@@ -296,6 +297,8 @@ public interface RemedySession
 		public synchronized String merge(String form, Entry entry, String qualification, int mergeType, int multimatch) throws ARException
 		{
 			login();
+			if (qualification == null) return user.mergeEntry(form, entry, mergeType);
+
 			QualifierInfo qualifier = user.parseQualification(form, qualification);
 			return user.mergeEntry(form, entry, mergeType, qualifier, multimatch);
 		}
@@ -384,6 +387,188 @@ public interface RemedySession
 				user.logout();
 				loggedIn = false;
 			}
+		}
+	}
+
+	/**
+	 * Sessions used by concurrent calls (<code>sessions</code> of the connector): every call takes a free session,
+	 * created (and logged in) when needed up to the maximum, else waits for one.
+	 */
+	final class Pool implements RemedySession
+	{
+		private static final Logger log = LoggerFactory.getLogger(Pool.class);
+
+		private final java.util.function.Supplier<RemedySession> factory;
+		private final int max;
+		private final java.util.Deque<RemedySession> free = new java.util.ArrayDeque<>();
+		private final List<RemedySession> all = new ArrayList<>();
+		private boolean closed;
+
+		/**
+		 * Create a pool.
+		 *
+		 * @param factory creates a session
+		 * @param max     sessions at most
+		 */
+		public Pool(java.util.function.Supplier<RemedySession> factory, int max)
+		{
+			this.factory = factory;
+			this.max = Math.max(1, max);
+		}
+
+		/** A call on one session */
+		private interface Call<T>
+		{
+			T on(RemedySession session) throws ARException;
+		}
+
+		private <T> T call(Call<T> call) throws ARException
+		{
+			RemedySession session = take();
+			try
+			{
+				return call.on(session);
+			}
+			finally
+			{
+				release(session);
+			}
+		}
+
+		private synchronized RemedySession take()
+		{
+			while (true)
+			{
+				if (closed) throw new IllegalStateException("Connector closed");
+				if (!free.isEmpty()) return free.pop();
+				if (all.size() < max)
+				{
+					RemedySession session = factory.get();
+					all.add(session);
+					log.debug("AR session {} of {}", all.size(), max);
+					return session;
+				}
+				try
+				{
+					wait();
+				}
+				catch (InterruptedException e)
+				{
+					Thread.currentThread().interrupt();
+					throw new IllegalStateException("Interrupted while waiting for an AR session", e);
+				}
+			}
+		}
+
+		private synchronized void release(RemedySession session)
+		{
+			free.push(session);
+			notifyAll();
+		}
+
+		/**
+		 * Get the sessions created so far (tests).
+		 *
+		 * @return number of sessions
+		 */
+		public synchronized int size()
+		{
+			return all.size();
+		}
+
+		@Override
+		public List<Field> fields(String form) throws ARException
+		{
+			return call(s -> s.fields(form));
+		}
+
+		@Override
+		public List<Entry> list(String form, String qualification, int offset, int limit, List<SortInfo> sorts, int[] fieldIds, OutputInteger matches) throws ARException
+		{
+			return call(s -> s.list(form, qualification, offset, limit, sorts, fieldIds, matches));
+		}
+
+		@Override
+		public Entry get(String form, String id, int[] fieldIds) throws ARException
+		{
+			return call(s -> s.get(form, id, fieldIds));
+		}
+
+		@Override
+		public String create(String form, Entry entry) throws ARException
+		{
+			return call(s -> s.create(form, entry));
+		}
+
+		@Override
+		public String merge(String form, Entry entry, String qualification, int mergeType, int multimatch) throws ARException
+		{
+			return call(s -> s.merge(form, entry, qualification, mergeType, multimatch));
+		}
+
+		@Override
+		public void set(String form, String id, Entry entry) throws ARException
+		{
+			call(s ->
+			{
+				s.set(form, id, entry);
+				return null;
+			});
+		}
+
+		@Override
+		public void delete(String form, String id) throws ARException
+		{
+			call(s ->
+			{
+				s.delete(form, id);
+				return null;
+			});
+		}
+
+		@Override
+		public byte[] blob(String form, String id, int fieldId) throws ARException
+		{
+			return call(s -> s.blob(form, id, fieldId));
+		}
+
+		@Override
+		public Map<Integer, Value> serverInfo(int[] ids) throws ARException
+		{
+			return call(s -> s.serverInfo(ids));
+		}
+
+		@Override
+		public List<String> packingLists() throws ARException
+		{
+			return call(s -> s.packingLists());
+		}
+
+		@Override
+		public List<StructItemInfo> packingList(String name) throws ARException
+		{
+			return call(s -> s.packingList(name));
+		}
+
+		@Override
+		public byte[] exportDef(List<StructItemInfo> items) throws ARException
+		{
+			return call(s -> s.exportDef(items));
+		}
+
+		@Override
+		public void close()
+		{
+			List<RemedySession> sessions;
+			synchronized (this)
+			{
+				closed = true;
+				sessions = new ArrayList<>(all);
+				all.clear();
+				free.clear();
+				notifyAll();
+			}
+			for (RemedySession session : sessions) session.close();
 		}
 	}
 }

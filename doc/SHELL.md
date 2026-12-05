@@ -489,7 +489,9 @@ uses `S.`; a lookup may use the lookups defined before it.
 | `-lookup.<key>.config <conn>` | connector, by default the one of `-config` |
 | `-lookup.<key>.select a,b` | fields to read (default: all) |
 | `-lookup.<key>.cache` | the same query is searched once per command (many rows with the same values) |
+| `-lookup.cache.size <n>` | results kept by `.cache`, shared by all the lookups of the command; when full, the least recently used one is dropped (default 1000) |
 | `-lookup.<key>.required` | error when nothing is found (default: the values are empty) |
+| `-lookup.<key>.when <jexl>` | condition; when false there is no search and the values are empty, e.g. `S['Login_ID'] != null` |
 
 The fields of the record are read by name or by field id: `${pct.$id}`, `${pct.179}`, `${pct.Product Name}`, in
 `-Q`, `-D`, `-match`, `-when` and `-transform` (`pct.179`).
@@ -532,7 +534,8 @@ smeasy import -file ProductCatalog.xls -header -config czrem4vr -call data -item
    `delete`, `skip` (nothing), `merge`/`migrate` (update `R` if it exists, else `connector.merge` on `-keys`, else
    create; on Remedy the merge on `-keys` is one `mergeEntry` call, the server decides update or create, with
    `-merge.type dupmerge|dupoverwrite|duperror|dupnewid` and `-merge.options norequired,nopattern,noworkflow`, `-merge.multimatch nothing|first|all` for several entries
-   matching the keys; by default the `merge.*` settings of the connector file), `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` columns). Or `-call <action>`:
+   matching the keys; by default the `merge.*` settings of the connector file;
+   `-keys $id` is the classic AR merge on the Request ID: the record keeps the Request ID of the source), `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` columns). Or `-call <action>`:
    a nested action per source record (cursor), which inherits the options `data` does not use (`-config`, `-item`,
    `-force`) and gets its own `call.*` options. `-op` is a template, so the operation can come from the record or the
    row: `-op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'`.
@@ -640,6 +643,44 @@ op               = merge
 keys             = correlation_id
 D.correlation_id = ${S.$id}
 force            = true
+```
+
+**Several jobs in one file:** the key `jobs` lists them; the keys without a job prefix are shared by all the jobs,
+`<job>.<key>` belongs to one job and overrides a shared key (no dot in a job name, and not an option prefix as `D`,
+`Q`, `call`, `lookup`). `run file` runs all the jobs in the order of `jobs`; `run file:a,b` or `run file:*-2021`
+runs those given by names or patterns (`*`, `?`). The list shows every job as `file:job`.
+
+```properties
+# conf/jobs/incident-worklog.properties
+jobs             = upto-2020, 2021, delta
+action           = data
+config           = helixtest
+source           = remedy
+item             = HPD:WorkLog
+op               = merge
+keys             = $id
+upto-2020.where  = |6| < ||01/01/2021 12:00:00 AM||
+2021.where       = |6| >= ||01/01/2021 12:00:00 AM|| AND |6| < ||01/01/2022 12:00:00 AM||
+delta.where      = |6| >= ||12/01/2026 12:00:00 AM||
+```
+
+```sh
+smeasy run incident-worklog                   # upto-2020, 2021, delta
+smeasy run incident-worklog:2021 -limit 10    # one job
+```
+
+**One after the other or at the same time:** the jobs of a file run one after the other (a failure stops the
+rest); with `-parallel` (or `parallel = true` in the file) they run at the same time, `-parallel.max <n>` at most n
+at a time, and a failed job does not stop the others (the failures are listed at the end). `-parallel false` on the
+command line turns it off for a file that sets it. It works for every connector type; a Remedy / Helix AR connector
+uses one AR session, so give it `sessions = <n>` (one per parallel job), else its calls wait for each other.
+
+Every line of a job on the console starts with `[file:job]`, and the job ends with a line of its counters; in the
+log the thread is the job (`2026-12-05 13:27:33 [incident-2021:helpdesk] INFO ...`, with
+`org.slf4j.simpleLogger.showThreadName = true`, the default of `conf/logging.properties`).
+
+```sh
+smeasy run incident-2021 -parallel            # helpdesk, worklog, associations at the same time
 ```
 
 ## Flows
