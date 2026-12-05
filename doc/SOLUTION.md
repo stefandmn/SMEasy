@@ -1,11 +1,18 @@
 # SMEasy Architecture and Design
 
-**[SMEasy](https://github.com/stefandmn/SMEasy)** is a Java library that gives one programming 
-model for Service Management platforms like **ServiceNow**, **BMC Helix** and **BMC Remedy** - 
-becoming a vendor-neutral integration layer and CLI, exposing a complete set of processes 
-to manipulate operational data. 
+**[SMEasy](https://github.com/stefandmn/SMEasy)** is a Java library, an Integration Runtime
+and a smooth CLI that gives one programming model for Service Management platforms like
+**ServiceNow**, **BMC Helix** and **BMC Remedy** - becoming a vendor-neutral integration 
+layer, exposing a complete set of processes to manipulate operational data. 
+
 **SMEasy** could run as a standalone container, in Spring or Camel applications, and also as a 
 Karaf bundle, deployed in Apache Karaf runtime instances.
+
+> **Plenty of ready-to-use samples** for ServiceNow, Helix and Remedy are included 
+> in the OOTB distribution: data checks, data exports, data imports, bulk updates, daily flows 
+> and data migrations (within the same platform or between different platforms - Helix2Snow, 
+> Snow2Helix - for different sources like incidents, people, CMDB).
+> For more details, check [`doc/SAMPLES.md`](doc/SAMPLES.md) and `conf/jobs/samples/` files.
 
 Current release is 1.3.3.
 
