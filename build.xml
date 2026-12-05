@@ -663,10 +663,10 @@ Product-Years: ${project.years}
 			</manifest>
 		</jar>
 
-		<!-- the whole distribution in one archive, root folder smeasy-<version>/, launchers of bin/ kept executable -->
+		<!-- the whole distribution in one archive, root folder smeasy/ (the archive name keeps the version), launchers of bin/ kept executable -->
 		<zip destfile="${build.dir}/${project.name}-${project.version}.zip">
-			<zipfileset dir="${dist.dir}" prefix="${project.name}-${project.version}" excludes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run"/>
-			<zipfileset dir="${dist.dir}" prefix="${project.name}-${project.version}" includes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run" filemode="755"/>
+			<zipfileset dir="${dist.dir}" prefix="${project.name}" excludes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run"/>
+			<zipfileset dir="${dist.dir}" prefix="${project.name}" includes="bin/${project.name},bin/${project.name}.exe,bin/${project.name}.run" filemode="755"/>
 		</zip>
 		<echo message="Package: ${build.dir}/${project.name}-${project.version}.zip"/>
 	</target>
