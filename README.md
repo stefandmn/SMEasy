@@ -14,7 +14,7 @@ with an OSGi model, but also keeping also the standalone and compact runtime for
 and simple integrations, to be able to run/initiate easy and in a simple manner tasks thats 
 needs to be reflected to the operational data layer (only) in target service management system.
 
-Version: 1.3.2 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
+Version: 1.3.3 · Java 17 · Runtime dependencies: Jackson and the SLF4J API only.
 
 ## Modules
 
@@ -165,9 +165,8 @@ Just to have smooth build, there is an optional file `build.properties`
 - [`doc/SOLUTION.md`](doc/SOLUTION.md): architecture and design, the API, the adapters, OSGi / Karaf
 - [`doc/INSTALL.md`](doc/INSTALL.md): installation, command line, deployment in Apache Karaf
 - [`doc/SHELL.md`](doc/SHELL.md): shell commands, job files and flows
-- [`doc/SAMPLES.md`](doc/SAMPLES.md): sample jobs and command lines for every connector type (`conf/jobs/samples`)
+- [`doc/SAMPLES.md`](doc/SAMPLES.md): sample jobs and command lines (`conf/jobs/samples`)
 
-The distribution also has them as PDF in `docs/`.
 - [`changelog.txt`](changelog.txt)
 
 ## License

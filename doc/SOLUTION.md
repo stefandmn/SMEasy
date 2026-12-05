@@ -7,7 +7,7 @@ to manipulate operational data.
 **SMEasy** could run as a standalone container, in Spring or Camel applications, and also as a 
 Karaf bundle, deployed in Apache Karaf runtime instances.
 
-Current release is 1.3.2.
+Current release is 1.3.3.
 
 ## Origins
 
