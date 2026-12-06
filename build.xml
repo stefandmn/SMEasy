@@ -509,7 +509,7 @@ Product-Years: ${project.years}
 			<sysproperty key="smeasy.libs" file="${libs.dir}"/>
 			<sysproperty key="smeasy.tools" file="${libs.tools.dir}"/>
 			<!-- connector configuration templates checked by ConfigTemplatesTest -->
-			<sysproperty key="smeasy.templates" file="${res.dir}/conf"/>
+			<sysproperty key="smeasy.templates" file="${res.dir}/conf/templates"/>
 			<arg value="execute"/>
 			<arg value="--disable-banner"/>
 			<arg value="--details=tree"/>
@@ -613,10 +613,10 @@ Product-Years: ${project.years}
 		<!-- connector templates in conf/templates (so that "list" shows only the connectors of conf/), and
 		     conf/default.properties, the default connector of the command line (all keys commented out) -->
 		<copy todir="${dist.cfg.dir}/templates">
-			<fileset dir="${res.dir}/conf" includes="smeasy-*.properties"/>
+			<fileset dir="${res.dir}/conf/templates" includes="*.properties"/>
 		</copy>
 		<copy todir="${dist.cfg.dir}">
-			<fileset dir="${res.dir}/conf" includes="*.properties" excludes="smeasy-*.properties"/>
+			<fileset dir="${res.dir}/conf" includes="*.properties"/>
 		</copy>
 		<!-- job files: conf/jobs (run <name>), with an example that only reads, and the samples in conf/jobs/samples -->
 		<copy todir="${dist.cfg.dir}/jobs">
@@ -767,8 +767,6 @@ Product-Years: ${project.years}
 		</copy>
 
 		<!-- command line in one file: each one when built -->
-		<!-- smeasy-cli.jar of the versions before 1.3.0: replaced by bin/smeasy-boot.jar -->
-		<delete file="${deploy.dir}/${project.name}-cli.jar" quiet="true"/>
 		<copy todir="${deploy.dir}" overwrite="true">
 			<fileset dir="${dist.dir}" includes="bin/${project.name}-boot.jar,bin/${project.name}.exe,bin/${project.name}.run" erroronmissingdir="false"/>
 			<fileset dir="${basedir}" includes="LICENSE.txt,README.md,THIRD-PARTY.txt,changelog.txt"/>
@@ -809,10 +807,10 @@ Product-Years: ${project.years}
 			<fileset dir="${deploy.cfg.dir}" includes="smeasy-helix.properties,smeasy-remedy.properties,smeasy-snow.properties" erroronmissingdir="false"/>
 		</delete>
 		<copy todir="${deploy.cfg.dir}/templates" overwrite="true">
-			<fileset dir="${res.dir}/conf" includes="smeasy-*.properties"/>
+			<fileset dir="${res.dir}/conf/templates" includes="*.properties"/>
 		</copy>
 		<copy todir="${deploy.cfg.dir}">
-			<fileset dir="${res.dir}/conf" includes="*.properties" excludes="smeasy-*.properties">
+			<fileset dir="${res.dir}/conf" includes="*.properties">
 				<present present="srconly" targetdir="${deploy.cfg.dir}"/>
 			</fileset>
 		</copy>

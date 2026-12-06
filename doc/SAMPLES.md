@@ -1,32 +1,35 @@
 # SMEasy Samples
 
-Ready to use samples of the shell, for every connector type: `snow` (ServiceNow), 
-`remedy` (AR API) and `helix` (AR REST API). Each one is defined as a job file in 
-`conf/jobs/samples/`, and the same work written as command lines, 
-here and at the top of the file. Remember, the manual of the commands is `SHELL.md`.
+Here are described all ready to use samples of the shell, for all implemented connectors: 
+`snow` (ServiceNow), `remedy` (AR API) and `helix` (AR REST API). Each sample is defined 
+as a job file in `conf/jobs/samples/`, and the same works written as command lines, 
+check the explanations at the top of each file. Remember, the manual of the commands is `SHELL.md`.
 
 ## Before you start
 
 - **Connectors.** The samples use connectors that do not exist in OOTB distribution: 
   `MySnow`, `MyRemedy`, `MyHelix`,  and for the migrations `SnowSrc`/`SnowDst`,
-  `HelixSrc`/`HelixDst`, `RemedyHelixSrc`/`RemedyHelixDst`. 
-  Create `conf/<name>.properties` with these names (templates: 
-  `conf/smeasy-<type>.properties`), or give yours: `-config <name>` for a job of one action, 
+  `HelixSrc`/`HelixDst`, `RemedyHelixSrc`/`RemedyHelixDst`. Before to run your tests
+  creates such connectors in `conf/<name>.properties` with these names (check the templates: 
+  `conf/smeasy-<type>.properties`), or use your own and already defined connections,
+  specifying them in the command line with `-config <name>` for a job of one action, and 
   `-conn <name>` for a flow.
-- **Running.** From the SMEasy folder, by path: 
+- **Running.** If you want to run the commands from SMEasy environment by keeping the jobs 
+  in the same location where they are OOTB, you have to specify the relative path: 
   `smeasy run conf/jobs/samples/check/snow-check.properties`.
-  To adapt one, copy it into `conf/jobs` and run it by name: `smeasy run snow-check`.
-- **Options on the command line** override those of the file: `-limit 10` to try 
-  on a few records, `-op validate` to see which records exist on the target without 
-  writing anything (`on` / `off`).
+  To fully adapt them, copy the files into `conf/jobs` and run them by name: 
+  `smeasy run snow-check`.
+- **Apply options on the command line** overriding those of the job file: e.g. `-limit 10` 
+  to try on a few records, `-op validate` to see which records exist on the target without 
+  writing anything, etc..
 - **Quotes.** On Windows (`cmd`) write the command as shown. On Linux and MacOS put 
   templates in single quotes, else the shell replaces `${...}` before SMEasy sees it:
   `-D 'number=${F.Number}'`.
-- **Dates.** ServiceNow: `yyyy-MM-dd HH:mm:ss` (UTC). Remedy and Helix: the date format
-  of the server, e.g. `MM/dd/yyyy hh:mm:ss AM/PM`; check it with 
-  `smeasy search "HPD:Help Desk" -config MyRemedy -select 6 -limit 3`.
-- Files written by the samples go to `exports/` and `logs/` of the current folder 
-  (created when missing).
+- **Dates.** format in ServiceNow is `yyyy-MM-dd HH:mm:ss` (UTC). In Remedy or Helix 
+  the date format is typically `MM/dd/yyyy hh:mm:ss AM/PM` - driven by the server format; 
+  you can check it with `smeasy search "HPD:Help Desk" -config MyRemedy -select 6 -limit 3`.
+- Files that are written by the samples - e.g. `exports/` or `logs/` are created along with 
+  the specified folder in the current job folder (created when missing).
 
 | Folder | Sample | What it does |
 |---|---|---|
@@ -40,11 +43,10 @@ here and at the top of the file. Remember, the manual of the commands is `SHELL.
 | `migration/` | `helix2snow-incidents`, `snow2helix-incidents` | incidents, their CIs and notes from one platform to the other |
 | `migration/` | `helix2snow-computersystems`, `snow2helix-servers` | CMDB: computer systems / servers and their relationships |
 
-## Check a connector
+## Check connectors
 
 Reads only: the version of SMEasy, the server, the number of open incidents and the fields of 
-the incident form.
-The first thing to run with a new connector.
+the incident form. The first thing to run with a new connector.
 
 ```
 smeasy run conf/jobs/samples/check/snow-check.properties -conn MySnow
@@ -52,7 +54,7 @@ smeasy run conf/jobs/samples/check/remedy-check.properties -conn MyRemedy
 smeasy run conf/jobs/samples/check/helix-check.properties -conn MyHelix
 ```
 
-The same, one command at a time:
+The same, one command at the time:
 
 ```
 smeasy version
@@ -64,7 +66,7 @@ smeasy count "HPD:Help Desk" -config MyRemedy -where "'Status' < \"Resolved\""
 smeasy describe "HPD:Help Desk" -config MyRemedy
 ```
 
-## Export
+## Export data into a file
 
 The open incidents to `exports/<type>-open-incidents.csv`, the last changed first. 
 Another extension of the file gives another format: `.xlsx`, `.json`, `.tsv`.
@@ -83,7 +85,7 @@ smeasy export "HPD:Help Desk" -config MyRemedy -file exports/remedy-open-inciden
 
 `$modifiedOn`, `$createdOn`, `$createdBy`, ... are the system fields, the same name on every platform.
 
-## Import from a file
+## Import data from a file
 
 Updates incidents listed in a CSV file (`Number,Group,Urgency`): the urgency and the 
 assignment group, found by its name. The incidents are found by their number 
@@ -93,14 +95,12 @@ Sample files: `conf/jobs/samples/import/`.
 
 ```
 #(which ones exist)
-smeasy run conf/jobs/samples/import/snow-import-incident-updates.properties \
-    -op validate     
+smeasy run conf/jobs/samples/import/snow-import-incident-updates.properties -op validate     
 
 #(the update)
 smeasy run conf/jobs/samples/import/snow-import-incident-updates.properties                  
 
-smeasy run conf/jobs/samples/import/remedy-import-incident-updates.properties \
-    -file my-updates.csv
+smeasy run conf/jobs/samples/import/remedy-import-incident-updates.properties -file my-updates.csv
 ```
 
 The same command (ServiceNow):
@@ -115,29 +115,23 @@ smeasy import -file conf/jobs/samples/import/incident-updates-snow.csv -header -
 
 A group is required in every row: an empty value would clear the group of the incident.
 
-## Bulk update
+## Bulk updates
 
 Closes the incidents resolved before a date. A flow of two steps: a count, 
 then the update only when there is something to close. `-close.op validate` 
 shows them without writing; `-before` gives another date.
 
 ```
-smeasy run conf/jobs/samples/bulk/snow-bulk-close-resolved.properties \
-    -before "2026-11-01 00:00:00" -close.op validate
-smeasy run conf/jobs/samples/bulk/snow-bulk-close-resolved.properties \
-    -before "2026-11-01 00:00:00"
-smeasy run conf/jobs/samples/bulk/remedy-bulk-close-resolved.properties \
-    -before "11/01/2026 12:00:00 AM"
+smeasy run conf/jobs/samples/bulk/snow-bulk-close-resolved.properties -before "2026-11-01 00:00:00" -close.op validate
+smeasy run conf/jobs/samples/bulk/snow-bulk-close-resolved.properties -before "2026-11-01 00:00:00"
+smeasy run conf/jobs/samples/bulk/remedy-bulk-close-resolved.properties -before "11/01/2026 12:00:00 AM"
 ```
 
-The same, one command at a time:
+The same, one command at the time:
 
 ```
-smeasy count incident -config MySnow \
-    -where "'state' = 6 AND 'resolved_at' < \"2026-11-01 00:00:00\""
-smeasy data -config MySnow -item incident \
-    -where "'state' = 6 AND 'resolved_at' < \"2026-11-01 00:00:00\"" \
-    -op update -D state=7 -force -progress
+smeasy count incident -config MySnow -where "'state' = 6 AND 'resolved_at' < \"2026-11-01 00:00:00\""
+smeasy data -config MySnow -item incident -where "'state' = 6 AND 'resolved_at' < \"2026-11-01 00:00:00\"" -op update -D state=7 -force -progress
 ```
 
 Your server may need more values to close an incident (close code, status reason): 
@@ -151,18 +145,17 @@ The result of a step is a variable of the next ones (`changed.count`, `changed.s
 A scheduler (cron, Windows Task Scheduler) runs it every day with the date of the day before.
 
 ```
-smeasy run conf/jobs/samples/flow/snow-daily-changes.properties \
-    -since "2026-12-01 00:00:00"
-smeasy run conf/jobs/samples/flow/helix-daily-changes.properties \
-    -since "12/01/2026 12:00:00 AM"
+smeasy run conf/jobs/samples/flow/snow-daily-changes.properties -since "2026-12-01 00:00:00"
+smeasy run conf/jobs/samples/flow/helix-daily-changes.properties -since "12/01/2026 12:00:00 AM"
 ```
 
 Each line of a step starts with `[step]`, and the flow ends with a table of the steps.
 
 ## Migration
 
-One file, several jobs (`jobs = ...`) running at the same time (`parallel = true`): the main form and its child
-records. `-parallel false` runs them one after the other, `-limit 10` tries a few records first.
+One file, several jobs (`jobs = ...`) running at the same time (`parallel = true`): 
+the main form and its child records. `-parallel false` runs them one after the other, 
+`-limit 10` tries a few records first.
 
 | Sample | From, to | Key | Notes |
 |---|---|---|---|
@@ -230,8 +223,11 @@ one file per period keeps the runs short and lets a failed period run again alon
 
 ### CMDB between ServiceNow and Helix
 
-Migrate the CMDB before the tickets: an incident, change or problem then finds its CIs 
-on the target. The incident samples check their CIs anyway: a CI missing on the target 
+This sample is described in the context of tickets migration (incident,change, problem that
+validates related CIs). Nevertheless you can build similar jobs or commands only to migrate
+the CMDB CIs between two systems, running a class by class mapping.
+In the samples' context consider to migrate the CMDB CIs before the tickets. The incident 
+samples check their CIs anyway: a CI missing on the target 
 is created with what is known (name, serial number, class), and the link is written 
 only when the incident and the CI are both there.
 
@@ -261,11 +257,12 @@ Things to know before a real CMDB migration:
 
 - **Helix.** Write to an import dataset (e.g. `BMC.IMPORT.SMEASY`) and let a reconciliation 
   job identify and merge the CIs into `BMC.ASSET`, as for any other data source; writing 
-  to `BMC.ASSET` directly (the samples) is fine for a test. Company, manufacturer 
-  and categorization must exist in Helix.
+  to `BMC.ASSET` directly (the samples) is fine for a test but not commanded from best 
+  practice perspective. Also some dependencies must be considered before to start running 
+- the CIs migration, like Company, Manufacturer and Categorization must exist in Helix before.
 - **ServiceNow.** The samples write to the CMDB tables, the key being correlation_id. 
   When discovery or another source also writes CIs, check the identification rules (IRE) 
-  so that the same server is not created twice.
+  so that the same server is not created twice (from both sources).
 - **Other parts of a server.** Operating system, processors, memory, IP addresses are 
   CIs of their own in Helix (`BMC_OperatingSystem`, `BMC_Processor`, `BMC_IPEndpoint`, ...) 
   and fields of the server in ServiceNow (os, cpu_count, ram, ip_address). 
