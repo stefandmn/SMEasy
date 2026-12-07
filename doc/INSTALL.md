@@ -12,7 +12,7 @@ smeasy/
 │                    logging.properties            logging of the stanalone container
 │   ├── templates/   smeasy-snow.properties, ...   connector templates, jdbc/kafka src
 │   ├── jobs/        check.properties, ...         job config files
-│   ├── state/       <job>.properties              position of the db import (opt.)
+│   ├───── samples/  <job>.properties              sample jobs for various usecases
 │   └── karaf/       features.xml, smeasy-<v>.kar  Karaf delivery
 ├── libs/            smeasy-*.jar, jackson-*, slf4j-api
 │   ├── optional/    JEXL, Apache POI, Kafka, slf4j-simple, log4j-to-slf4j (shell only)

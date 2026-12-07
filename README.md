@@ -11,7 +11,7 @@ using the standalone distribution.
 > **Plenty of ready-to-use samples** for ServiceNow, Helix and Remedy are included
 > in the OOTB distribution: data checks, data exports, data imports, bulk updates, daily flows
 > and data migrations (within the same platform or between different platforms - Helix2Snow,
-> Snow2Helix - for different sources like incidents, people, CMDB).
+> Snow2Helix - for different entities like incidents, people, CMDB).
 > For more details, check [`doc/SAMPLES.md`](doc/SAMPLES.md) and `conf/jobs/samples/` files.
 
 

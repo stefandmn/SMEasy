@@ -11,8 +11,9 @@ Karaf bundle, deployed in Apache Karaf runtime instances.
 > **Plenty of ready-to-use samples** for ServiceNow, Helix and Remedy are included 
 > in the OOTB distribution: data checks, data exports, data imports, bulk updates, daily flows 
 > and data migrations (within the same platform or between different platforms - Helix2Snow, 
-> Snow2Helix - for different sources like incidents, people, CMDB).
-> For more details, check [`doc/SAMPLES.md`](doc/SAMPLES.md) and `conf/jobs/samples/` files.
+> Snow2Helix - for different entities like incidents, people, CMDB).
+> For more details, check [`doc/SAMPLES.md`](doc/SAMPLES.md) and `conf/jobs/samples/` files 
+> from your local distribution.
 
 Current release is 1.3.3.
 
@@ -27,13 +28,14 @@ only the most productive ones), and makeing it vendor-neutral API with:
 
 ## Principles
 
-- **Vendor-neutral API.** Application code uses `org.smeasy.core.api.*`; platform details stay in adapters.
-- **Standalone first.** `SMEasy.connect(config)` works in any Java application. OSGi is optional and lives
-- in one module only.
-- **Few dependencies.** Core and adapters need the JDK, Jackson and the SLF4J API. The logging backend is
-- chosen by the application.
-- **Native details are kept.** Raw values are kept as read and converted lazily. Errors carry the native
-- code and message of the platform.
+- **Vendor-neutral API.** Application code uses `org.smeasy.core.api.*`; platform details 
+  stay in adapters.
+- **Standalone first.** `SMEasy.connect(config)` works in any Java application. OSGi is 
+  optional and lives in one module only.
+- **Few dependencies.** Core and adapters need the JDK, Jackson and the SLF4J API. 
+  The logging backend is chosen by the application.
+- **Native details are kept.** Raw values are kept as read and converted lazily. 
+  Errors carry the native code and message of the platform.
 
 ## Layers
 
@@ -220,7 +222,7 @@ dictionary through `ConfigMapper`. Values can reference secrets: `${env:NAME}`, 
 | `keys.display`, `keys.display.<type>`, `keys.linked` | item keys |
 | other keys | adapter settings (e.g. `language` for ServiceNow, `auth.string` for AR) |
 
-Templates for the three adapters (and the database source `smeasy-jdbc.properties`) are in `res/conf`.
+Templates for the three adapters (and the database source `smeasy-jdbc.properties`) are in `res/conf` (source repo) and `conf/templates` (distro).
 
 ### Errors
 
@@ -287,16 +289,19 @@ Extension points are in `org.smeasy.core.spi`: `ConnectorProvider`
   with the properties `name`, `type` and `smeasy.pid`. It is replaced when the
   configuration changes and closed when the configuration is deleted.
 
-The build produces `conf/karaf/features.xml` and `conf/karaf/smeasy-<version>.kar` in the distribution. The kar holds the SMEasy and Jackson bundles,
-so no Maven repository is needed. Install it with `kar:install`, then `feature:install smeasy-snow` (or
-`smeasy-helix`, `smeasy-remedy`, `smeasy-shell`). The steps are in [INSTALL.md](INSTALL.md).
+The build produces `conf/karaf/features.xml` and `conf/karaf/smeasy-<version>.kar` 
+in the distribution. The kar holds the SMEasy and Jackson bundles, so no Maven 
+repository is needed. Install it with `kar:install`, then 
+`feature:install smeasy-snow` (or `smeasy-helix`, `smeasy-remedy`, `smeasy-shell`). 
+The steps are in [INSTALL.md](INSTALL.md).
 
 ## Shell
 
 `smeasy-shell` runs data commands on any connector: `list`, `info`, `describe`, `read`, 
 `search`, `count`, `data` (create / update / delete / merge / validate, cursor, 
 migration between instances), `import` (files, URLs, connector APIs, databases), 
-`export`, `attachment`, `run` (job files), `flow` (several steps sharing their results) and `help`.
+`export`, `attachment`, `run` (job files), `flow` (several steps sharing their results) 
+and `help`.
 
 The same actions run in three ways:
 - from the Karaf console (`smeasy:<action>`);
@@ -355,23 +360,16 @@ Few examples:
 
 ```sh
 # 1. an Excel file: users by login
-smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge \ 
-        -match user_name -D 'user_name=${F.login}' -D 'email=${F.mail}'
+smeasy import -file users.xlsx -header -call data -config pdi -item sys_user -op merge -match user_name -D 'user_name=${F.login}' -D 'email=${F.mail}'
 
 # 2. a database table, once
-smeasy import -source oradb -table HR.DEPARTMENTS -call data -config pdi -item cmn_department \
-       -op merge -match id -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
+smeasy import -source oradb -table HR.DEPARTMENTS -call data -config pdi -item cmn_department -op merge -match id -D 'id=${F.DEPT_CODE}' -D 'name=${F.DEPT_NAME}'
 
 # 3. live: the changes written by GoldenGate, every 60 seconds; a delete in the source deletes the record
-smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" \
-       -state users -state.column SEQ -state.start 0 -watch 60 \
-       -call data -config pdi -item sys_user -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}' \
-       -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
+smeasy import -source oradb -sql "SELECT * FROM HR.CDC_USERS WHERE SEQ > :seq ORDER BY SEQ" -state users -state.column SEQ -state.start 0 -watch 60 -call data -config pdi -item sys_user -op '${= F.OP_TYPE == "D" ? "delete" : "merge"}' -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
 
 # 4. live from Kafka: the GoldenGate events of the users, every 30 seconds
-smeasy import -source gg-users -watch 30 \
-       -call data -config pdi -item sys_user -op '${= F.$op == "D" ? "delete" : "merge"}' \
-       -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
+smeasy import -source gg-users -watch 30 -call data -config pdi -item sys_user -op '${= F.$op == "D" ? "delete" : "merge"}' -match user_name -match.cache -D 'user_name=${F.LOGIN}' -D 'email=${F.EMAIL}'
 ```
 
 The position/cursor is saved after each batch of rows, only once they are written; 
@@ -399,6 +397,7 @@ A connector offers it by implementing `org.smeasy.core.spi.PackageSupport` (`pac
 
 ```sh
 smeasy package list -config pdi
+
 smeasy package export "My changes" -config pdi -file mychanges.xml
 ```
 

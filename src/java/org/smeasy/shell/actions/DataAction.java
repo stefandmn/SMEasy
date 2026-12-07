@@ -63,7 +63,8 @@ import java.util.stream.Stream;
  * 	(<code>-source</code>, <code>-source.item</code>: migration between two instances);</li>
  * 	<li>for each source record (variable <code>S</code>): the target record is the source record itself (same
  * 	connector and item), or the one found with <code>-match</code> on the target (variable <code>T</code>);</li>
- * 	<li>the record to write (variable <code>R</code>) gets the source values (migration, unless <code>-nocopy</code>),
+ * 	<li>the record to write (variable <code>R</code>) gets the source values (migration, unless <code>-nocopy</code>;
+ * 	without the attributes of <code>-DD</code>),
  * 	the <code>-D</code> values (templates) and the <code>-transform</code> script, if <code>-when</code> holds;</li>
  * 	<li>the operation: <code>create</code>, <code>update</code>, <code>delete</code>, <code>merge</code> (alias
  * 	<code>migrate</code>) or <code>validate</code> (report only); or, with <code>-call</code>, a nested action per
@@ -75,7 +76,7 @@ public final class DataAction implements ShellAction
 	private static final Logger log = LoggerFactory.getLogger(DataAction.class);
 
 	/** Options used by this action (not inherited by a nested action). */
-	static final Set<String> OWN = new HashSet<>(Arrays.asList("op", "id", "q", "Q", "where", "D", "source", "match", "select", "limit", "chunk",
+	static final Set<String> OWN = new HashSet<>(Arrays.asList("op", "id", "q", "Q", "where", "D", "DD", "source", "match", "select", "limit", "chunk",
 			"keys", "nocopy", "qvalues", "when", "transform", "call", "createifnotexist", "updateifexists", "identifiedonly", "firstmatch", "report",
 			"dataout", "errorsout", "display", "separator", "sleep", "progress", "merge", "attachments", "lookup"));
 
@@ -132,6 +133,7 @@ public final class DataAction implements ShellAction
 				+ "  -attachments.map <s=t,...> attachment field of the source -> field of the target (names or ids), e.g.\n"
 				+ "                      \"Attachment 1=z2AF Work Log01,Attachment 2=z2AF Work Log02\" (implies -attachments)\n"
 				+ "  -nocopy             do not copy the source values when the source is another connector or item\n"
+				+ "  -DD <a,b>           attributes not copied from the source (names or ids); still S.attr, a -D of them wins\n"
 				+ "  -when <jexl>        condition on S, T (and F in an import); the record is skipped when false\n"
 				+ "  -transform <jexl>   script changing R before the write, e.g. R.set('state', S.state == '1' ? '2' : S.state)\n"
 				+ "Operation:\n"
@@ -194,6 +196,7 @@ public final class DataAction implements ShellAction
 		private final ShellProgress progress;
 		private final boolean attachments;
 		private final Map<String, String> attachmentMap;
+		private final Set<String> excluded;
 		private ShellContext scope;
 		private ShellResult result = ShellResult.NONE;
 
@@ -220,6 +223,7 @@ public final class DataAction implements ShellAction
 
 			this.attachmentMap = attachmentMap(options.getList("attachments.map"));
 			this.attachments = options.flag("attachments") || !attachmentMap.isEmpty();
+			this.excluded = new HashSet<>(options.getList("DD"));
 			this.progress = ShellProgress.of(options, context, "data " + item, options.getInt("chunk", ItemQuery.DEFAULT_LIMIT));
 			this.dataOut = writer(options.get("dataout"));
 			this.errorsOut = writer(options.get("errorsout"));
@@ -525,6 +529,7 @@ public final class DataAction implements ShellAction
 			{
 				AttributeDefinition definition = targetType.attribute(attribute.getName());
 				if (definition == null || definition.readOnly() || definition.type() == AttributeType.ATTACHMENT || attribute.getValue() == null) continue;
+				if (excluded.contains(attribute.getName()) || excluded.contains(definition.name()) || excluded.contains(definition.id())) continue;
 				if (!Objects.equals(write.get(attribute.getName()), attribute.getValue())) write.set(attribute.getName(), attribute.getValue());
 			}
 			if (attachments) copyAttachments(record, write);

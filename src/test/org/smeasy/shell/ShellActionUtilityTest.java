@@ -164,6 +164,19 @@ class ShellActionUtilityTest
 	}
 
 	@Test
+	void excludedAttributesAreNotCopied()
+	{
+		src.records("incident").values().iterator().next().put("group", "Service Desk");
+		run("data", "-config", "dst", "-item", "incident", "-source", "src", "-Q", "number=INC1", "-match.q", "correlation_id=${S.short_description}",
+				"-op", "merge", "-DD", "short_description, state", "-D", "state=${S.state}9", "-D", "correlation_id=${S.short_description}");
+		Map<String, Object> record = dst.records("incident").values().iterator().next();
+		assertEquals("Service Desk", record.get("group"), "copied");
+		assertNull(record.get("short_description"), "excluded: not copied");
+		assertEquals("19", record.get("state"), "excluded, but a -D of it wins");
+		assertEquals("item 1", record.get("correlation_id"), "an excluded attribute is still S.attr");
+	}
+
+	@Test
 	void qualificationMarkersAsInAREasy()
 	{
 		ShellContext context = new ShellContext(shell, MemoryConnector::get, () -> Arrays.asList("src", "dst"), new PrintStream(bytes, true), dir)
