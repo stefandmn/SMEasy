@@ -20,6 +20,7 @@ import org.smeasy.core.api.SMEasy;
 import org.smeasy.core.api.config.AuthConfig;
 import org.smeasy.core.api.config.ConnectorConfig;
 import org.smeasy.core.api.config.RetryPolicy;
+import org.smeasy.core.http.InvokeRequest;
 import org.smeasy.core.http.TestServer.Reply;
 import org.smeasy.core.http.TestServer;
 
@@ -111,5 +112,18 @@ class ServiceNowServerInfoTest
 			SMEasy.ServerInfo info = connector.info();
 			assertEquals("not read (needs basic authentication)", info.details().get("xmlstats"));
 		}
+	}
+
+	@Test
+	void invokeWithoutAuthentication()
+	{
+		server.on("/api/x_app/v1/public", request -> Reply.json(200, "{\"ok\":true}"));
+
+		try (ServiceNowConnector connector = connector(AuthConfig.none()))
+		{
+			assertEquals(200, connector.invoke(InvokeRequest.postJson("/api/x_app/v1/public", "{}")).status());
+		}
+
+		assertNull(server.requests("/api/x_app/v1/public").get(0).header("Authorization"));
 	}
 }

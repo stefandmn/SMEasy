@@ -50,6 +50,23 @@ class ShellOptionsTest
 	}
 
 	@Test
+	void descendingSortsAndKeyEqualsValue()
+	{
+		ShellOptions options = ShellOptions.parse("-sort", "-Submit Date", "-limit", "3");
+		assertEquals("-Submit Date", options.get("sort"), "a value with a space is not an option");
+		assertEquals("3", options.get("limit"));
+
+		options = ShellOptions.parse("-sort", "-number,state", "-force");
+		assertEquals("-number,state", options.get("sort"), "the value of -sort may start with a minus");
+		assertTrue(options.flag("force"));
+
+		options = ShellOptions.parse("-sort=-number", "-limit=5", "-D", "a=b");
+		assertEquals("-number", options.get("sort"));
+		assertEquals("5", options.get("limit"));
+		assertEquals("b", options.pairs("D.").get("a"), "-D keeps its attr=value pair");
+	}
+
+	@Test
 	void nestedOptionsInheritWhatTheParentDoesNotUse()
 	{
 		ShellOptions options = ShellOptions.parse("-file", "a.csv", "-config", "pdi", "-item", "incident", "-call", "data", "-op", "create",

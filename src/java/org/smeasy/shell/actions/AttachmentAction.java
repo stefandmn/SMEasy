@@ -56,7 +56,8 @@ public final class AttachmentAction implements ShellAction
 	{
 		return "attachment <item> <id> [-config <conn>] [-get <name> -file <path>] [-add <path>] [-remove <name>]\n"
 				+ "  (no option)         list the attachments\n"
-				+ "  -get <name>         download the attachment with this file name (or attribute name) to -file (default: same name)\n"
+				+ "  -get <name>         download the attachment with this file name (or attribute name) to -file (a file or a\n"
+				+ "                      folder; default: same name)\n"
 				+ "  -add <path>         add a file\n"
 				+ "  -remove <name>      remove the attachment with this file name (or attribute name)\n"
 				+ "Examples: attachment incident 9d385017c611228701d22104cc95c371   (default connector: list)\n"
@@ -102,9 +103,13 @@ public final class AttachmentAction implements ShellAction
 	{
 		AttachmentAttribute attachment = attachment(found, context.text(options.get("get")));
 		Path file = context.file(context.text(options.get("file", attachment.getFileName())));
+		// a folder (existing, or given with a trailing separator): the file goes in it, under its own name
+		String given = options.get("file");
+		if (Files.isDirectory(file) || given != null && (given.endsWith("/") || given.endsWith("\\"))) file = file.resolve(attachment.getFileName());
 
 		try (InputStream in = attachment.getContent().openStream())
 		{
+			if (file.getParent() != null) Files.createDirectories(file.getParent());
 			long size = Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
 			context.out().println(attachment.getFileName() + ": " + size + " bytes written to " + file);
 		}

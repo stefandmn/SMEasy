@@ -200,12 +200,15 @@ class HelixConnectorTest
 	@Test
 	void infoReadsTheCentralizedConfiguration()
 	{
-		String path = "/api/arsys/v1/entry/AR System Configuration Generic UI";
+		String path = "/api/arsys/v1/entry/AR System Configuration Component Setting";
 		server.on(path, request -> Reply.json(200, "{\"entries\":[{\"values\":{\"Setting Name\":\"Db-Type\",\"Setting Value\":\"SQL Server\"}},"
 				+ "{\"values\":{\"Setting Name\":\"Server-Name\",\"Setting Value\":\"arserver\"}},"
 				+ "{\"values\":{\"Setting Name\":\"Db-Password\",\"Setting Value\":\"secret\"}}]}"));
 
+		server.on("/api/arsys/v1/entry/AR System Configuration Setting", request -> Reply.json(200, "{\"entries\":[{\"values\":{\"Value\":\"26.3.00\"}}]}"));
+
 		org.smeasy.core.api.SMEasy.ServerInfo info = connector.info();
+		assertEquals("26.3.00", info.version(), "no Server-Version setting: pluginSvrConfigVersion");
 		assertEquals("SQL Server", info.database());
 		assertEquals("arserver", info.details().get("Server-Name"));
 		assertFalse(info.details().containsKey("Db-Password"), "passwords are left out");
@@ -215,6 +218,28 @@ class HelixConnectorTest
 
 		server.on(path, request -> error(404, 303, "Form does not exist on server"));
 		assertThrows(NotSupportedException.class, () -> connector.info());
+
+		server.on(path, request -> error(400, 8999, "One of the items specified in the field or value list contains error"));
+		assertEquals("AR System (BMC Helix)", connector.info().product(), "another version of the form: the product only");
+	}
+
+	@Test
+	void infoReadsTheSystemConfigurationFirst()
+	{
+		String path = "/api/rx/application/systemconfiguration/query";
+		server.on(path, request -> Reply.json(200, "[{\"name\":\"VERSION\",\"value\":\"26.3.00 202609161039\",\"id\":\"VERSION\"},"
+				+ "{\"name\":\"DB_TYPE\",\"value\":\"PostgreSQL\",\"id\":\"DB_TYPE\"},"
+				+ "{\"name\":\"DB_VERSION\",\"value\":\"13.5\",\"id\":\"DB_VERSION\"}]"));
+
+		org.smeasy.core.api.SMEasy.ServerInfo info = connector.info();
+		assertEquals("26.3.00", info.version());
+		assertEquals("202609161039", info.build());
+		assertEquals("PostgreSQL", info.database());
+		assertEquals("13.5", info.databaseVersion());
+		assertEquals("PostgreSQL", info.details().get("DB_TYPE"));
+		String raw = server.requests(path).get(0).rawQuery();
+		assertTrue("identifier=VERSION&identifier=DB_TYPE&identifier=DB_VERSION".equals(raw), raw);
+		assertTrue(server.requests("/api/arsys/v1/entry/AR System Configuration Component Setting").isEmpty(), "no fallback");
 	}
 
 	@Test
@@ -281,6 +306,22 @@ class HelixConnectorTest
 	}
 
 	@Test
+	void selectionAsksOnlyForTheSystemFieldsOfTheForm()
+	{
+		String form = "SME:Settings";
+		server.on("/api/arsys/v1.0/fields/" + form, request -> Reply.json(200, "["
+				+ "{\"id\":1,\"name\":\"Request ID\",\"datatype\":\"CHAR\",\"field_option\":\"SYSTEM\"},"
+				+ "{\"id\":7,\"name\":\"Status\",\"datatype\":\"ENUM\",\"field_option\":\"REQUIRED\"},"
+				+ "{\"id\":536870913,\"name\":\"Setting Name\",\"datatype\":\"CHAR\",\"field_option\":\"REQUIRED\"}]"));
+		server.on("/api/arsys/v1/entry/" + form, request -> Reply.json(200, "{\"entries\":[]}"));
+
+		connector.search(ItemQuery.of(form).select("Setting Name"));
+
+		assertEquals("values(Request ID,Setting Name)", query(server.requests("/api/arsys/v1/entry/" + form).get(0)).get("fields"),
+				"a form without Submitter, Create Date, ... (a configuration form): 400 when they are asked for");
+	}
+
+	@Test
 	void searchTranslatesCriteriaSortAndPaging()
 	{
 		server.on(FORM_PATH, request -> Reply.json(200, "{\"entries\":[" + ENTRY + "],\"_links\":{}}"));
@@ -300,6 +341,19 @@ class HelixConnectorTest
 		assertEquals("5", parameters.get("limit"));
 		assertEquals(1, page.items().size());
 		assertNull(page.total());
+	}
+
+	@Test
+	void textDatesOnDateTimeFieldsAreSentAsEpochSeconds()
+	{
+		server.on(FORM_PATH, request -> Reply.json(200, "{\"entries\":[]}"));
+
+		connector.search(ItemQuery.of(FORM).where(Criteria.and(Criteria.gt(SysAttr.CREATED_ON.attribute(), "2023-11-14 22:13:20"),
+				Criteria.between("Due", "2023-11-14T22:13:20Z", "2023-11-15"), Criteria.eq("Short Description", "2023-11-14 22:13:20"))));
+
+		assertEquals("('Create Date' > 1700000000) AND (('Due' >= 1700000000 AND 'Due' <= 1700006400)) AND "
+				+ "('Short Description' = \"2023-11-14 22:13:20\")", query(server.requests(FORM_PATH).get(0)).get("q"),
+				"UTC text, ISO 8601 and a date on date/time fields; a text field keeps the text");
 	}
 
 	@Test
@@ -442,6 +496,15 @@ class HelixConnectorTest
 
 		server.on(FORM_PATH + "/000000000000009", request -> error(404, 302, "Entry does not exist in database"));
 		assertThrows(ItemNotFoundException.class, () -> connector.delete(FORM, "000000000000009"));
+
+		server.on(FORM_PATH, request -> Reply.json(404, "[{\"messageType\":\"ERROR\",\"messageNumber\":8790,\"messageText\":\"Unknown system error\","
+				+ "\"appendedText\":\"HTTP 404 Not Found\"}]"));
+		assertTrue(assertThrows(RuntimeException.class, () -> connector.create(CoreItem.of(FORM).set("Notes", "y"))).getMessage()
+				.contains("ARERR 8790 Unknown system error: HTTP 404 Not Found"), "appendedText, as a Helix server sends it");
+
+		server.on(FORM_PATH, request -> error(500, 8790, "Unknown system error"));
+		RuntimeException server = assertThrows(RuntimeException.class, () -> connector.create(CoreItem.of(FORM).set("Notes", "x")));
+		assertTrue(server.getMessage().contains("ARERR 8790 Unknown system error: detail"), "number and appended text in the message: " + server.getMessage());
 	}
 
 	@Test

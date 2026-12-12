@@ -213,7 +213,7 @@ dictionary through `ConfigMapper`. Values can reference secrets: `${env:NAME}`, 
 | Keys | Meaning |
 |---|---|
 | `type`, `name`, `url` | adapter, instance name, base URL (`arsys://server:port` for `remedy`) |
-| `auth.type` | `basic`, `oauth_client_credentials`, `oauth_password` |
+| `auth.type` | `basic`, `oauth_client_credentials`, `oauth_password`, or `none` (no `Authorization` header: public endpoints only) |
 | `username`, `password`, `client.id`, `client.secret`, `token.url`, `scope` | credentials |
 | `timeout.seconds`, `page.size`, `page.max` | call timeout, default and maximum page size |
 | `retry.max.attempts`, `retry.initial.backoff.ms`, `retry.multiplier` | retry of safe calls (1 disables it) |

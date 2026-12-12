@@ -39,6 +39,9 @@ public record AuthConfig(Type type, String username, String password, String tok
 	 */
 	public enum Type
 	{
+		/** No authentication: no <code>Authorization</code> header (public endpoints, e.g. a pairing call). */
+		NONE,
+
 		/** HTTP basic authentication. */
 		BASIC,
 
@@ -63,8 +66,18 @@ public record AuthConfig(Type type, String username, String password, String tok
 	public AuthConfig
 	{
 		Objects.requireNonNull(type, "type");
-		if (type != Type.OAUTH_CLIENT_CREDENTIALS) Objects.requireNonNull(username, "username");
-		if (type != Type.BASIC) Objects.requireNonNull(clientId, "clientId");
+		if (type == Type.BASIC || type == Type.OAUTH_PASSWORD) Objects.requireNonNull(username, "username");
+		if (type == Type.OAUTH_CLIENT_CREDENTIALS || type == Type.OAUTH_PASSWORD) Objects.requireNonNull(clientId, "clientId");
+	}
+
+	/**
+	 * Create an authentication that sends no credentials: the calls carry no <code>Authorization</code> header.
+	 *
+	 * @return authentication configuration
+	 */
+	public static AuthConfig none()
+	{
+		return new AuthConfig(Type.NONE, null, null, null, null, null, null);
 	}
 
 	/**

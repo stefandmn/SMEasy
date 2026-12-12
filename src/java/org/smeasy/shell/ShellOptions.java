@@ -53,6 +53,9 @@ public final class ShellOptions
 	public static final Set<String> FLAGS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("attachments", "cache", "createifnotexist",
 			"details", "firstmatch", "force", "header", "help", "identifiedonly", "nocopy", "parallel", "progress", "qvalues", "report", "required", "total", "updateifexists")));
 
+	/** Options whose value may start with a minus (a descending sort): the token after them is always their value */
+	static final Set<String> VALUED = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("sort")));
+
 	private final Map<String, List<String>> values = new LinkedHashMap<>();
 	private final List<String> arguments = new ArrayList<>();
 
@@ -90,12 +93,22 @@ public final class ShellOptions
 			String key = token.startsWith("--") ? token.substring(2) : token.substring(1);
 			String value = "true";
 			String next = i + 1 < tokens.size() ? tokens.get(i + 1) : null;
+			String last = key.substring(key.lastIndexOf('.') + 1);
 
-			if (FLAGS.contains(key.substring(key.lastIndexOf('.') + 1)))
+			// -key=value in one token (not -D attr=value: the pair is the next token)
+			int equal = key.indexOf('=');
+			if (equal > 0 && !isPairKey(key.substring(0, equal)))
+			{
+				options.add(key.substring(0, equal), key.substring(equal + 1));
+				continue;
+			}
+
+			if (FLAGS.contains(last))
 			{
 				if ("true".equalsIgnoreCase(next) || "false".equalsIgnoreCase(next)) value = tokens.get(++i);
 			}
-			else if (next != null && !isKey(next)) value = tokens.get(++i);
+			// a descending sort starts with a minus: -sort -number,state
+			else if (next != null && (!isKey(next) || VALUED.contains(last))) value = tokens.get(++i);
 
 			options.add(key, value);
 		}
@@ -123,6 +136,9 @@ public final class ShellOptions
 	private static boolean isKey(String token)
 	{
 		if (token == null || token.length() < 2 || token.charAt(0) != '-') return false;
+		// an option name has no spaces: "-Submit Date" is a value (a descending sort)
+		int end = token.indexOf('=');
+		if ((end > 0 ? token.substring(0, end) : token).indexOf(' ') >= 0) return false;
 
 		char next = token.charAt(1) == '-' && token.length() > 2 ? token.charAt(2) : token.charAt(1);
 

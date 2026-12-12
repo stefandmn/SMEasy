@@ -41,7 +41,7 @@ import java.util.Set;
  * <table border="1">
  * 	<caption>Configuration keys</caption>
  * 	<tr><td><b>name, type, url</b></td><td>connector name, connector type (<code>snow</code>, <code>helix</code>), base URL (required)</td></tr>
- * 	<tr><td><b>auth.type</b></td><td><code>basic</code>, <code>oauth_client_credentials</code> or <code>oauth_password</code></td></tr>
+ * 	<tr><td><b>auth.type</b></td><td><code>none</code>, <code>basic</code>, <code>oauth_client_credentials</code> or <code>oauth_password</code></td></tr>
  * 	<tr><td><b>username, password</b></td><td>credentials for <code>basic</code> and <code>oauth_password</code></td></tr>
  * 	<tr><td><b>client.id, client.secret, token.url, scope</b></td><td>OAuth settings</td></tr>
  * 	<tr><td><b>timeout.seconds</b></td><td>default timeout of one call</td></tr>
@@ -209,6 +209,8 @@ public final class ConfigMapper
 
 		switch (type.toLowerCase())
 		{
+			case "none":
+				return AuthConfig.none();
 			case "basic":
 				return AuthConfig.basic(required(settings, "username"), settings.get("password"));
 			case "oauth_client_credentials":
@@ -218,7 +220,7 @@ public final class ConfigMapper
 				return AuthConfig.oauthPassword(settings.get("token.url"), required(settings, "client.id"),
 						settings.get("client.secret"), required(settings, "username"), settings.get("password"), settings.get("scope"));
 			default:
-				throw new ConnectorConfigException("Unknown auth.type '" + type + "' (expected basic, oauth_client_credentials or oauth_password)");
+				throw new ConnectorConfigException("Unknown auth.type '" + type + "' (expected none, basic, oauth_client_credentials or oauth_password)");
 		}
 	}
 

@@ -20,11 +20,17 @@ import org.smeasy.core.api.model.Currency;
 import org.smeasy.core.api.query.Criteria;
 import org.smeasy.core.api.query.ItemQuery;
 import org.smeasy.core.api.query.SysAttr;
+import org.smeasy.core.api.schema.AttributeDefinition;
+import org.smeasy.core.api.schema.AttributeType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -40,7 +46,8 @@ import java.util.List;
  * 	wildcards for AR and cannot be escaped;</li>
  * 	<li>sorts are <code>Field Name.asc</code> / <code>.desc</code>, comma separated, always ending with the entry id.</li>
  * </ul>
- * To verify on a server: date literals as epoch seconds, dates and times of day as ISO text, doubled quotes.
+ * Date/time literals as epoch seconds verified on a Helix server (2026-12-12); to verify: dates and times of day as ISO
+ * text, doubled quotes.
  */
 public final class HelixQualification
 {
@@ -144,8 +151,9 @@ public final class HelixQualification
 				break;
 		}
 
-		String field = "'" + field(criteria.getAttribute(), form).replace("'", "''") + "'";
-		List<Object> values = criteria.getValues();
+		String name = field(criteria.getAttribute(), form);
+		String field = "'" + name.replace("'", "''") + "'";
+		List<Object> values = dates(criteria.getValues(), form.type().attribute(name));
 
 		switch (operator)
 		{
@@ -178,6 +186,39 @@ public final class HelixQualification
 			default:
 				throw new NotSupportedException("Criteria cannot be expressed as an AR qualification: " + criteria);
 		}
+	}
+
+	/**
+	 * A date/time written as text (<code>"2026-01-01 00:00:00"</code>, UTC as everywhere in SMEasy, or ISO 8601 with an
+	 * offset) on a date/time field becomes an instant, sent as epoch seconds: the server rejects the text
+	 * ("The date format is invalid", verified on a Helix server 2026-12-12).
+	 */
+	private static List<Object> dates(List<Object> values, AttributeDefinition definition)
+	{
+		if (definition == null || definition.type() != AttributeType.DATETIME) return values;
+
+		List<Object> converted = new ArrayList<>();
+		for (Object value : values)
+		{
+			converted.add(value instanceof String ? instant((String) value) : value);
+		}
+		return converted;
+	}
+
+	private static Object instant(String text)
+	{
+		String value = text.trim();
+		try
+		{
+			if (value.length() >= 19 && value.charAt(10) == ' ') return LocalDateTime.parse(value.replace(' ', 'T')).toInstant(ZoneOffset.UTC);
+			if (value.length() >= 19 && value.charAt(10) == 'T') return OffsetDateTime.parse(value).toInstant();
+			if (value.length() == 10 && value.charAt(4) == '-') return LocalDate.parse(value).atStartOfDay(ZoneOffset.UTC).toInstant();
+		}
+		catch (DateTimeParseException e)
+		{
+			// not a date: sent as text, the server says what is wrong
+		}
+		return text;
 	}
 
 	private static String literal(Object value)

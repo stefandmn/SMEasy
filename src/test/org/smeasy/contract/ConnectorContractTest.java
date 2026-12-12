@@ -103,7 +103,8 @@ public abstract class ConnectorContractTest
 	protected abstract String missingId();
 
 	/**
-	 * Get a setting of the contract run from the connector configuration (<code>contract.*</code> keys).
+	 * Get a setting of the contract run (<code>contract.*</code> keys): a system property (<code>ant
+	 * -Dcontract.form=...</code>, so that the connector file stays unchanged), else the connector configuration.
 	 *
 	 * @param key          key
 	 * @param defaultValue value when the key is missing
@@ -111,7 +112,7 @@ public abstract class ConnectorContractTest
 	 */
 	protected String setting(String key, String defaultValue)
 	{
-		return config.extra().getOrDefault(key, defaultValue);
+		return System.getProperty(key, config.extra().getOrDefault(key, defaultValue));
 	}
 
 	/**
@@ -127,7 +128,19 @@ public abstract class ConnectorContractTest
 	@BeforeAll
 	void connect()
 	{
-		ConnectorConfig file = ConfigMapper.fromProperties(Path.of(System.getProperty(CONFIG_PROPERTY)));
+		// as the shell: without a name key the connector is named after the file
+		Path path = Path.of(System.getProperty(CONFIG_PROPERTY));
+		java.util.Properties properties = new java.util.Properties();
+		try (java.io.Reader reader = java.nio.file.Files.newBufferedReader(path, StandardCharsets.UTF_8))
+		{
+			properties.load(reader);
+		}
+		catch (java.io.IOException e)
+		{
+			throw new java.io.UncheckedIOException(e);
+		}
+		properties.putIfAbsent("name", path.getFileName().toString().replaceFirst("\\.properties$", ""));
+		ConnectorConfig file = ConfigMapper.fromProperties(properties, org.smeasy.core.spi.SecretResolver.defaults());
 		Assumptions.assumeTrue(connectorType().equals(file.type()), "The contract configuration is for type '" + file.type() + "'");
 		config = new ConnectorConfig(file.name(), file.type(), file.url(), file.auth(), file.timeout(),
 				2, file.maxPageSize(), file.retry(), file.tls(), file.proxy(), file.extra());

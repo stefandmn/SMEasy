@@ -32,7 +32,8 @@ import java.util.Set;
 
 /**
  * Maps AR REST errors. The body is a JSON array of AR status messages
- * (<code>[{"messageType":"ERROR","messageNumber":302,"messageText":"...","messageAppendedText":"..."}]</code>);
+ * (<code>[{"messageType":"ERROR","messageNumber":302,"messageText":"...","appendedText":"..."}]</code>,
+ * <code>messageAppendedText</code> in the documentation);
  * the first error gives the native code (the AR message number), text and appended text.
  * <ul>
  * 	<li>302 (entry does not exist), or 404 on a record operation: {@link ItemNotFoundException};</li>
@@ -91,9 +92,32 @@ public final class HelixErrorMapper extends DefaultHttpErrorMapper
 				.itemType(call.itemType())
 				.httpStatus(result.status())
 				.nativeCode(Json.text(error, "messageNumber"))
-				.nativeMessage(Json.text(error, "messageText"))
-				.nativeDetail(Json.text(error, "messageAppendedText"))
+				.nativeMessage(text(Json.text(error, "messageNumber"), Json.text(error, "messageText"), appended(error)))
+				.nativeDetail(appended(error))
 				.build();
+	}
+
+	/**
+	 * The message as AR shows it: <code>ARERR 8790 Unknown system error: appended text</code>, so that the number and
+	 * the appended text are in the exception message too (the parts stay in the code and detail of the details).
+	 */
+	private static String text(String number, String text, String appended)
+	{
+		StringBuilder message = new StringBuilder();
+		if (number != null && !number.isBlank()) message.append("ARERR ").append(number.trim());
+		if (text != null && !text.isBlank()) message.append(message.length() > 0 ? " " : "").append(text.trim());
+		if (appended != null && !appended.isBlank()) message.append(message.length() > 0 ? ": " : "").append(appended.trim());
+		return message.length() > 0 ? message.toString() : null;
+	}
+
+	/**
+	 * The appended text: <code>appendedText</code> on a Helix server (verified 2026-12-12), <code>messageAppendedText</code>
+	 * in the AR REST documentation.
+	 */
+	private static String appended(JsonNode error)
+	{
+		String text = Json.text(error, "appendedText");
+		return text != null ? text : Json.text(error, "messageAppendedText");
 	}
 
 	private static int number(String code)

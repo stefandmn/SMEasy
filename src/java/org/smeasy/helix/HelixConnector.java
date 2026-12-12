@@ -26,6 +26,7 @@ import org.smeasy.core.api.exception.FieldError;
 import org.smeasy.core.api.exception.ItemNotFoundException;
 import org.smeasy.core.api.exception.ItemTypeNotFoundException;
 import org.smeasy.core.api.exception.NotSupportedException;
+import org.smeasy.core.api.exception.SMEasyException;
 import org.smeasy.core.api.exception.ValidationException;
 import org.smeasy.core.api.model.AttachmentAttribute;
 import org.smeasy.core.api.model.Attribute;
@@ -105,6 +106,12 @@ public final class HelixConnector extends HttpConnector
 	public static final String TYPE = "helix";
 
 	private static final String ENTRY = "/api/arsys/v1/entry/";
+
+	/** System configuration query of the platform (Server information of Innovation Studio), same host as the AR REST API. */
+	private static final String SYSTEM_CONFIGURATION = "/api/rx/application/systemconfiguration/query";
+
+	/** Values asked from the system configuration: only those of the server information. */
+	private static final List<String> SYSTEM_IDENTIFIERS = List.of("VERSION", "DB_TYPE", "DB_VERSION");
 
 	/** Default linked keys of the AR forms: Instance ID (field 179) and Record ID (field 379). */
 	private static final Map<String, String> LINKED_KEYS = new LinkedHashMap<>();
@@ -429,22 +436,27 @@ public final class HelixConnector extends HttpConnector
 	}
 
 	/**
-	 * Get the server information. The AR REST API has no server information endpoint: the settings of the AR
-	 * server are read from the centralized configuration form (default <code>AR System Configuration Generic
-	 * UI</code>, fields <code>Setting Name</code> / <code>Setting Value</code>, qualification
-	 * <code>'Component Type' = "com.bmc.arsys.server"</code>; settings <code>info.form</code>, <code>info.name</code>,
-	 * <code>info.value</code>, <code>info.q</code>). Settings whose name contains <code>password</code> are left out.
-	 * <b>To verify on a server</b> (form, field names, access rights).
+	 * Get the server information. The AR REST API has no server information endpoint: the values are read first from
+	 * the system configuration query of the platform (<code>/api/rx/application/systemconfiguration/query</code>, the
+	 * one used by the Server information page of Innovation Studio, same host and session); when it does not answer,
+	 * the settings of the AR server are read from the centralized configuration form (default <code>AR System
+	 * Configuration Component Setting</code>, fields <code>Setting Name</code> / <code>Setting Value</code>,
+	 * qualification <code>'Component Type' = "com.bmc.arsys.server"</code>; settings <code>info.form</code>,
+	 * <code>info.name</code>, <code>info.value</code>, <code>info.q</code>). Settings whose name contains
+	 * <code>password</code> are left out. Verified on a Helix demo server (2026-12-12).
 	 *
 	 * @return server information
-	 * @throws NotSupportedException if the configuration form is not available
+	 * @throws NotSupportedException if neither source is available
 	 */
 	@Override
 	public SMEasy.ServerInfo info()
 	{
 		checkOpen();
+		SMEasy.ServerInfo system = system();
+		if (system != null) return system;
+
 		Map<String, String> extra = config().extra();
-		String form = extra.getOrDefault("info.form", "AR System Configuration Generic UI");
+		String form = extra.getOrDefault("info.form", "AR System Configuration Component Setting");
 		String name = extra.getOrDefault("info.name", "Setting Name");
 		String value = extra.getOrDefault("info.value", "Setting Value");
 
@@ -462,6 +474,12 @@ public final class HelixConnector extends HttpConnector
 		{
 			throw new NotSupportedException("No server information: form '" + form + "' not found (setting info.form)", details("info", form).build(), e);
 		}
+		catch (ValidationException e)
+		{
+			// another version of the form (other fields): the product only, not an error for the caller
+			log.warn("[{}] info: the settings of {} cannot be read ({}); check info.form / info.name / info.value", name(), form, e.getMessage());
+			return new SMEasy.ServerInfo("AR System (BMC Helix)", null, null, null, null, Map.of());
+		}
 
 		Map<String, String> settings = new LinkedHashMap<>();
 		for (JsonNode entry : entries)
@@ -474,7 +492,75 @@ public final class HelixConnector extends HttpConnector
 		}
 
 		log.debug("[{}] info: {} setting(s) of {}", name(), settings.size(), form);
-		return new SMEasy.ServerInfo("AR System (BMC Helix)", settings.get("Server-Version"), null, settings.get("Db-Type"), null, settings);
+		String version = settings.get("Server-Version");
+		return new SMEasy.ServerInfo("AR System (BMC Helix)", version != null ? version : version(), null, settings.get("Db-Type"), null, settings);
+	}
+
+	/**
+	 * The server information from the system configuration query of the platform: <code>VERSION</code> is
+	 * "release build" (verified 2026-12-12: <code>26.3.00 202609161039</code>), the database from <code>DB_TYPE</code> /
+	 * <code>DB_VERSION</code>; the values read go to the details. <code>null</code> when the query does not answer.
+	 */
+	private SMEasy.ServerInfo system()
+	{
+		JsonNode values;
+		try
+		{
+			HttpCall.Builder call = transport().call("GET", SYSTEM_CONFIGURATION).context("info", "systemconfiguration");
+			for (String identifier : SYSTEM_IDENTIFIERS)
+			{
+				call.query("identifier", identifier);
+			}
+			values = transport().execute(call.build()).json();
+		}
+		catch (SMEasyException e)
+		{
+			log.debug("[{}] info: no system configuration ({})", name(), e.getMessage());
+			return null;
+		}
+		if (!values.isArray() || values.size() == 0) return null;
+
+		Map<String, String> details = new LinkedHashMap<>();
+		for (JsonNode value : values)
+		{
+			String key = value.path("id").asText(value.path("name").asText(null));
+			if (key != null && !value.path("value").isNull()) details.put(key, value.path("value").asText());
+		}
+
+		String version = details.get("VERSION");
+		String build = null;
+		if (version != null && version.trim().indexOf(' ') > 0)
+		{
+			build = version.trim().substring(version.trim().indexOf(' ') + 1).trim();
+			version = version.trim().substring(0, version.trim().indexOf(' '));
+		}
+
+		log.debug("[{}] info: {} value(s) of the system configuration", name(), details.size());
+		return new SMEasy.ServerInfo("AR System (BMC Helix)", version, build, details.get("DB_TYPE"), details.get("DB_VERSION"), details);
+	}
+
+	/**
+	 * The version when the server settings have none (a Helix server): <code>pluginSvrConfigVersion</code> of
+	 * <code>AR System Configuration Setting</code>, the version of the platform (verified 2026-12-12: 26.3.00); an error
+	 * gives no version, not a failed <code>info</code>.
+	 */
+	private String version()
+	{
+		try
+		{
+			JsonNode entries = transport().execute(transport().call("GET", ENTRY + HelixEntries.segment("AR System Configuration Setting"))
+					.query("q", "'Name' = \"pluginSvrConfigVersion\"")
+					.query("fields", "values(Value)")
+					.query("limit", 1)
+					.context("info", "AR System Configuration Setting")
+					.build()).json().path("entries");
+			return entries.size() > 0 ? HelixEntries.raw(entries.get(0).path("values").get("Value")) : null;
+		}
+		catch (SMEasyException e)
+		{
+			log.debug("[{}] info: no version ({})", name(), e.getMessage());
+			return null;
+		}
 	}
 
 	/**
@@ -579,11 +665,13 @@ public final class HelixConnector extends HttpConnector
 	{
 		if (attributes == null) return call;
 
+		// the system fields the form has: a form without Submitter or Create Date (e.g. a configuration form) gives
+		// 400 when they are asked for
 		Set<String> fields = new LinkedHashSet<>();
-		for (int id : new int[] { HelixFormLoader.REQUEST_ID, HelixFormLoader.SUBMITTER, HelixFormLoader.CREATE_DATE,
-				HelixFormLoader.LAST_MODIFIED_BY, HelixFormLoader.MODIFIED_DATE })
+		fields.add(form.field(HelixFormLoader.REQUEST_ID));
+		for (int id : new int[] { HelixFormLoader.SUBMITTER, HelixFormLoader.CREATE_DATE, HelixFormLoader.LAST_MODIFIED_BY, HelixFormLoader.MODIFIED_DATE })
 		{
-			fields.add(form.field(id));
+			if (form.fieldNames().containsKey(id)) fields.add(form.field(id));
 		}
 		if (keys != null) fields.addAll(keys.attributes());
 		for (String attribute : attributes) fields.add(HelixQualification.field(attribute, form));

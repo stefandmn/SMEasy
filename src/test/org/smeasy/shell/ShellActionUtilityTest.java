@@ -177,6 +177,21 @@ class ShellActionUtilityTest
 	}
 
 	@Test
+	void attachmentDownloadedIntoAFolder() throws IOException
+	{
+		String id = src.records("incident").keySet().iterator().next();
+		src.attach("incident", id, "Att 1", "a.txt");
+		Files.createDirectories(dir.resolve("existing"));
+
+		run("attachment", "incident", id, "-config", "src", "-get", "a.txt", "-file", "existing");
+		assertTrue(Files.isRegularFile(dir.resolve("existing/a.txt")), "an existing folder: the file goes in it");
+		run("attachment", "incident", id, "-config", "src", "-get", "a.txt", "-file", "new/");
+		assertTrue(Files.isRegularFile(dir.resolve("new/a.txt")), "a trailing separator: a new folder");
+		run("attachment", "incident", id, "-config", "src", "-get", "a.txt", "-file", "sub/b.txt");
+		assertTrue(Files.isRegularFile(dir.resolve("sub/b.txt")), "a file name: the folder is created");
+	}
+
+	@Test
 	void qualificationMarkersAsInAREasy()
 	{
 		ShellContext context = new ShellContext(shell, MemoryConnector::get, () -> Arrays.asList("src", "dst"), new PrintStream(bytes, true), dir)

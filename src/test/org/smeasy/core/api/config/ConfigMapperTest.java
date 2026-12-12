@@ -54,6 +54,16 @@ class ConfigMapperTest
 	}
 
 	@Test
+	void noAuthentication()
+	{
+		ConnectorConfig config = ConfigMapper.fromMap(Map.of("name", "pdi", "type", "snow", "url", "https://example.service-now.com",
+				"auth.type", "none"), SecretResolver.defaults());
+
+		assertEquals(AuthConfig.Type.NONE, config.auth().type());
+		assertEquals(AuthConfig.none(), config.auth());
+	}
+
+	@Test
 	void missingRequiredKey()
 	{
 		ConnectorConfigException e = assertThrows(ConnectorConfigException.class,

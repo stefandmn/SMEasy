@@ -834,7 +834,10 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 		if (attributes == null) return form.allIds(attachments);
 
 		Set<Integer> fields = new LinkedHashSet<>();
-		for (int id : RemedyFormLoader.SYSTEM_IDS) fields.add(id);
+		for (int id : RemedyFormLoader.SYSTEM_IDS)
+		{
+			if (id == RemedyFormLoader.REQUEST_ID || form.fields().containsKey(id)) fields.add(id);
+		}
 
         if (keys != null)
 		{

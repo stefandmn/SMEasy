@@ -40,7 +40,7 @@ public final class AuthProviders
 	 * @param defaultTokenPath token endpoint of the platform when the configuration gives none
 	 *                         (e.g. <code>/oauth_token.do</code>), relative to the base URL
 	 * @param store            token store, <code>null</code> for an {@link InMemoryTokenStore}
-	 * @return authentication provider
+	 * @return authentication provider, <code>null</code> for {@link AuthConfig.Type#NONE} (no Authorization header)
 	 * @throws ConnectorConfigException if the configuration has no authentication
 	 */
 	public static AuthProvider create(ConnectorConfig config, HttpTransport tokenTransport, String defaultTokenPath, TokenStore store)
@@ -52,6 +52,8 @@ public final class AuthProviders
 
 		switch (auth.type())
 		{
+			case NONE:
+				return null;
 			case BASIC:
 				return new BasicAuthProvider(auth);
 			case OAUTH_CLIENT_CREDENTIALS:

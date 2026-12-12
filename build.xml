@@ -547,13 +547,18 @@ Product-Years: ${project.years}
 	</target>
 
 	<!-- Runs the connector contract suite (org.smeasy.contract) on a live instance (not part of the build chain).
-	ant contract -Dcontract.config=$PATH/snow.properties. The suite creates records marked
+	ant contract -Dcontract.config=$PATH/snow.properties [-Dcontract.form=... -Dcontract.text=... -Dcontract.other=...].
+	The suite creates records marked
 	"smeasy-contract-*" and deletes them at the end. -->
 	<target name="4.2.Test-Contract" depends="4.0.Test" description="Run the connector contract tests on a live instance (needs -Dcontract.config)">
 		<fail unless="contract.config" message="Set -Dcontract.config=&lt;path to the connector properties file&gt;"/>
 
 		<java jar="${junit.jar}" fork="true" failonerror="true">
 			<sysproperty key="contract.config" file="${contract.config}"/>
+			<syspropertyset>
+				<propertyref prefix="contract."/>
+				<mapper type="glob" from="contract.*" to="contract.*"/>
+			</syspropertyset>
 			<arg value="execute"/>
 			<arg value="--disable-banner"/>
 			<arg value="--details=tree"/>

@@ -1,5 +1,17 @@
 1.3.3
 =====
+05. Fixes verified on a BMC Helix server: info reads AR System Configuration Component Setting
+    (the Generic UI form gave 400); a search with -select on a form without Submitter or
+    Create Date no longer fails (only the system fields the form has); a date written as text
+    in -where ("2026-01-01 00:00:00") works on date/time fields; attachment -get -file <folder>
+    writes into the folder; Helix errors show the AR number and appended text (ARERR 8790 ...);
+    info reads version, build and database from the system configuration query of the
+    platform (/api/rx/application/systemconfiguration/query, as Innovation Studio), else the
+    settings with the version from pluginSvrConfigVersion, and the product only when the
+    settings cannot be read; -sort "-Submit Date" and -key=value on the command line.
+04. Connections without authentication: auth.type = none (AuthConfig.none()), the calls
+    carry no Authorization header; for public endpoints, e.g. the pairing call of Pontis
+    to a Scripted REST API that requires no authentication.
 03. Implement data -DD <a,b>, attributes not copied from the source in a migration
     (names or field ids, as in AREasy); still S.attr are available in the templates, and
     a -D of the same attribute priority.

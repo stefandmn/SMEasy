@@ -73,7 +73,9 @@ public final class VersionAction implements ShellAction
 		if (!types.isEmpty()) lines.put("Connectors", String.join(", ", types));
 
 		context.out().println(version.getProperty("name", "SMEasy") + " " + number + (version.getProperty("built") != null ? " (built " + version.getProperty("built") + ")" : ""));
-		for (Map.Entry<String, String> line : lines.entrySet()) context.out().println(String.format("%-11s: %s", line.getKey(), line.getValue()));
+
+        for (Map.Entry<String, String> line : lines.entrySet())
+            context.out().println(String.format("%-11s: %s", line.getKey(), line.getValue()));
 
 		return ShellResult.NONE.with("version", number).with("built", version.getProperty("built")).with("java", System.getProperty("java.version"));
 	}
@@ -86,6 +88,7 @@ public final class VersionAction implements ShellAction
 	static Properties version()
 	{
 		Properties version = new Properties();
+
 		try (InputStream in = SMEasy.class.getResourceAsStream("version.properties"))
 		{
 			if (in != null) version.load(in);
@@ -94,6 +97,7 @@ public final class VersionAction implements ShellAction
 		{
 			// unknown version
 		}
+
 		return version;
 	}
 
