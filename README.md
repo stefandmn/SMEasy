@@ -27,7 +27,7 @@ Version: 1.3.3 · Java 17 · Runtime dependencies: Jackson and the SLF4J API onl
 ## Modules
 
 | Jar | Content |
-|---|---|
+|-----------------|---|
 | `smeasy-boot` | bootloader to dynamically load the jars from `libs/` |
 | `smeasy-core` | public API (`org.smeasy.core.api.*`), SPI, HTTP transport (retry, TLS, proxy, Basic and OAuth 2.0), JSON |
 | `smeasy-snow` | ServiceNow adapter (Table and Attachment APIs), connector type `snow` |
