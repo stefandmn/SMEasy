@@ -48,6 +48,7 @@ import java.util.Set;
  * 	<tr><td><b>page.size, page.max</b></td><td>default and maximum page size</td></tr>
  * 	<tr><td><b>retry.max.attempts, retry.initial.backoff.ms, retry.multiplier</b></td><td>retry policy</td></tr>
  * 	<tr><td><b>tls.truststore, tls.truststore.password, tls.protocols</b></td><td>TLS settings (protocols comma separated)</td></tr>
+ * 	<tr><td><b>tls.certificates</b></td><td>certificates trusted besides the trust store or the JVM default (PEM text)</td></tr>
  * 	<tr><td><b>proxy.type, proxy.host, proxy.port, proxy.username, proxy.password</b></td><td>proxy settings</td></tr>
  * </table>
  * <p>
@@ -58,7 +59,7 @@ public final class ConfigMapper
 	private static final Set<String> KNOWN_KEYS = Set.of("name", "type", "url", "auth.type", "username", "password",
 			"client.id", "client.secret", "token.url", "scope", "timeout.seconds", "page.size", "page.max",
 			"retry.max.attempts", "retry.initial.backoff.ms", "retry.multiplier", "tls.truststore",
-			"tls.truststore.password", "tls.protocols", "proxy.type", "proxy.host", "proxy.port", "proxy.username",
+			"tls.truststore.password", "tls.protocols", "tls.certificates", "proxy.type", "proxy.host", "proxy.port", "proxy.username",
 			"proxy.password");
 
 	/** OSGi Config Admin properties that are not connector settings. */
@@ -172,12 +173,13 @@ public final class ConfigMapper
 						Double.parseDouble(settings.getOrDefault("retry.multiplier", String.valueOf(defaults.multiplier())))));
 			}
 
-			if (settings.containsKey("tls.truststore") || settings.containsKey("tls.protocols"))
+			if (settings.containsKey("tls.truststore") || settings.containsKey("tls.protocols") || settings.containsKey("tls.certificates"))
 			{
 				builder.tls(new TlsConfig(
 						settings.containsKey("tls.truststore") ? Path.of(settings.get("tls.truststore")) : null,
 						settings.get("tls.truststore.password"),
-						settings.containsKey("tls.protocols") ? split(settings.get("tls.protocols")) : null));
+						settings.containsKey("tls.protocols") ? split(settings.get("tls.protocols")) : null,
+						settings.get("tls.certificates")));
 			}
 
 			if (settings.containsKey("proxy.host"))

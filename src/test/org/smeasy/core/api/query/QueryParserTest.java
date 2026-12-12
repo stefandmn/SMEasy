@@ -54,6 +54,9 @@ class QueryParserTest
 		assertEquals("a GE [-3]", Criteria.parse("a>=-3").toString());
 		assertEquals("a LE [1.5]", Criteria.parse("a <= 1.5").toString());
 		assertEquals("a NE [say \"hi\"]", Criteria.parse("a != \"say \"\"hi\"\"\"").toString());
+		assertEquals("a EQ [x\\]", Criteria.parse("a = \"x\\\\\"").toString(), "\\\\ is a backslash, also before the closing quote");
+		assertEquals("a EQ [x\\\" OR b = \"y]", Criteria.parse("a = \"x\\\\\\\" OR b = \\\"y\"").toString(), "a value cannot close the text");
+		assertEquals("a EQ [c:\\temp]", Criteria.parse("a = \"c:\\temp\"").toString(), "any other backslash is kept");
 
 		Criteria number = Criteria.parse("a = 7");
 		assertEquals(Long.valueOf(7), number.getValues().get(0));

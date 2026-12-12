@@ -217,7 +217,7 @@ dictionary through `ConfigMapper`. Values can reference secrets: `${env:NAME}`, 
 | `username`, `password`, `client.id`, `client.secret`, `token.url`, `scope` | credentials |
 | `timeout.seconds`, `page.size`, `page.max` | call timeout, default and maximum page size |
 | `retry.max.attempts`, `retry.initial.backoff.ms`, `retry.multiplier` | retry of safe calls (1 disables it) |
-| `tls.truststore`, `tls.truststore.password`, `tls.protocols` | TLS |
+| `tls.truststore`, `tls.truststore.password`, `tls.protocols`, `tls.certificates` | TLS (`tls.certificates`: PEM trusted besides the trust store or the JVM authorities) |
 | `proxy.type`, `proxy.host`, `proxy.port`, `proxy.username`, `proxy.password` | proxy |
 | `keys.display`, `keys.display.<type>`, `keys.linked` | item keys |
 | other keys | adapter settings (e.g. `language` for ServiceNow, `auth.string` for AR) |

@@ -33,7 +33,8 @@ import java.util.Locale;
  * Keywords are case-insensitive; AND binds tighter than OR. <code>LIKE "%text%"</code> is "contains",
  * <code>LIKE "text%"</code> "starts with"; <code>= NULL</code> and <code>!= NULL</code> are the same as <code>IS
  * NULL</code> and <code>IS NOT NULL</code>. In a text value a double quote is written <code>""</code> or
- * <code>\"</code>.
+ * <code>\"</code>, a backslash <code>\\</code> (needed before a double quote and at the end of the text); any
+ * other backslash is kept as it is.
  */
 final class QueryParser
 {
@@ -267,6 +268,11 @@ final class QueryParser
 			if (c == '\\' && i + 1 < text.length() && text.charAt(i + 1) == '"')
 			{
 				value.append('"');
+				i += 2;
+			}
+			else if (c == '\\' && i + 1 < text.length() && text.charAt(i + 1) == '\\')
+			{
+				value.append('\\');
 				i += 2;
 			}
 			else if (c == '"' && i + 1 < text.length() && text.charAt(i + 1) == '"')

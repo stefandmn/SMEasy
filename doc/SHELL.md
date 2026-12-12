@@ -90,7 +90,7 @@ The `-where` syntax, close to an AR qualification:
   (`priority`); the system fields are the same on every platform: `'$id'`, `'$createdOn'`, 
   `'$createdBy'`, `'$modifiedOn'`,`'$modifiedBy'`;
 - **values** in double quotes (`"Resolved"`), numbers, `true`, `false`, `NULL`; dates as
-  `"2026-01-01 00:00:00"`;
+  `"2026-01-01 00:00:00"`; inside a value a double quote is `""` or `\"`, a backslash `\\`;
 - **operators** `=  !=  <  <=  >  >=`, `LIKE "%text%"` (contains; `"text%"` starts with), 
   `IN (1, 2)`, `BETWEEN a AND b`, `IS NULL`, `IS NOT NULL`, and `NOT LIKE`, `NOT IN`;
 - **logic** `AND`, `OR`, `NOT` and parentheses; AND before OR, as in SQL. Keywords in any case.

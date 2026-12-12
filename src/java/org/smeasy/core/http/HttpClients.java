@@ -20,15 +20,24 @@ import org.smeasy.core.api.exception.ConnectorConfigException;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
+import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.Authenticator;
 import java.net.InetSocketAddress;
 import java.net.PasswordAuthentication;
 import java.net.ProxySelector;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.util.Collection;
 
 /**
  * Creates JDK HTTP clients from a connector configuration: connect timeout, TLS trust store and protocols, proxy.
@@ -64,11 +73,9 @@ public final class HttpClients
 		{
 			SSLContext context = SSLContext.getDefault();
 
-			if (tls.trustStore() != null)
+			if (tls.trustStore() != null || tls.trustCertificates() != null)
 			{
-				char[] password = tls.trustStorePassword() != null ? tls.trustStorePassword().toCharArray() : null;
-				KeyStore store = KeyStore.getInstance(tls.trustStore().toFile(), password);
-
+				KeyStore store = trustStore(tls);
 				TrustManagerFactory factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
 				factory.init(store);
 
@@ -89,6 +96,49 @@ public final class HttpClients
 		{
 			throw new ConnectorConfigException("Invalid TLS configuration (trust store " + tls.trustStore() + "): " + e.getMessage(), null, e);
 		}
+	}
+
+	/**
+	 * The trusted certificates: the trust store, else the certificate authorities of the JVM, plus the trust
+	 * certificates of the configuration (in memory, no file).
+	 */
+	private static KeyStore trustStore(TlsConfig tls) throws IOException, GeneralSecurityException
+	{
+		KeyStore store;
+		if (tls.trustStore() != null)
+		{
+			char[] password = tls.trustStorePassword() != null ? tls.trustStorePassword().toCharArray() : null;
+			store = KeyStore.getInstance(tls.trustStore().toFile(), password);
+		}
+		else
+		{
+			store = KeyStore.getInstance(KeyStore.getDefaultType());
+			store.load(null, null);
+			TrustManagerFactory jvm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+			jvm.init((KeyStore) null);
+			int index = 0;
+			for (TrustManager manager : jvm.getTrustManagers())
+			{
+				if (!(manager instanceof X509TrustManager)) continue;
+				for (X509Certificate authority : ((X509TrustManager) manager).getAcceptedIssuers())
+				{
+					store.setCertificateEntry("jvm-" + index++, authority);
+				}
+			}
+		}
+		if (tls.trustCertificates() != null)
+		{
+			CertificateFactory factory = CertificateFactory.getInstance("X.509");
+			Collection<? extends Certificate> certificates = factory.generateCertificates(
+					new ByteArrayInputStream(tls.trustCertificates().getBytes(StandardCharsets.US_ASCII)));
+			if (certificates.isEmpty()) throw new CertificateException("no certificate in the trust certificates");
+			int index = 0;
+			for (Certificate certificate : certificates)
+			{
+				store.setCertificateEntry("trusted-" + index++, certificate);
+			}
+		}
+		return store;
 	}
 
 	private static void configureProxy(HttpClient.Builder builder, ProxyConfig proxy)
