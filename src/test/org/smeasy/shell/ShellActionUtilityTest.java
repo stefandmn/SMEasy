@@ -130,6 +130,39 @@ class ShellActionUtilityTest
 	}
 
 	@Test
+	void mergeOnAnIdGivenWithD()
+	{
+		String out = run("data", "-config", "src", "-item", "incident", "-op", "merge", "-keys", "1", "-D", "1=REQ7", "-D", "short_description=new", "-report");
+		assertTrue(out.contains("incident REQ7"), out);
+		assertEquals("new", src.records("incident").get("REQ7").get("short_description"), "created with the id of -D 1");
+		assertFalse(src.records("incident").get("REQ7").containsKey("1"), "the id is not written as a value");
+
+		run("data", "-config", "src", "-item", "incident", "-op", "merge", "-keys", "1", "-D", "1=REQ7", "-D", "short_description=changed");
+		assertEquals(6, src.records("incident").size(), "same id: updated, not created again");
+		assertEquals("changed", src.records("incident").get("REQ7").get("short_description"));
+
+		run("data", "-config", "src", "-item", "incident", "-op", "merge", "-keys", "$id", "-D", "$id=REQ8", "-D", "state=1");
+		assertEquals("1", src.records("incident").get("REQ8").get("state"), "-D $id with -keys $id");
+
+		run("data", "-config", "src", "-item", "incident", "-op", "update", "-id", "0001", "-D", "$id=0001", "-D", "state=7");
+		assertEquals("7", src.records("incident").get("0001").get("state"), "the same id on an existing record");
+
+		RuntimeException changed = assertThrows(RuntimeException.class,
+				() -> run("data", "-config", "src", "-item", "incident", "-op", "update", "-id", "0001", "-D", "1=0009", "-D", "state=8"));
+		assertTrue(changed.getMessage().contains("cannot be changed"), changed.getMessage());
+		assertEquals("7", src.records("incident").get("0001").get("state"), "not written");
+
+		RuntimeException create = assertThrows(RuntimeException.class,
+				() -> run("data", "-config", "src", "-item", "incident", "-op", "create", "-D", "1=REQ9", "-D", "state=1"));
+		assertTrue(create.getMessage().contains("kept only by -op merge -keys 1"), create.getMessage());
+
+		RuntimeException otherKeys = assertThrows(RuntimeException.class,
+				() -> run("data", "-config", "src", "-item", "incident", "-op", "merge", "-keys", "number", "-D", "number=INC9", "-D", "$id=REQ9"));
+		assertTrue(otherKeys.getMessage().contains("kept only by -op merge -keys $id"), otherKeys.getMessage());
+		assertEquals(7, src.records("incident").size(), "nothing created by the refused operations");
+	}
+
+	@Test
 	void attachmentsAreCopiedAndMapped()
 	{
 		String source = src.records("incident").keySet().iterator().next();

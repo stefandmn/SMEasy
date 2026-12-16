@@ -122,6 +122,8 @@ public final class DataAction implements ShellAction
 				+ "                      them in memory: one request per changed record instead of a search per record\n"
 				+ "Values (record R):\n"
 				+ "  -D <attr=value>     value to write (repeatable); templates ${S.attr}, ${T.attr}, ${A}, ${= jexl}; NULL clears\n"
+				+ "  -D $id=<id>         id of the record (also -D 1=<id>), kept only by -op merge -keys $id (-keys 1); Remedy:\n"
+				+ "                      the entry with this Request ID is updated, else created with it\n"
 				+ "  -merge.type <t>     merge on -keys, remedy: dupmerge (default), dupoverwrite, duperror, dupnewid;\n"
 				+ "                      -merge.options norequired,nopattern,noworkflow; -merge.multimatch nothing|first|all\n"
 				+ "                      (several entries matching the keys); default: the merge.* settings of the connector\n"
@@ -141,7 +143,8 @@ public final class DataAction implements ShellAction
 				+ "  -op update          update R (skipped if it does not exist, unless -createifnotexist)\n"
 				+ "  -op delete          delete R when it exists\n"
 				+ "  -op merge|migrate   update R when it exists, else merge on -keys a,b, else create; -keys $id (Remedy: also 1)\n"
-				+ "                      keeps the id of the source record (Remedy: classic merge on the Request ID)\n"
+				+ "                      keeps the id of the source record, or the one of -D $id (Remedy: classic merge on the\n"
+				+ "                      Request ID)\n"
 				+ "  -op validate        report 'on' (target exists) or 'off' per source record; -display on|off|all\n"
 				+ "  -op skip            do nothing (useful in a template: -op '${= F.OP == \"X\" ? \"skip\" : \"merge\"}')\n"
 				+ "  The operation is a template: -op '${= F.OP_TYPE == \"D\" ? \"delete\" : \"merge\"}'\n"
@@ -173,6 +176,15 @@ public final class DataAction implements ShellAction
 
 		ActionUtility.summary(context, name(), run.result, start);
 		return run.result;
+	}
+
+	/**
+	 * Whether an attribute names the id of a record: <code>$id</code>, or <code>1</code> (the Request ID of
+	 * Remedy and Helix).
+	 */
+	private static boolean isId(String attribute)
+	{
+		return SysAttr.fromAttribute(attribute) == SysAttr.ID || attribute.equals("1");
 	}
 
 	/**
@@ -354,12 +366,16 @@ public final class DataAction implements ShellAction
 
 			// merge on the id alone (-keys $id): the new record keeps the id of the source record (Remedy: Request ID)
 			List<String> mergeKeys = options.getList("keys");
-			if (existing == null && record != null && write.getId() == null && (op.equals("merge") || op.equals("migrate")) && mergeKeys.size() == 1
-					&& (SysAttr.fromAttribute(mergeKeys.get(0)) == SysAttr.ID || mergeKeys.get(0).equals("1")))
+			if (existing == null && record != null && write.getId() == null && mergeOnId(mergeKeys))
 			{
 				write.setId(record.getId());
 			}
-			for (Map.Entry<String, String> pair : options.pairs("D.").entrySet()) assign(write, pair.getKey(), scope.value(pair.getValue()));
+			for (Map.Entry<String, String> pair : options.pairs("D.").entrySet())
+			{
+				// -D $id=... (Remedy: also -D 1=...): the id of the record to write, not a value
+				if (isId(pair.getKey())) identify(write, pair.getKey(), scope.value(pair.getValue()), mergeKeys);
+				else assign(write, pair.getKey(), scope.value(pair.getValue()));
+			}
 
 			String transform = options.get("transform");
 			if (transform != null) scope.with("R", write).scripts().execute(transform, scope.with("R", write).variables());
@@ -480,6 +496,35 @@ public final class DataAction implements ShellAction
 		 * Set a value to write; on an existing record an unchanged value is not set, so that it is not sent (and a
 		 * record without changes is not written at all).
 		 */
+		/**
+		 * A <code>-D</code> of the id (<code>$id</code>, or <code>1</code>, the Request ID of Remedy): the id of the
+		 * record to write. A new record keeps it only in a merge on the id alone, when the connector supports it
+		 * (Remedy: the classic merge on the Request ID, which updates the entry with this id or creates it with this
+		 * id); the id of an existing record is never changed. An empty value is ignored.
+		 */
+		private void identify(CoreItem write, String attribute, Object value, List<String> mergeKeys)
+		{
+			String id = ActionUtility.text(value);
+			if (id.isEmpty()) return;
+
+			if (write.exists())
+			{
+				if (!id.equals(write.getId())) throw new ShellException("-D " + attribute + ": the id of the existing record " + write.getId() + " cannot be changed to " + id);
+				return;
+			}
+			if (!mergeOnId(mergeKeys)) throw new ShellException("-D " + attribute + ": the id of a new record is kept only by -op merge -keys " + attribute);
+
+			write.setId(id);
+		}
+
+		/**
+		 * Whether the operation is a merge on the id alone (<code>-keys $id</code>, Remedy: also <code>-keys 1</code>).
+		 */
+		private boolean mergeOnId(List<String> mergeKeys)
+		{
+			return (op.equals("merge") || op.equals("migrate")) && mergeKeys.size() == 1 && isId(mergeKeys.get(0));
+		}
+
 		private void assign(CoreItem write, String attribute, Object value)
 		{
 			if (write.exists() && write.getAttribute(attribute) != null && ActionUtility.text(write.get(attribute)).equals(ActionUtility.text(value))) return;

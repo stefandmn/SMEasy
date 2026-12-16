@@ -558,8 +558,11 @@ smeasy import -file ProductCatalog.xls -header -config czrem4vr -call data -item
    `-merge.options norequired,nopattern,noworkflow`, `-merge.multimatch nothing|first|all` for 
    several entries matching the keys; by default the `merge.*` settings of the connector file;
    `-keys $id` is the classic AR merge on the Request ID: the record keeps the Request ID of the
-   source), `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` 
-   columns). Or `-call <action>`: a nested action per source record (cursor), which inherits 
+   source, or the one given with `-D $id=<id>` (also `-D 1=<id>` with `-keys 1`), so a record
+   can be pushed with a Request ID of your choice; `-D $id` is refused with any other
+   operation or keys, and never changes the id of an existing record),
+   `validate` (prints `on`/`off` per source record, `-display on|off|all`, `-select` columns).
+   Or `-call <action>`: a nested action per source record (cursor), which inherits 
    the options `data` does not use (`-config`, `-item`, `-force`) and gets its own `call.*` 
    options. `-op` is a template, so the operation can come from the record or the row: 
    `-op '${= F.OP_TYPE == "D" ? "delete" : "merge"}'`.

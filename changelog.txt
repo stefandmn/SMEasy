@@ -1,5 +1,9 @@
 1.3.3
 =====
+08. Remedy: data -D 1=<id> (or -D $id=<id>) with -op merge -keys 1 pushes a record with a
+    Request ID of your choice (classic merge on the Request ID: the entry with this id is
+    updated, else created with it). With any other operation or keys the id is refused, no
+    longer silently ignored; the id of an existing record cannot be changed.
 07. Query syntax: a backslash in a text value can be written \\ (needed at the end of a
     text or before a double quote); other backslashes are kept as they are.
 06. TLS: certificates trusted besides the trust store or the certificate authorities of the

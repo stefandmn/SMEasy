@@ -313,12 +313,16 @@ public final class MemoryConnector implements Connector
 	@Override
 	public CoreItem create(CoreItem item)
 	{
+		return insert(item, String.format("%04d", ++next));
+	}
+
+	private CoreItem insert(CoreItem item, String id)
+	{
 		Map<String, Object> record = new TreeMap<>();
 		for (Attribute attribute : item.getAttributes())
 		{
 			if (attribute.getValue() != null) record.put(attribute.getName(), attribute.getValue());
 		}
-		String id = String.format("%04d", ++next);
 		data.get(item.getName()).put(id, record);
 		upload(item, id);
 		return load(item, id);
@@ -342,6 +346,16 @@ public final class MemoryConnector implements Connector
 	@Override
 	public CoreItem merge(CoreItem item, String... keyAttributes)
 	{
+		// on the id alone, as the classic merge of Remedy on the Request ID: the entry keeps the id of the item
+		if (keyAttributes.length == 1 && (SysAttr.fromAttribute(keyAttributes[0]) == SysAttr.ID || keyAttributes[0].equals("1")))
+		{
+			if (item.getId() == null) throw new IllegalArgumentException("A merge on the id needs the id of the item");
+			if (!data.get(item.getName()).containsKey(item.getId())) return insert(item, item.getId());
+
+			item.setSystemFields(item.getId(), null, null, null, null, null, null);
+			return update(item);
+		}
+
 		List<Criteria> keys = new ArrayList<>();
 		for (String key : keyAttributes) keys.add(Criteria.eq(key, item.get(key)));
 		List<String> found = matches(ItemQuery.of(item.getName()).where(Criteria.and(keys.toArray(new Criteria[0]))));
