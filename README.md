@@ -179,6 +179,6 @@ Just to have smooth build, there is an optional file `build.properties`
 
 ## License
 
-GNU Lesser General Public License, version 2.1 or (at your option) any later version; 
+GNU Affero General Public License, version 3 or (at your option) any later version;
 see [`LICENSE.txt`](LICENSE.txt).
 Third-party libraries of the distribution and their licenses: [`THIRD-PARTY.txt`](THIRD-PARTY.txt).

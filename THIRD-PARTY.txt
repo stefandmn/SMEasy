@@ -1,7 +1,7 @@
 SMEasy Runtime - third-party libraries
 ======================================
 
-SMEasy is licensed under the GNU Lesser General Public License, version 2.1 or (at your option)
+SMEasy is licensed under the GNU Affero General Public License, version 3 or (at your option)
 any later version (see LICENSE.txt). The distribution also contains the following libraries,
 unmodified, each under its own license. Their license and notice files are inside the jars (META-INF).
 

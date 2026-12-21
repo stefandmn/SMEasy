@@ -1,5 +1,5 @@
 @echo off
-rem Copyright (c) 2026-2027 SMEasy Runtime - GNU Lesser General Public License 2.1 or later
+rem Copyright (c) 2026-2027 SMEasy Runtime - GNU Affero General Public License 3 or later
 rem
 rem SMEasy shell on the command line:  smeasy <action> [arguments] [-config <conn>] [options]
 rem Connector and source files: conf\ of the distribution. BMC jars for the remedy adapter: libs\remedy.

@@ -5,12 +5,12 @@
   ~
   ~ This library, SMEasy Runtime and API for ServiceNow and BMC Helix,
   ~ is free software ("Licensed Software"); you can redistribute it and/or modify it under the
-  ~ terms of the GNU Lesser General Public License as published by the Free Software Foundation;
-  ~ either version 2.1 of the License, or (at your option) any later version.
+  ~ terms of the GNU Affero General Public License as published by the Free Software Foundation;
+  ~ either version 3 of the License, or (at your option) any later version.
   ~
   ~ This library is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
   ~ including but not limited to, the implied warranty of MERCHANTABILITY, NONINFRINGEMENT,
-  ~ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+  ~ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
   -->
 
 <project name="SMEasy" basedir="." >
@@ -184,7 +184,7 @@
 Bundle-SymbolicName: @{automatic-name}
 Bundle-Name: ${project.fullname} (@{module})
 Bundle-Version: ${project.version}
-Bundle-License: LGPL-2.1-or-later
+Bundle-License: AGPL-3.0-or-later
 Import-Package: *
 Automatic-Module-Name: @{automatic-name}
 Product-Name: ${project.name}
@@ -411,7 +411,7 @@ Product-Years: ${project.years}
 				<attribute name="Main-Class" value="org.smeasy.boot.Main"/>
 				<attribute name="Implementation-Title" value="${project.fullname} (bootstrap of the command line)"/>
 				<attribute name="Implementation-Version" value="${project.version}"/>
-				<attribute name="Bundle-License" value="LGPL-2.1-or-later"/>
+				<attribute name="Bundle-License" value="AGPL-3.0-or-later"/>
 			</manifest>
 		</jar>
 
@@ -460,7 +460,7 @@ Product-Years: ${project.years}
 					<opt>-Dsmeasy.home="%EXEDIR%\.."</opt>
 				</jre>
 				<versionInfo fileVersion="${project.version}.0" txtFileVersion="${project.version}" fileDescription="${project.fullname} command line"
-							 copyright="${project.years} ${project.fullname}, LGPL 2.1 or later" productVersion="${project.version}.0"
+							 copyright="${project.years} ${project.fullname}, AGPL 3.0 or later" productVersion="${project.version}.0"
 							 txtProductVersion="${project.version}" productName="${project.fullname}" companyName="${project.fullname}"
 							 internalName="${project.name}" originalFilename="${project.name}.exe"/>
 			</config>
@@ -685,7 +685,7 @@ Product-Years: ${project.years}
         <javadoc destdir="${dist.doc.dir}/api" classpathref="classpath.bin" source="${compiler.release}"
                  encoding="UTF-8" charset="UTF-8" access="protected" failonerror="true"
                  windowtitle="${project.fullname} ${project.version}" doctitle="${project.fullname} ${project.version} API"
-                 bottom="Copyright &#169; ${project.years} ${project.fullname}. Licensed under the GNU LGPL 2.1.">
+                 bottom="Copyright &#169; ${project.years} ${project.fullname}. Licensed under the GNU AGPL 3.0.">
             <packageset dir="${src.java.dir}">
                 <include name="org/smeasy/core/**"/>
                 <include name="org/smeasy/*"/>
