@@ -22,6 +22,7 @@ import org.smeasy.shell.ShellOptions;
 import org.smeasy.shell.ShellResult;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -29,7 +30,14 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 
 /**
  * <code>package</code>: the packages of configuration changes of a platform ({@link PackageSupport}), listed and
@@ -39,6 +47,10 @@ import java.util.List;
  * 	<li><code>list [text]</code>: the packages, optionally those whose name contains the text;</li>
  * 	<li><code>export &lt;name|id&gt; -file &lt;file&gt;</code>: the XML file of a package (written to a temporary file
  * 	first, so that a failed export leaves no partial file).</li>
+ * 	<li>ServiceNow: the name of <code>export</code> may also be a scoped application (scope or sys_id), exported as
+ * 	one update set from the current version of each of its objects, as "Publish to Update Set" gives it; with
+ * 	<code>-previous &lt;file&gt;</code> (the update set of the previous release) the objects of that release deleted
+ * 	since are exported as deletions. Nothing is written on the instance.</li>
  * </ul>
  * Packages are exported only; the import stays a task of the platform tools.
  */
@@ -65,11 +77,16 @@ public final class PackageAction implements ShellAction
 				+ "  export <name|id>    the XML file of a package, to -file (default: <name>.xml); ServiceNow: the update set\n"
 				+ "                      as \"Export to XML\" gives it; remedy: the definitions of the packing list's objects\n"
 				+ "                      and the packing list itself\n"
+				+ "                      ServiceNow: <name> may also be a scoped application (scope or sys_id), exported as\n"
+				+ "                      one update set from the current version of each of its objects (\"Publish to Update\n"
+				+ "                      Set\"); -previous <file>: update set of the previous release, whose objects deleted\n"
+				+ "                      since are exported as deletions; nothing is written on the instance\n"
 				+ "  Job files: operation = list|export, name = <name>\n"
 				+ "Examples:\n"
 				+ "  package list -config pdi\n"
 				+ "  package export \"My changes\" -config pdi -file mychanges.xml\n"
-				+ "  package export \"SMEasy Changes\" -config itsm -file smeasy-changes.xml";
+				+ "  package export \"SMEasy Changes\" -config itsm -file smeasy-changes.xml\n"
+				+ "  package export x_acme_app -config pdi -file x_acme_app-1.1.0.xml -previous x_acme_app-1.0.0.xml";
 	}
 
 	@Override
@@ -93,7 +110,8 @@ public final class PackageAction implements ShellAction
 				return list(packages, name, context);
 			case "export":
 				if (name == null) throw new ShellException("Missing package: package export <name|id> -file <file>");
-				return export(packages, name, options.get("file"), context);
+				String previous = options.get("previous");
+				return export(packages, name, options.get("file"), previous != null ? updates(context.file(context.text(previous))) : null, context);
 			default:
 				throw new ShellException("Unknown operation '" + operation + "' (list, export)");
 		}
@@ -113,7 +131,10 @@ public final class PackageAction implements ShellAction
         return new ShellResult(rows.size(), 0, 0).with("count", rows.size());
 	}
 
-	private static ShellResult export(PackageSupport packages, String name, String file, ShellContext context)
+	/**
+	 * Export a package; <code>previous</code>, when given, is the previous release of an application (ServiceNow).
+	 */
+	private static ShellResult export(PackageSupport packages, String name, String file, Map<String, String> previous, ShellContext context)
 	{
 		long start = System.currentTimeMillis();
 		Path target = context.file(file != null ? context.text(file) : name.replaceAll("[^A-Za-z0-9._-]+", "_") + ".xml");
@@ -126,7 +147,7 @@ public final class PackageAction implements ShellAction
 			if (target.getParent() != null) Files.createDirectories(target.getParent());
 			try (OutputStream out = Files.newOutputStream(temp))
 			{
-				count = packages.exportPackage(name, out);
+				count = previous != null ? packages.exportApplication(name, previous, out) : packages.exportPackage(name, out);
 			}
 			Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
 		}
@@ -150,6 +171,60 @@ public final class PackageAction implements ShellAction
 		context.out().println("package: " + name + " exported to " + target + ", " + count + " object(s), " + String.format("%d.%03ds", millis / 1000, millis % 1000));
 
         return new ShellResult(count, 1, 0).with("file", target.toString()).with("count", count);
+	}
+
+	/**
+	 * Updates of a ServiceNow update set file that are not deletions, name and payload: the objects of a release.
+	 */
+	private static Map<String, String> updates(Path file)
+	{
+		Map<String, String> updates = new HashMap<>();
+
+		try (InputStream in = Files.newInputStream(file))
+		{
+			XMLInputFactory factory = XMLInputFactory.newInstance();
+			factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+			factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+			XMLStreamReader xml = factory.createXMLStreamReader(in);
+
+			int depth = 0;
+			String update = null;
+			String action = null;
+			String payload = null;
+
+			while (xml.hasNext())
+			{
+				int event = xml.next();
+				if (event == XMLStreamConstants.START_ELEMENT)
+				{
+					depth++;
+					if (depth == 2 && "sys_update_xml".equals(xml.getLocalName()))
+					{
+						update = null;
+						action = null;
+						payload = null;
+					}
+					else if (depth == 3 && "name".equals(xml.getLocalName())) update = xml.getElementText();
+					else if (depth == 3 && "action".equals(xml.getLocalName())) action = xml.getElementText();
+					else if (depth == 3 && "payload".equals(xml.getLocalName())) payload = xml.getElementText();
+
+					// getElementText consumed the end of the element
+					if (xml.getEventType() == XMLStreamConstants.END_ELEMENT) depth--;
+				}
+				else if (event == XMLStreamConstants.END_ELEMENT)
+				{
+					if (depth == 2 && "sys_update_xml".equals(xml.getLocalName()) && update != null && payload != null && !"DELETE".equals(action)) updates.put(update, payload);
+					depth--;
+				}
+			}
+			xml.close();
+		}
+		catch (IOException | XMLStreamException e)
+		{
+			throw new ShellException("Cannot read the previous update set " + file + ": " + e.getMessage(), e);
+		}
+
+		return updates;
 	}
 
 	private static String text(String value)

@@ -699,4 +699,22 @@ public final class ServiceNowConnector extends HttpConnector implements PackageS
 		log.info("[{}] update set '{}' exported: {} record(s)", name(), name, count);
 		return count;
 	}
+
+	/**
+	 * Export a scoped application as one update set, as "Publish to Update Set" of Studio gives it: the current
+	 * version of each object of the application, read with the Table API; nothing is written on the instance.
+	 *
+	 * @param application sys_id or scope of the application
+	 * @param previous    updates of the previous release, name and payload: those deleted since are exported as
+	 *                    deletions; <code>null</code> or empty for no deletions
+	 * @param out         stream receiving the XML
+	 * @return number of <code>sys_update_xml</code> records exported
+	 */
+	@Override
+	public int exportApplication(String application, Map<String, String> previous, OutputStream out)
+	{
+		int count = packages.exportApplication(application, previous, out);
+		log.info("[{}] application '{}' exported: {} record(s)", name(), application, count);
+		return count;
+	}
 }

@@ -610,6 +610,9 @@ smeasy package list ATF -config pdi
 smeasy package export "My changes" -config pdi -file mychanges.xml
 smeasy package export 43f02403476413105ff744c0806d43d9 -config pdi -file raptor.xml
 smeasy package export "SMEasy Changes" -config itsm -file smeasy-changes.xml
+
+# ServiceNow: a scoped application as one update set ("Publish to Update Set")
+smeasy package export x_acme_app -config pdi -file x_acme_app-1.1.0.xml -previous x_acme_app-1.0.0.xml
 ```
 
 - **`list [<text>]`:** name, state, application and id (ServiceNow); the names (AR System).
@@ -622,6 +625,14 @@ smeasy package export "SMEasy Changes" -config itsm -file smeasy-changes.xml
   and the records with new ids, linked to it only: it can be loaded on any instance with 
   "Import Update Set from XML", also on the one it comes from, without changing the original 
   update set. Child update sets of a batch are not included: export each one.
+- **ServiceNow application:** a name that is no update set but the scope or sys_id of a 
+  scoped application exports the application as one update set, as "Publish to Update Set" 
+  of Studio gives it: one record per object, the current version the instance keeps of it 
+  (`sys_update_version`). With `-previous <file>`, the update set of the previous release, 
+  the objects of that release deleted since are exported as deletions; other deletions 
+  (objects created and deleted during the development) are left out. Nothing is written on 
+  the instance. The platform does not always refresh the version of an object: compare the 
+  file with the source control of the application before a release.
 - **AR System:** the export runs on the server (AR Java API, the `remedy` connector); 
   the file opens in Developer Studio (import of definitions).
 - **No import:** SMEasy does not load packages into an instance. On ServiceNow the platform 

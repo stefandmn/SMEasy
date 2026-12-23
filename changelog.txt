@@ -1,5 +1,9 @@
 1.3.3
 =====
+10. Package export on ServiceNow the name may also be a scoped application (scope or sys_id),
+    exported as one update set from the current version of each of its objects, as "Publish
+    to Update Set" gives it; -previous <file> adds the deletions of the objects of the previous
+    release. Nothing is written on the instance.
 09. License: SMEasy is licensed under the GNU Affero General Public License, version 3 or
     later, instead of the GNU LGPL 2.1.
 08. Remedy: data -D 1=<id> (or -D $id=<id>) with -op merge -keys 1 pushes a record with a
