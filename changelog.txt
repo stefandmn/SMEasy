@@ -1,5 +1,8 @@
 1.3.3
 =====
+11. Package export of a ServiceNow application: a record whose update name changed (an index
+    named after its columns) is exported once, from its latest version; its older names are
+    neither exported nor written as deletions.
 10. Package export on ServiceNow the name may also be a scoped application (scope or sys_id),
     exported as one update set from the current version of each of its objects, as "Publish
     to Update Set" gives it; -previous <file> adds the deletions of the objects of the previous

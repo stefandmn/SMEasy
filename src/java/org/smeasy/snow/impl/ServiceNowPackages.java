@@ -35,11 +35,14 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -81,6 +84,7 @@ public final class ServiceNowPackages
 	private static final Pattern ACL_FIELD = Pattern.compile("<sys_security_acl display_value=\"([^\"]*)\"");
 	private static final String DEFAULT_VIEW = "Default view";
 	private static final Pattern SYS_ID = Pattern.compile("[0-9a-f]{32}");
+	private static final Pattern RECORD_ID = Pattern.compile("<sys_id>([0-9a-f]{32})</sys_id>");
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
 	private final Connector connector;
@@ -198,6 +202,22 @@ public final class ServiceNowPackages
 			});
 		}
 
+		// one object per record: when the update name of a record changed (an index whose name follows its columns),
+		// the record keeps a current version under each name; only the latest one is exported, the older names are
+		// neither exported nor deleted
+		Map<String, String> records = new HashMap<>();
+		Set<String> superseded = new HashSet<>();
+		for (CoreItem version : objects.values())
+		{
+			String record = recordKey(text(version, "payload"));
+			if (record == null) continue;
+
+			String older = records.put(record, text(version, "name"));
+			if (older != null) superseded.add(older);
+		}
+		objects.keySet().removeAll(superseded);
+		if (!superseded.isEmpty()) log.debug("[{}] {} older update name(s) of records left out: {}", connector.name(), superseded.size(), superseded);
+
 		int count = 0;
 
 		try
@@ -224,7 +244,9 @@ public final class ServiceNowPackages
 			{
 				for (Map.Entry<String, String> update : previous.entrySet())
 				{
-					if (objects.containsKey(update.getKey())) continue;
+					if (objects.containsKey(update.getKey()) || superseded.contains(update.getKey())) continue;
+					String record = recordKey(update.getValue());
+					if (record != null && records.containsKey(record)) continue;
 
 					writeDeletion(xml, update.getKey(), update.getValue(), app, remote);
 					count++;
@@ -242,6 +264,24 @@ public final class ServiceNowPackages
 		}
 
 		return count;
+	}
+
+	/**
+	 * Record of an update payload, table and sys_id, when the payload holds one record (a single <code>sys_id</code>);
+	 * <code>null</code> for a list, a table definition or a set of records.
+	 */
+	private static String recordKey(String payload)
+	{
+		if (payload == null) return null;
+
+		Matcher record = RECORD.matcher(payload);
+		if (!record.find()) return null;
+
+		Matcher id = RECORD_ID.matcher(payload);
+		if (!id.find()) return null;
+		String sysId = id.group(1);
+
+		return id.find() ? null : record.group(1) + ":" + sysId;
 	}
 
 	private CoreItem findApplication(String application)
