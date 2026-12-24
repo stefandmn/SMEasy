@@ -441,6 +441,28 @@ class RemedyConnectorTest
 	}
 
 	@Test
+	void mergeOfACopyKeepsTheSystemValues()
+	{
+		java.time.Instant created = java.time.Instant.parse("2020-01-02T03:04:05Z");
+		java.time.Instant modified = java.time.Instant.parse("2021-06-07T08:09:10Z");
+		CoreItem copy = CoreItem.of(FORM).set("Short Description", "copied-1");
+		copy.setSystemFields(null, created, "alice", modified, "bob", null, null);
+		copy.setId("INC000000000077");
+		remedy.merge(copy, "$id");
+
+		Entry entry = session.lastMergeEntry;
+		assertEquals("alice", entry.get(2).getValue(), "Submitter");
+		assertEquals(created.getEpochSecond(), ((com.bmc.arsys.api.Timestamp) entry.get(3).getValue()).getValue(), "Create Date");
+		assertEquals("bob", entry.get(5).getValue(), "Last Modified By");
+		assertEquals(modified.getEpochSecond(), ((com.bmc.arsys.api.Timestamp) entry.get(6).getValue()).getValue(), "Modified Date");
+
+		CoreItem read = remedy.read(FORM, "INC000000000077");
+		read.set("Notes", "changed");
+		remedy.merge(read, "$id");
+		assertNull(session.lastMergeEntry.get(6), "an item read from the server does not write its system values");
+	}
+
+	@Test
 	void updateIfChecksTheConditionAndTheWrittenValues()
 	{
 		String id = store("claim", "New");

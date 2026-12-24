@@ -210,6 +210,20 @@ class ShellActionUtilityTest
 	}
 
 	@Test
+	void mergedRecordsKeepTheSystemValuesOfTheSource()
+	{
+		run("data", "-config", "dst", "-item", "incident", "-source", "src", "-Q", "number=INC1", "-op", "merge", "-keys", "correlation_id",
+				"-D", "correlation_id=${S.short_description}");
+		assertEquals("test", dst.mergedBy, "creator of the source record");
+		assertEquals(java.time.Instant.EPOCH, dst.mergedOn, "creation time of the source record");
+
+		run("data", "-config", "dst", "-item", "incident", "-source", "src", "-Q", "number=INC1", "-op", "merge", "-keys", "correlation_id",
+				"-D", "correlation_id=${S.short_description}x", "-DD", "$createdBy");
+		assertNull(dst.mergedBy, "-DD $createdBy: left out");
+		assertEquals(java.time.Instant.EPOCH, dst.mergedOn);
+	}
+
+	@Test
 	void attachmentDownloadedIntoAFolder() throws IOException
 	{
 		String id = src.records("incident").keySet().iterator().next();

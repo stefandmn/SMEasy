@@ -20,6 +20,7 @@ import com.bmc.arsys.api.Entry;
 import com.bmc.arsys.api.OutputInteger;
 import com.bmc.arsys.api.SortInfo;
 import com.bmc.arsys.api.StructItemInfo;
+import com.bmc.arsys.api.Timestamp;
 import com.bmc.arsys.api.Value;
 import org.smeasy.core.api.Connector;
 import org.smeasy.core.api.SMEasy;
@@ -432,7 +433,8 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 	 * (<code>mergeEntry</code>), without a search before and without reading the entry back: the item gets the id
 	 * (when the server returns one) and its values are marked clean. On the Request ID alone (<code>$id</code> or
 	 * <code>1</code>) it is the classic merge of AR: the id of the item is written to field 1, so that the entry keeps
-	 * its Request ID (a copy between two servers). Merge type, options and multi-match option from
+	 * its Request ID (a copy between two servers). An item that does not come from the server writes its system values
+	 * (Submitter, Create Date, Last Modified By, Modified Date) when it has them, so that a copy keeps them. Merge type, options and multi-match option from
 	 * the settings <code>merge.type</code>, <code>merge.options</code> and <code>merge.multimatch</code>. An item with new attachments is merged by a search, then a create or an update
 	 * (the free attachment fields of the entry must be known). A new attachment named after an attachment field of the
 	 * form goes to that field, the others to the free attachment fields.
@@ -521,6 +523,7 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 		Entry entry = RemedyValues.entry(written, form);
 		for (Map.Entry<Integer, AttachmentAttribute> file : files.entrySet()) entry.put(file.getKey(), RemedyValues.attachment(file.getValue()));
 		if (byId) entry.put(RemedyFormLoader.REQUEST_ID, new Value(item.getId()));
+		if (!item.exists()) systemValues(item, entry);
 
 		String qualification = byId ? null : RemedyQualification.criteria(condition);
 		String id = call("merge", name, false, () -> session.merge(name, entry, qualification, mergeType, multimatch));
@@ -534,6 +537,19 @@ public final class RemedyConnector implements Connector, PackageSupport, MergeSu
 		item.markClean();
 
 		return item;
+	}
+
+	/**
+	 * The system values given with an item that does not come from the server (a copy from another server): Submitter,
+	 * Create Date, Last Modified By and Modified Date go into the <code>mergeEntry</code> call, which keeps them, as in
+	 * AREasy (issue #5).
+	 */
+	private static void systemValues(CoreItem item, Entry entry)
+	{
+		if (item.getCreatedBy() != null) entry.put(RemedyFormLoader.SUBMITTER, new Value(item.getCreatedBy()));
+		if (item.getCreatedOn() != null) entry.put(RemedyFormLoader.CREATE_DATE, new Value(new Timestamp(item.getCreatedOn().getEpochSecond())));
+		if (item.getModifiedBy() != null) entry.put(RemedyFormLoader.LAST_MODIFIED_BY, new Value(item.getModifiedBy()));
+		if (item.getModifiedOn() != null) entry.put(RemedyFormLoader.MODIFIED_DATE, new Value(new Timestamp(item.getModifiedOn().getEpochSecond())));
 	}
 
 	private static boolean isRequestId(String key)

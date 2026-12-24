@@ -57,6 +57,9 @@ public final class MemoryConnector implements Connector
 	int searches;
 	int updates;
 	int uploads;
+	/** Creator and creation time of the last item given to merge (before the merge). */
+	String mergedBy;
+	Instant mergedOn;
 
 	/** Attachments: item type, record id, attachment field, file name (the content is the file name) */
 	private final Map<String, Map<String, Map<String, String>>> files = new ConcurrentHashMap<>();
@@ -346,6 +349,8 @@ public final class MemoryConnector implements Connector
 	@Override
 	public CoreItem merge(CoreItem item, String... keyAttributes)
 	{
+		mergedBy = item.getCreatedBy();
+		mergedOn = item.getCreatedOn();
 		// on the id alone, as the classic merge of Remedy on the Request ID: the entry keeps the id of the item
 		if (keyAttributes.length == 1 && (SysAttr.fromAttribute(keyAttributes[0]) == SysAttr.ID || keyAttributes[0].equals("1")))
 		{

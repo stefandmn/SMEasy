@@ -136,6 +136,8 @@ public final class DataAction implements ShellAction
 				+ "                      \"Attachment 1=z2AF Work Log01,Attachment 2=z2AF Work Log02\" (implies -attachments)\n"
 				+ "  -nocopy             do not copy the source values when the source is another connector or item\n"
 				+ "  -DD <a,b>           attributes not copied from the source (names or ids); still S.attr, a -D of them wins\n"
+				+ "                      a new record keeps $createdBy/On, $modifiedBy/On of the source (Remedy merge);\n"
+				+ "                      -DD $createdOn (or 3, ...) leaves one out\n"
 				+ "  -when <jexl>        condition on S, T (and F in an import); the record is skipped when false\n"
 				+ "  -transform <jexl>   script changing R before the write, e.g. R.set('state', S.state == '1' ? '2' : S.state)\n"
 				+ "Operation:\n"
@@ -578,6 +580,18 @@ public final class DataAction implements ShellAction
 				if (!Objects.equals(write.get(attribute.getName()), attribute.getValue())) write.set(attribute.getName(), attribute.getValue());
 			}
 			if (attachments) copyAttachments(record, write);
+
+			// a new record keeps the creator, creation time, modifier and modification time of the source (issue #5):
+			// written by the connectors that can (Remedy: merge); -DD $createdBy,$createdOn,... (or 2,3,5,6) leaves them out
+			if (!write.exists() && write.getId() == null)
+			{
+				write.setSystemFields(null,
+						excluded.contains("$createdOn") || excluded.contains("3") ? null : record.getCreatedOn(),
+						excluded.contains("$createdBy") || excluded.contains("2") ? null : record.getCreatedBy(),
+						excluded.contains("$modifiedOn") || excluded.contains("6") ? null : record.getModifiedOn(),
+						excluded.contains("$modifiedBy") || excluded.contains("5") ? null : record.getModifiedBy(),
+						null, null);
+			}
 		}
 
 		/**

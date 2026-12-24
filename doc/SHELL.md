@@ -540,7 +540,10 @@ smeasy import -file ProductCatalog.xls -header -config czrem4vr -call data -item
 3. **Record to write** (`R`): `T`, or a new item; with another source connector/item the 
    source values are copied (writable attributes of the target only; `-nocopy` to disable; 
    `-DD "Assigned Group,1000000217"` leaves out some attributes, names or field ids, still 
-   readable as `S.attr`, a `-D` of them wins, as in AREasy; `-attachments` copies the 
+   readable as `S.attr`, a `-D` of them wins, as in AREasy; a new record also keeps the 
+   creator, creation time, modifier and modification time of the source, written by a 
+   Remedy merge (fields 2, 3, 5, 6, as in AREasy); `-DD $createdOn` (or `3`; `$createdBy`, 
+   `$modifiedOn`, `$modifiedBy`) leaves one out; `-attachments` copies the 
    attachments too, in the attachment field of the same name when the target has it, else 
    in a free one; a file already there with the same name and size is not sent again;
    `-attachments.map "Attachment 1=z2AF Work Log01,..."` puts the attachment of a
